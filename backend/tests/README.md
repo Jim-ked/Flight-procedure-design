@@ -1,6 +1,6 @@
 # 测试边界
 
-测试跟随实际功能建立。`backend/tests/` 与 `backend/src/` 分离；源包不包含测试、调试入口、临时绘图脚本或算例文件。当前没有业务实现，因而不建立占位测试，也不把“没有收集到测试”报告成测试通过。
+测试跟随实际功能建立。`backend/tests/` 与 `backend/src/` 分离；源包不包含测试、临时绘图脚本或算例文件。当前有 9 项针对路径引用、保存重开与 HTTP 操作的检查，不建立占位测试。
 
 ## 哪些变化需要检查
 
@@ -28,4 +28,4 @@
 
 开发时运行受影响测试；改动空间函数或公共对象时，再运行依赖它们的测试；合并可运行功能前运行当前后端测试集。没有新改动或未解决问题，不重复跑同一套检查。不给覆盖率百分比设硬性门槛，不引入全天候桌面自动化。
 
-pytest 的发现范围固定为 `backend/tests`，使用 `importlib` 导入模式。实施环境建立后从 `backend/` 运行 `python -m pytest`；本阶段不安装测试环境。[pytest 集成建议](https://docs.pytest.org/en/stable/explanation/goodpractices.html)
+pytest 的发现范围固定为 `backend/tests`，使用 `importlib` 导入模式。环境与执行命令见[后端说明](../README.md)。[pytest 集成建议](https://docs.pytest.org/en/stable/explanation/goodpractices.html)
