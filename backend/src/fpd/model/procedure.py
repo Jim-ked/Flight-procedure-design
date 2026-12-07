@@ -1,0 +1,60 @@
+from typing import Annotated, Literal
+
+from pydantic import Field, JsonValue
+
+from fpd.model.base import Entity, Model
+from fpd.model.data import PositionRef, RunwayRef
+
+
+class AltitudeConstraint(Model):
+    value_m: float
+    relation: Literal["at", "at_or_above", "at_or_below", "unknown"]
+
+
+class Constraints(Model):
+    altitude: AltitudeConstraint | None = None
+    max_ias_kt: float | None = None
+
+
+class PointUse(Entity):
+    position_ref: PositionRef
+    role: str
+    passing: Literal["fly_by", "fly_over"] | None = None
+    constraints: Constraints = Field(default_factory=Constraints)
+    published: dict[str, JsonValue] = Field(default_factory=dict)
+
+
+class UseAnchor(Model):
+    kind: Literal["point_use"] = "point_use"
+    point_use_id: str
+
+
+class AltitudeEvent(Model):
+    kind: Literal["altitude_event"] = "altitude_event"
+    altitude_m: float
+    relation: Literal["at_or_above"] = "at_or_above"
+
+
+class Occurrence(Entity):
+    anchor: Annotated[UseAnchor | AltitudeEvent, Field(discriminator="kind")]
+
+
+class ProcedurePath(Entity):
+    name: str
+    purpose: Literal["main", "transition", "missed_approach"]
+    occurrences: list[Occurrence] = Field(default_factory=list)
+
+
+class SegmentRef(Model):
+    path_id: str
+    from_occurrence_id: str
+    to_occurrence_id: str
+
+
+class Procedure(Entity):
+    name: str
+    kind: Literal["departure", "arrival", "approach"]
+    runway_ref: RunwayRef | None = None
+    point_uses: list[PointUse] = Field(default_factory=list)
+    paths: list[ProcedurePath] = Field(default_factory=list)
+    published: dict[str, JsonValue] = Field(default_factory=dict)

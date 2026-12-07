@@ -1,0 +1,15 @@
+from typing import Literal
+
+from pydantic import Field
+
+from fpd.model.base import Entity
+from fpd.model.data import Airport, Datasets
+from fpd.model.procedure import Procedure
+
+
+class Project(Entity):
+    format_version: Literal[1] = 1
+    name: str
+    airport: Airport
+    datasets: Datasets
+    procedures: list[Procedure] = Field(default_factory=list)
