@@ -1,5 +1,17 @@
 # 固定翼飞行程序设计 / Flight Procedure Design
 
+当前方向为 **Python 后端与 Vue 前端的独立软件**，以 ZWTN 为开发范例。当前处于软件设计阶段，已建立目录骨架，尚未实现新的业务后端和前端。
+
+- [后端架构与接口边界](docs/software/architecture.md)
+- [公共对象与编辑接口](docs/software/data-contracts.md)及[首批工具规格](docs/software/tool-contracts.md)
+- [Git 分支、版本与开发顺序](docs/software/workflow.md)
+- [后端目录](backend/README.md)与[测试边界](backend/tests/README.md)
+- [Vue 工作区职责](frontend/README.md)
+
+新开发使用 `backend/` 和 `frontend/`。下文保留 CAD 阶段的使用记录；其中宿主运行步骤仅供用户手动操作，当前协作规则见 [AGENTS.md](AGENTS.md)。
+
+## CAD 阶段记录
+
 基于 AutoCAD 的固定翼飞行程序辅助设计软件。当前 F0.1 宿主为 **AutoCAD 2026（.NET 8）**。
 
 当前业务顶层为 `Departure`、`Arrival`、`Approach` 三类 `Procedure`。`Missed Approach` 属于 `Approach` 内部；`Holding` 是可嵌入 Procedure 的完整机动/设计能力，不是第四类 Procedure。
