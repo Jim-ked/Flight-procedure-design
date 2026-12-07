@@ -1,0 +1,149 @@
+# 公共对象与编辑接口
+
+本稿细化[后端架构](architecture.md)中的对象与接口，用于首个业务切片。工程使用一份 JSON；以下集合是文件内部结构，不要求用户维护多张文件或建立数据库。字段在首次实现时成为 Python 类型，当前不生成业务类或完整 JSON Schema。
+
+## 工程与基础数据
+
+工程最少包含 `format_version`、`id`、`name`、`airport`、`datasets`、`procedures`、`design_objects`、`results`、`layers`。`frames` 保存计算坐标框架，`calculation_frame_id` 指向本工程采用的米制框架；`view` 保存需要恢复的展示设置。新工程允许程序、结果和图层集合为空，平面计算开始前再确定计算框架。
+
+`datasets` 仅有 `obstacles`、`fixes`、`runways`、`navaids` 四类。共用字段为稳定 `id`、显示名称和可选 `sources`。名称、公布代号与 ID 分开，改名不改变引用；新对象分配一次随机 ID，已导入记录的 ID 可以沿用并保持不变。不同类型通过带类型的引用区分，不对坐标或名称计算身份。
+
+| 对象 | 最少业务字段 | 可选字段及说明 |
+| --- | --- | --- |
+| Airport | `id`、`icao`、`name`、`arp` | 机场标高、参考温度、磁差、资料坐标基准；当前工具不用的字段可空 |
+| Obstacle | `id`、`ident`、`name`、`position` | `top_elevation_m`、`ground_elevation_m`、`own_height_m`、类型和备注；评价所需顶标高缺失只影响相应评价动作 |
+| Fix | `id`、`label`、`position` | 公布名称、来源；IAF/FAF 等角色不写在基础定位点上 |
+| Navaid | `id`、`ident`、`facility_type`、`position` | 名称、频率及单位、频道、DME 天线标高、`facility_group`；组合内 LOC/GP/DME 仍是独立记录 |
+| Runway | `id`、`name`、`length_m`、`width_m`、`positions`、`directions` | 公布距离、坡度等按实际资料保存 |
+
+ZWTN 接入保留现有 29 项障碍物、118 条定位点、2 条跑道和 11 条导航设施。单一 `source` 转成 `sources` 列表，障碍物的 `published_elevation_m` 对应顶标高；数据表不因来源或坐标生成方式再分成几套库。公布双单位值和原始文字放在只读 `published` 信息中，不作为另一份可编辑计算参数。
+
+### 跑道位置由同一所有者维护
+
+`Runway.positions` 是跑道内的具名位置记录，每项包含 `id`、`position` 和可选 `elevation_m`。方向保存 `id`、`designator`、`physical_end_id`、`threshold_id`、`departure_end_id`，以及分别公布的真/磁方向。角色引用同一位置时，坐标只存一份。
+
+ZWTN 当前入口与物理端重合，方向 A 的 DER 指向相反物理端；使用同一位置 ID 即可。将来出现内移入口时，增加该入口位置并修改 `threshold_id`，不改动物理端。DER 的高程取其引用位置，不能误取本方向入口高程。跑道中的这些位置不加入定位点表。
+
+### 位置与换算
+
+`Position` 保存 `latitude_deg`、`longitude_deg` 和 `definition`。资料原字符串、公布精度与来源按需保留。`definition.kind` 为 `coordinate`、`polar`、`bearing_distance_intersection` 或 `relative`：坐标型直接使用坐标；派生型另外保存原点引用、方向、距离及实际分支等生成条件。
+
+已整理坐标在接入、打开和保存时不重新反算，不再次舍入。只有位置定义或其实际引用输入改变，才重新计算受影响的派生位置。直接编辑派生点的坐标相当于把定义改为 `coordinate`，原推导只留作资料记录，不能在下一次打开时悄悄覆盖手工修改。
+
+资料声明的坐标基准和计算采用的框架分别保存。ZWTN 整理数据的资料水平/垂直基准为空，已有部分推算使用 WGS84 椭球；两者如实保留，不能据此把全部资料标成 WGS84 或 CGCS2000。这不是重新补数要求，也不阻止使用既有数据。
+
+`frames` 中的米制计算框架记录 `id`、投影定义或局部框架定义、轴向、单位和原点。首个空间计算实现时选定并核对 ZWTN 范围内的变形；在此之前不把经纬度直接传给平面算法，也不沿用旧 CAD 工程投影配置。首版采用固定的工程框架，方法内部临时局部坐标由空间层转换回工程框架。接口中的每份平面几何必须引用明确的 `frame_id`。
+
+## 引用只表达目标
+
+| 引用 | JSON 形式 |
+| --- | --- |
+| 基础点/台站/障碍物 | `{"kind":"fix","id":"…"}`，对应 `navaid`、`obstacle` 同形 |
+| ARP | `{"kind":"airport","role":"arp"}` |
+| 跑道位置 | `{"kind":"runway","id":"…","direction_id":"…","role":"der"}`；另有 `threshold`、`physical_end` |
+| 设计结果 | `{"kind":"result","object_id":"…","part_key":"turn_exit"}` |
+| 一次平面拾取 | `{"kind":"coordinate","frame_id":"…","x":0,"y":0}` |
+| 一次地理坐标输入 | `{"kind":"geographic_coordinate","latitude_deg":0,"longitude_deg":0}` |
+
+结果部件的 `part_key` 由方法按语义定义，例如 `track`、`turn_exit`、`primary_left`。它不依赖采样点序号；更新后某部件不存在，相关引用变成待处理，不能自动改指向另一条线。引用只保存身份，已解析坐标由执行层装配给方法，不在每个工具中复制基础位置。
+
+坐标零值合法，取消用前端交互状态表示。台站类输入同时检查其实际设施类型；一个普通坐标不能代替工具需要的 VOR/DME 设施资料。
+
+## 程序与路径
+
+| 对象 | 字段 | 含义 |
+| --- | --- | --- |
+| Procedure | `id`、`name`、`kind`、可选 `runway_ref`、`point_uses`、`paths`、可选 `published` | `kind` 为 departure/arrival/approach；复飞属于进近内部；原文、公布剖面和限制可先保留在 published |
+| PointUse | `id`、`position_ref`、`role`、可选 `passing`、`constraints` | 同一基础位置在本程序里的使用条件 |
+| Path | `id`、`name`、`purpose`、`occurrences`、可选 `segment_settings` | 有序出现及必要航段设置；purpose 可为主路径、过渡或复飞 |
+| Occurrence | `id`、`anchor` | 本路径中这一次出现的位置或条件 |
+| SegmentRef | `path_id`、`from_occurrence_id`、`to_occurrence_id` | 当前点序中一对相邻出现，不另创建与其重复的航段身份 |
+
+固定点的 `anchor` 为 `{"kind":"point_use","point_use_id":"…"}`。相同使用可以出现在多条路径，也可以在一条路径重复出现，每次出现有不同 ID。基础位置相同但角色、通过方式或约束不同，则使用不同 PointUse；界面仍只需一次“添加点”操作。
+
+`constraints` 首轮只表达实际用到的高度与最大 IAS。高度包含 `value_m`、`relation`（at/at_or_above/at_or_below/unknown）以及可选原文；公布相对高单独保留，不能与绝对标高互相覆盖。没有明确关系的公布高度保留未知，不擅自变成“等于”。既有样例中的 pending_coding 描述不构成等待 0C 编码表的前置条件。
+
+编辑 PointUse 会影响引用它的各处，编辑器显示其实际使用范围。只需修改一次出现的用途时，使用“独立设置”动作创建新的 PointUse 并重接该出现；不复制基础位置，也不要求用户先到另一个管理页建立记录。
+
+航段由有序出现自动形成，`segment_settings` 只补充确实需要的阶段或限制。重排时，未变化的相邻对保留设置；消失的相邻对及其设计对象标为需要重新指定目标，不能把“旧第 3 段”自动改成“新第 3 段”。基础点删除与路径删除引用是两种不同操作。
+
+### 高度触发位置
+
+ZWTN 范例的复飞包含“爬升至某高度后转弯”。对应出现保存 `anchor={kind:"altitude_event",altitude_m:…,relation:"at_or_above"}`，不伪造一个基础定位点，也不提前写入零坐标。
+
+设计对象以起始位置、爬升条件和该事件为输入，输出 `event_position`；结果通过 `bindings` 将该点对应到具体出现 ID。事件定义与计算出来的位置分开，避免设计对象为了计算事件位置又依赖自己的输出。计算所需条件尚未填写时，路径列表能显示该事件，图面不画一个虚构转弯点。
+
+同一定位点在进近里作 IAF、在复飞里作目标点时，共用基础位置，分别保存 PointUse 与约束。等待等局部机动仍作为设计对象，后续按实际方法细化，不增加第四类程序。
+
+## 设计对象与结果
+
+`DesignObject` 的最少字段：`id`、`name`、`method_id`、`target`、`inputs`、`parameters`。`target` 为空表示独立工具任务；程序内使用时包含 `procedure_id` 和一个或多个出现/航段引用。独立任务也属于当前工程，可以保存、重开和再次编辑。
+
+方法、输入和参数集中存于对象。方法专有参数在 `methods` 内解析；公共模型不汇总所有工具字段。首版参数约定长度/标高为 m、速度为 kt、角为 deg、时间为 s、温差为 °C，并在字段名中标明。方法内部需要 km/h 或 rad 时集中换算。磁方向额外带 `reference:"magnetic"` 及其采用的磁差；构造参数角不带地理方位含义。
+
+`ResultSet` 与来源设计对象一一对应，字段为 `object_id`、`state`、`parts`、`values`、可选 `tables`、`bindings` 和本次采用的 `rule_id`。`state` 仅为 current/stale；未成功计算的对象没有结果集。计算失败属于本次响应，不把旧结果替换为一个空的“失败结果”。
+
+| 结果内容 | 必要字段 |
+| --- | --- |
+| 几何部件 | `part_key`、`role`、`frame_id`、`geometry` |
+| 数值 | 量名、数值、单位；例如 radius、m |
+| 结果表 | 列名与单位、行值、关联对象引用 |
+| 事件位置绑定 | `path_id`、`occurrence_id`、`part_key` |
+
+几何先支持 point、line、arc、polyline、polygon；专业参数曲线使用明确的 `curve_type + definition`，显示采样作为可重建数据。多边形有外环和孔洞；一份主区或副区可以有多个部件。算法只输出实际存在的角色，不为每种方法补空主区、副区或伪保护带。
+
+| geometry.type | 必要内容 |
+| --- | --- |
+| point | `coordinates:[x,y]` |
+| line | `start:[x,y]`、`end:[x,y]` |
+| arc | `center:[x,y]`、`radius_m`、`start_angle_deg`、`sweep_deg` |
+| polyline | `coordinates:[[x,y],…]`、`closed` |
+| polygon | `exterior:[[x,y],…]`、`holes:[ring,…]`；环首尾坐标重复以闭合 |
+| parametric_curve | `curve_type`、方法定义的 `definition` 和参数范围；需要时附显示采样 |
+
+平面结果采用 x 向东、y 向北，坐标单位为 m。圆弧定义的角从正 x 轴起算，逆时针为正；有符号 sweep 表示方向，不依赖屏幕 y 轴向下的绘制习惯。地理方位从北起算的转换由空间层完成。构造角、地图方位、屏幕角不能混用。
+
+`role` 区分 nominal_track、primary_area、secondary_area、tolerance_boundary、construction、key_point。换线型/显隐在图层配置中处理；真正增加或减少辅助构造属于方法输出选择。渲染近似和专业曲线定义分别保存，导出不得把显示采样精度当成计算精度。
+
+## 展示配置与编辑状态
+
+`Layer` 包含 `id`、`name`、`source`、`visible`、`style`，可选筛选、父组和显示比例范围。`source` 引用四类数据，或引用某个对象/程序的结果及角色。分组只影响组织与绘制次序。属性表是同一数据源的视图，不增加第五类业务数据。
+
+选中项、排序、当前拾取槽和对象草稿由 Vue 管理。数据层的过滤不会默默改变工具输入；工具输入所选记录时，明确提交当时的引用列表。派生结果表只读，点击结果回到来源对象的同一编辑器。
+
+## 首轮调用接口
+
+首版同时提供可直接调用的 Python 应用函数和薄 HTTP 路由。HTTP 统一使用 `/api` 前缀；当前只有一个活动工程，接口不再要求每次重复选择工程 ID。
+
+| HTTP 路由 | 关键请求 | 返回 |
+| --- | --- | --- |
+| `GET /api/project` | 无 | 当前工程快照；只在打开或重新连接时整体读取 |
+| `POST /api/project/open` | 开发期已选本机工程路径 | 完整工程快照 |
+| `POST /api/project/save` | 当前文件或另存目标 | 保存文件信息 |
+| `PATCH /api/data/{kind}/{id}` | `changes` | 修改记录及相关过期对象 ID |
+| `POST /api/data/{kind}` | 新记录 | 记录及 ID |
+| `DELETE /api/data/{kind}/{id}` | 记录目标 | 删除结果；仍被使用时返回具体引用位置 |
+| `POST /api/procedures` | 名称、类型、跑道上下文 | 新程序 |
+| `POST /api/procedures/{id}/paths` | 名称、用途 | 新路径 |
+| `POST /api/procedures/{id}/paths/{path_id}/occurrences` | `position_ref` 与本次用途，或高度 `event`；以及插入位置 | 创建/复用的 PointUse、新出现和受影响目标 |
+| `PATCH /api/procedures/{id}/paths/{path_id}` | `changes` 或完整的新出现 ID 顺序 | 更新路径及受影响目标 |
+| `PATCH /api/procedures/{id}/point-uses/{use_id}` | 用途/约束修改 | 更新使用定义及受影响目标 |
+| `PATCH /api/procedures/{id}/paths/{path_id}/occurrences/{occurrence_id}` | 高度事件修改，或独立设置本次用途 | 更新出现及受影响目标 |
+| `DELETE /api/procedures/{id}/paths/{path_id}/occurrences/{occurrence_id}` | 本次出现 | 更新路径，保留基础位置，列明需要重定目标的设计对象 |
+| `GET /api/tools` | 无 | 方法动作、输入槽、字段语义与实现状态 |
+| `POST /api/calculations/scalars` | `method_id`、参数 | 数值，不创建设计对象 |
+| `POST /api/design-objects/calculate` | `request_id`、可选 `object_id`、方法、目标、输入和参数 | 创建/更新的对象和整组结果 |
+| `GET /api/design-objects/{id}` | 对象 ID | 原参数、引用和已有结果；直接用于回到编辑器 |
+| `DELETE /api/design-objects/{id}` | 对象 ID | 删除对象及自有结果；列明仍引用它的任务 |
+| `PATCH /api/layers/{id}` | 显隐、样式等 | 更新展示配置，不触发计算 |
+| `POST /api/exports` | 对象/程序范围、格式、设置 | 已有结果的输出文件 |
+
+这些是首轮按业务能力确定的路由，不要求同一批全部实现。程序/路径本身的改名、删除随路径编辑切片补充；导入使用数据接入服务，ZWTN 不通过前端逐条 POST。ID 放入 URL 时进行编码，不能直接拼接带斜杠的公布跑道名称。
+
+开发初期由本机配置指定范例数据与工程路径，可在接口调试中传入路径。普通浏览器文件选择不能直接取得完整本机路径；正式打开/另存交互由后续宿主文件对话框，或浏览器上传/下载适配层接入。该选择不进入上述业务模型，也不让用户重新组织数据目录。
+
+表格首版直接使用工程已加载的小规模记录做筛选排序，不为每次选行请求后端。编辑响应只返回变更内容；计算成功时按 object_id 整组替换结果，避免前端自行判断哪些旧曲线要删。存在 stale 结果时输出接口返回具体对象，用户更新后再输出，不静默混合新旧条件。
+
+字段问题返回 `{code, message, fields}`，`fields` 使用输入字段路径；缺引用给出目标。字段/方法输入问题对应 HTTP 422，目标不存在为 404，仍有引用的删除冲突为 409。新建计算失败不创建空对象，更新失败保留旧对象和结果。每个编辑目标只有一个在途计算，输入期间的新草稿保留为下一次请求，旧响应不回填覆盖草稿。
+
+请求响应结构示意见[接口样例](examples/contracts.json)。其中坐标与数值为人工构造的接口样例，不是 ZWTN 数据或算法核验结果。

@@ -3,6 +3,7 @@
 当前方向为 **Python 后端与 Vue 前端的独立软件**，以 ZWTN 为开发范例。当前处于软件设计阶段，已建立目录骨架，尚未实现新的业务后端和前端。
 
 - [后端架构与接口边界](docs/software/architecture.md)
+- [公共对象与编辑接口](docs/software/data-contracts.md)及[首批工具规格](docs/software/tool-contracts.md)
 - [Git 分支、版本与开发顺序](docs/software/workflow.md)
 - [后端目录](backend/README.md)与[测试边界](backend/tests/README.md)
 - [Vue 工作区职责](frontend/README.md)

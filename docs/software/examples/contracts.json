@@ -1,0 +1,158 @@
+{
+  "purpose": "人工构造的接口结构样例；未实现接口，不是 ZWTN 数据或算法预期值",
+  "path_add": {
+    "request": {
+      "method": "POST",
+      "url": "/api/procedures/proc-demo/paths/path-main/occurrences",
+      "body": {
+        "position_ref": {"kind": "fix", "id": "fix-a"},
+        "use": {"role": "IF", "passing": null},
+        "after_occurrence_id": null
+      }
+    },
+    "response": {
+      "point_use": {
+        "id": "use-a",
+        "position_ref": {"kind": "fix", "id": "fix-a"},
+        "role": "IF"
+      },
+      "occurrence": {
+        "id": "occ-a",
+        "anchor": {"kind": "point_use", "point_use_id": "use-a"}
+      },
+      "stale_object_ids": []
+    }
+  },
+  "repeated_point_and_altitude_event": {
+    "id": "path-example",
+    "name": "接口示例路径",
+    "purpose": "missed_approach",
+    "occurrences": [
+      {"id": "occ-1", "anchor": {"kind": "point_use", "point_use_id": "use-a"}},
+      {"id": "occ-2", "anchor": {"kind": "altitude_event", "altitude_m": 2000, "relation": "at_or_above"}},
+      {"id": "occ-3", "anchor": {"kind": "point_use", "point_use_id": "use-a"}}
+    ]
+  },
+  "result_binding": {
+    "path_id": "path-example",
+    "occurrence_id": "occ-2",
+    "part_key": "event_position"
+  },
+  "runway_position_ref": {
+    "kind": "runway",
+    "id": "runway-a",
+    "direction_id": "dir-a",
+    "role": "der"
+  },
+  "nominal_update": {
+    "request": {
+      "method": "POST",
+      "url": "/api/design-objects/calculate",
+      "body": {
+        "request_id": "req-demo-1",
+        "object_id": "design-turn-a",
+        "method_id": "turn.nominal",
+        "target": null,
+        "inputs": {
+          "start": {"kind": "coordinate", "frame_id": "demo_xy", "x": 0, "y": 0},
+          "turn_point": {"kind": "coordinate", "frame_id": "demo_xy", "x": 1000, "y": 0}
+        },
+        "parameters": {
+          "ias_kt": 160,
+          "altitude_m": 1500,
+          "isa_deviation_c": 0,
+          "bank_deg": 25,
+          "turn_direction": "left",
+          "end": {"kind": "turn_angle", "angle_deg": 90}
+        }
+      }
+    },
+    "failure_response": {
+      "request_id": "req-demo-1",
+      "error": {
+        "code": "reference_not_found",
+        "message": "计算框架 demo_xy 不存在",
+        "fields": [{"path": "inputs.start.frame_id", "message": "请选择当前工程的计算框架"}]
+      }
+    },
+    "failure_effect": "原设计对象和结果均不修改，草稿保留；这里未给出计算成功的伪造曲线"
+  },
+  "success_envelope_shape": {
+    "request_id": "请求标识",
+    "design_object": "本次成功应用的完整 DesignObject",
+    "result": "同一 object_id 的完整 ResultSet，含实际算法生成的 parts 和 values",
+    "stale_object_ids": "受本次更新影响的其他设计对象 ID 列表"
+  },
+  "geometry_payload_example": {
+    "purpose": "独立构造的直线和圆弧载荷，仅核对几何格式；与 nominal_update 的性能参数没有计算对应关系",
+    "frame": {"id": "demo_xy", "kind": "cartesian", "unit": "m", "axes": "x_east_y_north"},
+    "result": {
+      "object_id": "shape-demo",
+      "state": "current",
+      "parts": [
+        {
+          "part_key": "inbound",
+          "role": "nominal_track",
+          "frame_id": "demo_xy",
+          "geometry": {"type": "line", "start": [0, 0], "end": [1000, 0]}
+        },
+        {
+          "part_key": "turn",
+          "role": "nominal_track",
+          "frame_id": "demo_xy",
+          "geometry": {"type": "arc", "center": [1000, 500], "radius_m": 500, "start_angle_deg": 270, "sweep_deg": 90}
+        },
+        {
+          "part_key": "turn_exit",
+          "role": "key_point",
+          "frame_id": "demo_xy",
+          "geometry": {"type": "point", "coordinates": [1500, 500]}
+        }
+      ],
+      "values": [{"name": "radius", "value": 500, "unit": "m"}]
+    }
+  },
+  "single_spiral_create": {
+    "request_id": "req-demo-2",
+    "method_id": "wind_spiral.single",
+    "target": null,
+    "inputs": {
+      "start": {"kind": "fix", "id": "fix-a"},
+      "direction_point": {"kind": "fix", "id": "fix-b"}
+    },
+    "parameters": {
+      "ias_kt": 160,
+      "altitude_m": 1500,
+      "isa_deviation_c": 0,
+      "bank_deg": 25,
+      "wind_kt": 20,
+      "turn_direction": "left",
+      "initial_expansion_m": 0,
+      "start_angle_deg": 0,
+      "start_add_drift": false,
+      "end": {"kind": "parameter_angle", "angle_deg": 180, "add_drift": true},
+      "output_options": {"base_circles": true, "start_boundaries": false, "end_boundaries": true}
+    }
+  },
+  "data_edit": {
+    "request": {
+      "method": "PATCH",
+      "url": "/api/data/obstacles/obstacle-a",
+      "body": {"changes": {"top_elevation_m": 1234.5}}
+    },
+    "response": {
+      "record_id": "obstacle-a",
+      "changes": {"top_elevation_m": 1234.5},
+      "stale_object_ids": ["evaluation-a"]
+    }
+  },
+  "layer_style_edit": {
+    "request": {
+      "method": "PATCH",
+      "url": "/api/layers/layer-fixes",
+      "body": {"changes": {"visible": false}}
+    },
+    "response": {"id": "layer-fixes", "changes": {"visible": false}},
+    "effect": "只改变展示配置，不改变基础记录、不调用专业算法"
+  }
+}
