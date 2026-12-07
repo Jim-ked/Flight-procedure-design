@@ -45,3 +45,24 @@ __pycache__/
 .dotnet/
 .nuget/
 
+# Independent Python / Vue development
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+/backend/build/
+/backend/dist/
+node_modules/
+/frontend/dist/
+/frontend/coverage/
+/frontend/playwright-report/
+/frontend/test-results/
+
+# Local airport data, project files and experiments
+/local/
+/scratch/
+.analysis-deps/
+.edge-review-profile/
+
