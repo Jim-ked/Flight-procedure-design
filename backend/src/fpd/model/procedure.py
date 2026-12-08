@@ -4,6 +4,7 @@ from pydantic import Field, JsonValue
 
 from fpd.model.base import Entity, Model
 from fpd.model.data import PointUseRef, RunwayRef
+from fpd.model.leg import GeodesicLegDefinition
 
 
 class AltitudeConstraint(Model):
@@ -56,10 +57,11 @@ class SegmentRef(Model):
     to_occurrence_id: str
 
 
-class LegDraft(Entity):
-    """航段组织草稿；飞行定义未填写，不参与航迹计算。"""
+class FlightLeg(Entity):
+    """未填写 definition 时为组织草稿。"""
 
     name: str
+    definition: GeodesicLegDefinition | None = None
 
 
 class LegUse(Entity):
@@ -80,4 +82,4 @@ class Procedure(Entity):
 class Chart(Entity):
     name: str
     number: str = ""
-    legs: list[LegDraft] = Field(default_factory=list)
+    legs: list[FlightLeg] = Field(default_factory=list)

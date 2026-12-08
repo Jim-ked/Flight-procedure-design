@@ -67,7 +67,7 @@ function rebuild() {
     const features = definition.items.map(item => {
       let geometry, mainGeometry, auxGeometry
       if (definition.dataset === 'runways') geometry = new Polygon([item.ring])
-      else if (definition.dataset === 'nominal_turns') geometry = new LineString(item.coordinates)
+      else if (['nominal_turns', 'leg_tracks'].includes(definition.dataset)) geometry = new LineString(item.coordinates)
       else if (definition.dataset === 'wind_spirals') {
         const lines = [item.base_circle, item.start_edge, item.end_edge].filter(value => value !== null)
         mainGeometry = new LineString(item.coordinates)
@@ -156,7 +156,7 @@ onMounted(() => {
   rebuild()
   map.on('singleclick', event => {
     const feature = map.forEachFeatureAtPixel(event.pixel, feature =>
-      props.picking && ['nominal_turns', 'wind_spirals'].includes(feature.get('dataset')) ? undefined : feature,
+      props.picking && ['nominal_turns', 'wind_spirals', 'leg_tracks'].includes(feature.get('dataset')) ? undefined : feature,
     { hitTolerance: 6 })
     if (feature) emit('select', { dataset: feature.get('dataset'), id: feature.get('id'), reference: feature.get('reference'), procedureId: feature.get('procedureId') })
   })

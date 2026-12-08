@@ -1,9 +1,12 @@
 from fastapi import APIRouter
 
 from fpd.api.catalog import Rename
+from fpd.execution.legs import leg_geometry
 from fpd.execution.workspace import ObjectInUseError, Workspace
 from fpd.model.base import Model, find_by_id
-from fpd.model.procedure import LegDraft, LegUse
+from fpd.model.leg import GeodesicLegDefinition
+from fpd.model.map import LegGeometry
+from fpd.model.procedure import FlightLeg, LegUse
 from fpd.procedures import legs
 
 
@@ -21,8 +24,9 @@ class LegUser(Model):
 
 
 class LegState(Model):
-    leg: LegDraft
+    leg: FlightLeg
     users: list[LegUser]
+    geometry: LegGeometry | None = None
 
 
 def create_leg_router(workspace: Workspace) -> APIRouter:
@@ -30,8 +34,11 @@ def create_leg_router(workspace: Workspace) -> APIRouter:
 
     def state(chart_id: str, leg_id: str) -> LegState:
         chart = workspace.chart(chart_id)
+        leg = find_by_id(chart.legs, leg_id)
         return LegState(
-            leg=find_by_id(chart.legs, leg_id),
+            leg=leg,
+            geometry=leg_geometry(workspace.project, chart_id, leg.id, leg.name, leg.definition)
+            if leg.definition is not None else None,
             users=[LegUser(procedure_id=p.id, name=p.name)
                    for p in legs.users(workspace.project, chart, leg_id)],
         )
@@ -49,6 +56,19 @@ def create_leg_router(workspace: Workspace) -> APIRouter:
     async def rename_leg(chart_id: str, leg_id: str, request: Rename) -> LegState:
         find_by_id(workspace.chart(chart_id).legs, leg_id).name = request.name
         return state(chart_id, leg_id)
+
+    @router.put("/charts/{chart_id}/legs/{leg_id}/definition")
+    async def define_leg(
+        chart_id: str, leg_id: str, request: GeodesicLegDefinition
+    ) -> LegState:
+        leg = find_by_id(workspace.chart(chart_id).legs, leg_id)
+        leg_geometry(workspace.project, chart_id, leg.id, leg.name, request)
+        leg.definition = request
+        return state(chart_id, leg_id)
+
+    @router.delete("/charts/{chart_id}/legs/{leg_id}/definition", status_code=204)
+    async def clear_definition(chart_id: str, leg_id: str) -> None:
+        find_by_id(workspace.chart(chart_id).legs, leg_id).definition = None
 
     @router.delete("/charts/{chart_id}/legs/{leg_id}", status_code=204)
     async def remove_leg(chart_id: str, leg_id: str) -> None:

@@ -1,5 +1,5 @@
 from fpd.model.base import find_by_id, new_id
-from fpd.model.procedure import Chart, LegDraft, LegUse, Procedure
+from fpd.model.procedure import Chart, FlightLeg, LegUse, Procedure
 from fpd.model.project import Project
 
 
@@ -13,8 +13,8 @@ def chart_for(project: Project, procedure: Procedure) -> Chart:
     return find_by_id(project.charts, procedure.chart_id)
 
 
-def add_leg(chart: Chart, name: str) -> LegDraft:
-    leg = LegDraft(id=new_id(), name=name)
+def add_leg(chart: Chart, name: str) -> FlightLeg:
+    leg = FlightLeg(id=new_id(), name=name)
     chart.legs.append(leg)
     return leg
 
@@ -42,7 +42,7 @@ def reorder(procedure: Procedure, use_ids: list[str]) -> None:
 
 def make_independent(
     project: Project, procedure: Procedure, use_id: str, name: str
-) -> LegDraft:
+) -> FlightLeg:
     use = find_by_id(procedure.leg_uses, use_id)
     chart = chart_for(project, procedure)
     source = find_by_id(chart.legs, use.leg_id)
