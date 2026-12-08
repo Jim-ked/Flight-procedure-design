@@ -6,6 +6,7 @@ import DatasetView from './components/DatasetView.vue'
 import PathEditor from './components/PathEditor.vue'
 import DesignMap from './components/DesignMap.vue'
 import TurnPerformance from './components/TurnPerformance.vue'
+import NominalTurn from './components/NominalTurn.vue'
 
 const project = ref(null)
 const view = ref({ kind: 'dataset', dataset: 'fixes' })
@@ -14,7 +15,10 @@ const dirty = ref(false)
 const status = ref('正在载入…')
 const error = ref('')
 const scene = ref(null)
-const toolOpen = ref(false)
+const tool = ref(null)
+const turnId = ref('new')
+const turnEditor = ref(null)
+const turnDrafts = ref(false)
 const layout = ref('split')
 const split = ref(50)
 const area = ref(null)
@@ -40,14 +44,16 @@ async function load() {
 }
 
 function openDataset(dataset) {
-  toolOpen.value = false
+  tool.value = null
+  turnEditor.value?.cancelPick()
   view.value = { kind: 'dataset', dataset }
   if (layout.value === 'map') layout.value = 'split'
   mapSelection.value = selected[dataset] ? { dataset, id: selected[dataset] } : null
 }
 
 function openPath(procedureId, pathId) {
-  toolOpen.value = false
+  tool.value = null
+  turnEditor.value?.cancelPick()
   view.value = { kind: 'path', procedureId, pathId }
   if (layout.value === 'map') layout.value = 'split'
   mapSelection.value = null
@@ -59,13 +65,53 @@ function selectRecord(dataset, id) {
 }
 
 function selectOnMap(selection) {
+  if (busy.value) return
+  if (tool.value === 'nominal' && turnEditor.value.selectOnMap(selection)) {
+    mapSelection.value = selection
+    return
+  }
+  if (selection.dataset === 'nominal_turns') {
+    openTurn(selection.id)
+    return
+  }
   mapSelection.value = selection
+  if (tool.value === 'nominal') return
   if (selection.dataset !== 'airport') {
     selected[selection.dataset] = selection.id
     view.value = { kind: 'dataset', dataset: selection.dataset }
   } else if (view.value.kind === 'dataset') {
     selected[view.value.dataset] = null
   }
+}
+
+async function openTurn(id = 'new') {
+  tool.value = 'nominal'
+  turnId.value = id
+  if (id !== 'new') {
+    mapSelection.value = { dataset: 'nominal_turns', id }
+    await nextTick()
+    focusRequest.value = { dataset: 'nominal_turns', id }
+  }
+}
+
+async function applyTurn(state) {
+  const turns = project.value.nominal_turns
+  const index = turns.findIndex(item => item.id === state.object.id)
+  if (index === -1) turns.push(state.object)
+  else turns[index] = state.object
+  scene.value.nominal_tracks = [...scene.value.nominal_tracks.filter(item => item.id !== state.object.id), state.map_track]
+  dirty.value = true
+  status.value = '未保存'
+  await openTurn(state.object.id)
+}
+
+function removeTurn(id) {
+  project.value.nominal_turns = project.value.nominal_turns.filter(item => item.id !== id)
+  scene.value.nominal_tracks = scene.value.nominal_tracks.filter(item => item.id !== id)
+  mapSelection.value = null
+  turnId.value = 'new'
+  dirty.value = true
+  status.value = '未保存'
 }
 
 async function locate(id) {
@@ -116,7 +162,7 @@ async function save() {
 }
 
 function beforeUnload(event) {
-  if (dirty.value) {
+  if (dirty.value || turnDrafts.value) {
     event.preventDefault()
     event.returnValue = ''
   }
@@ -141,32 +187,38 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
         <div class="nav-project"><strong>{{ project.airport.icao }}</strong><span>工程目录</span></div>
         <h2>基础数据</h2>
         <button v-for="(name, key) in datasetNames" :key="key" class="nav-item" :disabled="busy"
-          :aria-current="!toolOpen && view.kind === 'dataset' && view.dataset === key ? 'page' : undefined"
+          :aria-current="!tool && view.kind === 'dataset' && view.dataset === key ? 'page' : undefined"
           @click="openDataset(key)"><span class="dataset-mark" aria-hidden="true">▤</span>{{ name }}<span class="count">{{ project.datasets[key].length }}</span></button>
         <h2>飞行程序</h2>
         <div v-for="item in project.procedures" :key="item.id" class="procedure-group">
           <h3>{{ item.name }}</h3>
           <button v-for="itemPath in item.paths" :key="itemPath.id" class="nav-item path-nav" :disabled="busy"
-            :aria-current="!toolOpen && view.kind === 'path' && view.procedureId === item.id && view.pathId === itemPath.id ? 'page' : undefined"
+            :aria-current="!tool && view.kind === 'path' && view.procedureId === item.id && view.pathId === itemPath.id ? 'page' : undefined"
             @click="openPath(item.id, itemPath.id)"><span class="path-mark" aria-hidden="true"></span>{{ pathName(itemPath) }}</button>
         </div>
         <h2>工具</h2>
-        <button class="nav-item" :aria-current="toolOpen ? 'page' : undefined" @click="toolOpen = true">空速与转弯</button>
+        <button class="nav-item" :disabled="busy" :aria-current="tool === 'performance' ? 'page' : undefined" @click="tool = 'performance'; turnEditor.cancelPick()">空速与转弯</button>
+        <button class="nav-item" :disabled="busy" :aria-current="tool === 'nominal' && turnId === 'new' ? 'page' : undefined" @click="openTurn()">标称局部转弯</button>
+        <template v-if="project.nominal_turns.length">
+          <h2>设计对象</h2>
+          <button v-for="item in project.nominal_turns" :key="item.id" class="nav-item turn-nav" :disabled="busy"
+            :aria-current="tool === 'nominal' && turnId === item.id ? 'page' : undefined" @click="openTurn(item.id)"><span aria-hidden="true">⌁</span>{{ item.inputs.name }}</button>
+        </template>
       </nav>
       <main>
-        <TurnPerformance v-show="toolOpen" />
-        <div v-show="!toolOpen" class="layout-toolbar" aria-label="工作区布局">
+        <TurnPerformance v-show="tool === 'performance'" />
+        <div v-show="!tool" class="layout-toolbar" aria-label="工作区布局">
           <button v-for="(name, mode) in { map: '图面', split: '图表', table: '表格' }" :key="mode"
             :aria-pressed="layout === mode" @click="layout = mode">{{ name }}</button>
         </div>
-        <div v-show="!toolOpen" ref="area" class="workspace-area" :class="layout" :style="{ '--split': `${split}%` }">
-          <div v-show="layout !== 'table'" class="map-pane">
-            <DesignMap v-if="scene" :scene="scene" :selection="mapSelection" :focus-request="focusRequest" @select="selectOnMap" />
+        <div v-show="tool !== 'performance'" ref="area" class="workspace-area" :class="tool === 'nominal' ? 'nominal' : layout" :style="{ '--split': `${split}%` }">
+          <div v-show="tool === 'nominal' || layout !== 'table'" class="map-pane">
+            <DesignMap v-if="scene" :scene="scene" :tracks="scene.nominal_tracks" :picking="tool === 'nominal' && Boolean(turnEditor?.picking)" :selection="mapSelection" :focus-request="focusRequest" @select="selectOnMap" />
           </div>
-          <div v-show="layout === 'split'" class="pane-divider" role="separator" tabindex="0" aria-label="调整图面与表格高度"
+          <div v-show="!tool && layout === 'split'" class="pane-divider" role="separator" tabindex="0" aria-label="调整图面与表格高度"
             aria-orientation="horizontal" :aria-valuenow="Math.round(split)" aria-valuemin="35" aria-valuemax="60"
             @pointerdown="resizeSplit" @keydown.up.prevent="split = Math.max(35, split - 5)" @keydown.down.prevent="split = Math.min(60, split + 5)"></div>
-          <div v-show="layout !== 'map'" class="table-pane">
+          <div v-show="!tool && layout !== 'map'" class="table-pane">
             <KeepAlive>
               <DatasetView v-if="view.kind === 'dataset'" :key="view.dataset" :kind="view.dataset"
                 :records="project.datasets[view.dataset]" :selected="selected[view.dataset]"
@@ -175,6 +227,8 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                 :path="path" :busy="busy" @updated="applyPath" @busy="busy = $event" />
             </KeepAlive>
           </div>
+          <NominalTurn v-show="tool === 'nominal'" ref="turnEditor" :project="project" :object-id="turnId" :busy="busy"
+            @busy="busy = $event" @applied="applyTurn" @removed="removeTurn" @draft-change="turnDrafts = $event" />
         </div>
       </main>
     </div>

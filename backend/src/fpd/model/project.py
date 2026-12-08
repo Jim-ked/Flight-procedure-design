@@ -4,6 +4,7 @@ from pydantic import Field
 
 from fpd.model.base import Entity
 from fpd.model.data import Airport, Datasets
+from fpd.model.nominal import NominalTurn
 from fpd.model.procedure import Procedure
 
 
@@ -13,3 +14,4 @@ class Project(Entity):
     airport: Airport
     datasets: Datasets
     procedures: list[Procedure] = Field(default_factory=list)
+    nominal_turns: list[NominalTurn] = Field(default_factory=list)

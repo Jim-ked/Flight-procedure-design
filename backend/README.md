@@ -70,11 +70,11 @@ python -m venv .venv
 | `api/`、`app.py` | 请求类型、路由和服务组装 |
 | `spatial/local_frame.py` | ARP 局部展示坐标转换 |
 | `execution/map_scene.py` | 基础点、跑道轮廓与记录身份的图面装配 |
-| `methods/performance.py` | 真空速、转弯及可选风参数的输入输出与纯计算 |
+| `methods/performance.py` | 真空速、转弯及可选风参数的纯计算；类型放在 `model/performance.py` |
 | `api/performance.py` | 两个不依赖工程状态的标量接口 |
-| `tests/` | 独立的小型算例和 15 项行为检查 |
+| `tests/` | 独立的小型算例和 18 项行为检查 |
 
-当前 Project 只保存已经实现的字段，不给设计对象、图层和计算结果建立空实现。[总体规格](../docs/software/data-contracts.md)描述后续接口范围；当前可调用内容以本页及生成的 OpenAPI 为准。
+当前 Project 增加 `nominal_turns` 保存已实现的局部转弯输入和解析结果；图层与其他方法不建空实现。[总体规格](../docs/software/data-contracts.md)描述后续接口范围；当前可调用内容以本页及生成的 OpenAPI 为准。
 
 ## 图面与坐标
 
@@ -120,3 +120,11 @@ radius_m = 1000 × TAS_kmh / (20 × π × rate)
 ```
 
 测试覆盖重复点、角色不同的使用、事件/重排/删除、保存重开、替换失败保留旧文件和 HTTP 操作。测试不依赖本机 ZWTN 文件。真实 ZWTN 数据另在本机做接入、引用和保存重开核对，不上传到公开仓库；这些检查不涉及 CAD。
+
+## 标称局部转弯
+
+已接入 `turn.nominal`：由起点与转弯点确定入航线，按性能半径接圆弧；可指定转角或连接圆外出口点。`POST /api/nominal-turns` 新建、`PUT /api/nominal-turns/{id}` 更新、`DELETE /api/nominal-turns/{id}` 删除。新建/更新返回 `{object, map_track}`；`GET /api/map` 的 `nominal_tracks` 返回展示点列和关键点。源数据保持不变。
+
+`model/nominal.py` 定义实际输入/结果，`methods/nominal.py` 只构造局部几何，`execution/nominal.py` 装配引用及性能条件，`execution/workspace.py` 在完整成功后应用对象变更，`spatial/nominal_display.py` 生成展示近似，API 只绑定请求。以转弯点为计算原点，结果及坐标框架随工程保存；不拿 ARP 展示平面直接计算全部转弯。
+
+构造证据、坐标精度、接口字段和当前范围见[局部转弯说明](../docs/software/nominal-turn.md)。尚未接入程序目标绑定、保护区或 CAD 输出。

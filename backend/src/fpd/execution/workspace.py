@@ -2,13 +2,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from fpd.model.base import find_by_id
+from fpd.execution.nominal import calculate_nominal
+from fpd.model.base import find_by_id, new_id
 from fpd.model.data import PositionRef
+from fpd.model.nominal import NominalInput, NominalState
 from fpd.model.procedure import AltitudeEvent, Constraints, Procedure, ProcedurePath
 from fpd.model.project import Project
 from fpd.procedures import paths
 from fpd.projects.references import resolve_position
 from fpd.projects.storage import load_project, save_project
+from fpd.spatial.local_frame import LocalFrame
+from fpd.spatial.nominal_display import display_track
 
 
 @dataclass
@@ -27,6 +31,22 @@ class Workspace:
         save_project(self.project, target)
         self.file_path = target
         return target
+
+    def apply_nominal(self, inputs: NominalInput, object_id: str | None = None) -> NominalState:
+        turns = self.project.nominal_turns
+        previous = find_by_id(turns, object_id) if object_id is not None else None
+        turn = calculate_nominal(self.project, object_id if previous else new_id(), inputs)
+        frame = LocalFrame(self.project.airport.arp)
+        state = NominalState(object=turn, map_track=display_track(turn, frame.description))
+        if previous is None:
+            turns.append(turn)
+        else:
+            turns[turns.index(previous)] = turn
+        return state
+
+    def remove_nominal(self, object_id: str) -> None:
+        turns = self.project.nominal_turns
+        turns.remove(find_by_id(turns, object_id))
 
     def procedure(self, procedure_id: str) -> Procedure:
         return find_by_id(self.project.procedures, procedure_id)

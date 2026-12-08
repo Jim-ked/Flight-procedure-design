@@ -194,3 +194,39 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   .dialog-body { padding-top: 12px; padding-bottom: 12px; }
   .candidate-list { height: 115px; }
 }
+.workspace-area.nominal { grid-template-columns: minmax(0, 1fr) 328px; grid-template-rows: minmax(0, 1fr); gap: 10px; }
+.nominal-heading { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.nominal-heading h1 { font-size: 15px; }
+.nominal-editor form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.nominal-inputs { overflow: auto; padding: 12px 16px; flex: 1; min-height: 0; }
+.nominal-inputs .name-field { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; margin-bottom: 14px; }
+.position-field { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 6px; margin-bottom: 10px; font-size: 12px; }
+.position-input { display: flex; gap: 6px; }
+.position-input select { flex: 1; min-width: 0; }
+.pick-button { width: 32px; padding: 0; font-size: 20px; }
+.pick-button[aria-pressed=true] { border-color: var(--accent); background: #e3eff1; color: var(--accent); }
+.pick-status { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--accent); background: #eaf5f4; padding: 5px 8px; margin-bottom: 12px; }
+.pick-status button { min-height: 24px; padding: 2px 6px; }
+.nominal-fields { margin-top: 16px; gap: 12px; }
+.nominal-fields .angle-field { grid-column: 1 / -1; display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; }
+.nominal-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex-shrink: 0; border-top: 1px solid var(--line); padding: 8px 12px; margin: 0; gap: 4px; }
+.nominal-values dt { font-size: 10px; }
+.nominal-values dd { font-size: 11px; white-space: nowrap; color: var(--accent); }
+.nominal-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.nominal-actions .danger-text { margin-right: auto; }
+.turn-nav { overflow-wrap: anywhere; }
+.nominal-editor .error-message { margin-top: 12px; padding: 8px; }
+@media (max-width: 1120px) {
+  .workspace-area.nominal { grid-template-columns: minmax(0, 1fr) 300px; gap: 8px; }
+  .nominal .map-toolbar { gap: 3px; padding: 5px; }
+  .nominal .map-toolbar button { padding: 3px 6px; }
+  .nominal .map-selected { display: none; }
+}
+@media (max-height: 650px) {
+  .nominal-inputs input, .nominal-inputs select { height: 29px; }
+  .nominal-inputs .pick-button { min-height: 29px; }
+  .nominal-inputs .name-field { margin-bottom: 12px; }
+  .nominal-inputs .form-row { margin-bottom: 10px; }
+  .nominal-inputs .position-field { margin-bottom: 8px; }
+  .nominal-fields { margin-top: 12px; gap: 8px 12px; }
+}

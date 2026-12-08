@@ -5,6 +5,7 @@ from fpd.model.data import Position, Runway
 from fpd.model.map import MapPoint, MapRunway, MapScene
 from fpd.model.project import Project
 from fpd.spatial.local_frame import LocalFrame
+from fpd.spatial.nominal_display import display_track
 
 
 def runway_outline(runway: Runway, frame: LocalFrame) -> MapRunway:
@@ -32,6 +33,7 @@ def map_scene(project: Project) -> MapScene:
     data = project.datasets
     return MapScene(
         frame=frame.description,
+        nominal_tracks=[display_track(turn, frame.description) for turn in project.nominal_turns],
         arp=point(project.airport.id, "ARP", project.airport.arp),
         obstacles=[point(row.id, row.ident, row.position) for row in data.obstacles],
         fixes=[point(row.id, row.label, row.position) for row in data.fixes],

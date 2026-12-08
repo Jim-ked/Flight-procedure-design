@@ -5,46 +5,10 @@ The 3 deg/s cap belongs to this model, not to every procedure type.
 """
 
 from math import asin, degrees, pi, radians, sqrt, tan
-from typing import Literal
 
-from pydantic import Field
-
-from fpd.model.base import Model
+from fpd.model.performance import TasInput, TasResult, TurnInput, TurnResult, WindResult
 
 KMH_PER_KNOT = 1.852
-
-
-class TasInput(Model):
-    ias_kt: float = Field(gt=0)
-    altitude_m: float
-    isa_deviation_c: float
-
-
-class TurnInput(TasInput):
-    bank_deg: float = Field(gt=0, lt=90)
-    wind_kt: float | None = Field(default=None, ge=0)
-
-
-class TasResult(Model):
-    model_id: Literal["windmark.p793"] = "windmark.p793"
-    k: float
-    tas_kt: float
-
-
-class WindResult(Model):
-    drift_deg: float
-    wind_radius_m: float
-    displacement_per_deg_m: float
-    displacement_90_deg_m: float
-    c6_distance_m: float
-
-
-class TurnResult(TasResult):
-    rate_deg_s: float
-    uncapped_rate_deg_s: float
-    rate_limited: bool
-    radius_m: float
-    wind: WindResult | None
 
 
 class PerformanceInputError(ValueError):

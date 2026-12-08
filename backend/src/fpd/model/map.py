@@ -24,6 +24,13 @@ class MapRunway(Model):
     ring: list[XY]
 
 
+class MapTrack(Model):
+    id: str
+    label: str
+    coordinates: list[XY]
+    key_points: list[XY]
+
+
 class MapScene(Model):
     frame: DisplayFrame
     arp: MapPoint
@@ -31,3 +38,4 @@ class MapScene(Model):
     fixes: list[MapPoint]
     navaids: list[MapPoint]
     runways: list[MapRunway]
+    nominal_tracks: list[MapTrack]
