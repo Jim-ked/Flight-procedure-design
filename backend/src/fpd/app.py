@@ -3,9 +3,11 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from fpd.api.coordinates import create_coordinate_router
 from fpd.api.nominal import create_nominal_router
 from fpd.api.performance import router as performance_router
 from fpd.api.routes import create_router
+from fpd.api.toolbox import create_toolbox_router
 from fpd.api.wind_spiral import create_spiral_router
 from fpd.execution.workspace import Workspace
 from fpd.methods.nominal import NominalInputError
@@ -23,6 +25,8 @@ def create_app(project: Project, file_path: Path) -> FastAPI:
     app.include_router(create_nominal_router(workspace))
     app.include_router(create_spiral_router(workspace))
     app.include_router(performance_router)
+    app.include_router(create_coordinate_router(workspace))
+    app.include_router(create_toolbox_router(app))
 
     @app.exception_handler(PerformanceInputError)
     async def invalid_performance(request: Request, error: PerformanceInputError) -> JSONResponse:

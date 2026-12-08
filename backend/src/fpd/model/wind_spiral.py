@@ -64,3 +64,8 @@ class SingleSpiral(Entity):
 class SpiralState(Model):
     object: SingleSpiral
     map_spiral: MapSpiral
+
+
+class SpiralPreview(Model):
+    result: SpiralResult
+    map_spiral: MapSpiral

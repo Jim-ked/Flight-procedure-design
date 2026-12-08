@@ -140,15 +140,20 @@ ZWTN 范例的复飞包含“爬升至某高度后转弯”。对应出现保存
 | `PATCH /api/procedures/{id}/point-uses/{use_id}` | 用途/约束修改 | 更新使用定义及受影响目标 |
 | `PATCH /api/procedures/{id}/paths/{path_id}/occurrences/{occurrence_id}` | 高度事件修改，或独立设置本次用途 | 更新出现及受影响目标 |
 | `DELETE /api/procedures/{id}/paths/{path_id}/occurrences/{occurrence_id}` | 本次出现 | 更新路径，保留基础位置，列明需要重定目标的设计对象 |
-| `GET /api/tools` | 无 | 方法动作、输入槽、字段语义与实现状态 |
-| `POST /api/calculations/scalars` | `method_id`、参数 | 数值，不创建设计对象 |
-| `POST /api/design-objects/calculate` | `request_id`、可选 `object_id`、方法、目标、输入和参数 | 创建/更新的对象和整组结果 |
+| `GET /api/tools` | 无 | 五组任务、方法动作、输入槽和实现状态 |
+| `GET /api/tools/{tool_id}` | 工具 ID | 实际 HTTP 操作和 OpenAPI 契约链接 |
+| `POST /api/performance/tas`、`POST /api/performance/turn` | 对应动作的类型化参数 | 数值，不创建设计对象 |
+| `POST /api/coordinates/{action}` | 本动作的位置引用/坐标/距离/方位 | 坐标与数值；四个实际 action 见后端说明 |
+| `POST /api/nominal-turns/preview`、`POST /api/wind-spirals/preview` | 对应创建接口的参数 | 无写入的结果与显示几何 |
+| `POST /api/nominal-turns`、`POST /api/wind-spirals` | 方法参数及可选归属 `procedure_id` | 新对象与结果；已有对象用相应路径下的 `PUT /{object_id}` 更新 |
 | `GET /api/design-objects/{id}` | 对象 ID | 原参数、引用和已有结果；直接用于回到编辑器 |
 | `DELETE /api/design-objects/{id}` | 对象 ID | 删除对象及自有结果；列明仍引用它的任务 |
 | `PATCH /api/layers/{id}` | 显隐、样式等 | 更新展示配置，不触发计算 |
 | `POST /api/exports` | 对象/程序范围、格式、设置 | 已有结果的输出文件 |
 
 这些是首轮按业务能力确定的路由，不要求同一批全部实现。程序/路径本身的改名、删除随路径编辑切片补充；导入使用数据接入服务，ZWTN 不通过前端逐条 POST。ID 放入 URL 时进行编码，不能直接拼接带斜杠的公布跑道名称。
+
+已实现方法采用独立类型化端点，早期设想的通用 scalars/design-objects calculate 分发入口不再实施。当前可调用接口以[后端说明](../../backend/README.md)和运行时 `/openapi.json` 为准；其余编辑/输出行仍是后续范围。
 
 开发初期由本机配置指定范例数据与工程路径，可在接口调试中传入路径。普通浏览器文件选择不能直接取得完整本机路径；正式打开/另存交互由后续宿主文件对话框，或浏览器上传/下载适配层接入。该选择不进入上述业务模型，也不让用户重新组织数据目录。
 

@@ -1,10 +1,31 @@
-# 数据与路径后端
+# 数据、程序与工具后端
 
 当前实现 ZWTN 数据接入、工程读写、路径引用编辑、基础数据展示几何，局部标称转弯与单风螺旋，以及风标恢复模型的真空速和转弯性能标量计算。对应的[Vue 工作区](../frontend/README.md)已接入。基础数据暂为只读；程序新建、数据修改、完整程序航迹与保护区方法随后按需要实现。
 
 程序用点的角色、通过方式、报告要求、注记与约束可通过 `PUT /api/procedures/{procedure_id}/point-uses/{point_use_id}` 修改。`PointUseProperties` 是新增引用和修改用点共用的业务输入；基础位置与路径出现 ID 不变。响应包含更新用点与程序展示点，passing、reporting、annotation 随展示载荷传给前端。未指定的属性保留空值，不从坐标整理记录推断。
 
 采用 Python 3.12、Pydantic 数据模型和 FastAPI 接口。一个进程持有一个工程，按操作直接调用函数。没有兼容旧文件的迁移器、通用仓储、任务队列、插件注册或异常兜底。载入文件时 ID 必须已经存在，只有新建对象时分配 ID。
+
+## 后端工具箱
+
+五组、29 个任务入口由 Python 统一定义，Vue 只保留实际面板的接线。目前坐标工具提供 4 个动作，风螺旋工具包含已实现的 TAS、转弯性能、局部标称和单螺旋 4 个动作；其余工具仍为待实现。完整职责与后续批次见[工具箱审查](../docs/software/toolbox-review.md)。
+
+| 操作 | 接口 |
+| --- | --- |
+| 完整工具目录 | `GET /api/tools` |
+| 一个工具的动作、真实调用路径和契约链接 | `GET /api/tools/{tool_id}`，例如 `coordinates`、`wind_spiral` |
+| 经纬度/位置引用 → ARP 局部坐标 | `POST /api/coordinates/local-forward` |
+| ARP 局部坐标 → 经纬度 | `POST /api/coordinates/local-inverse` |
+| 真方位与椭球距离 → 位置 | `POST /api/coordinates/geodesic-direct` |
+| 两位置 → 真方位与椭球距离 | `POST /api/coordinates/geodesic-inverse` |
+| 局部标称预览 | `POST /api/nominal-turns/preview` |
+| 单螺旋预览 | `POST /api/wind-spirals/preview` |
+
+工具详情中的 `openapi_ref` 指向 `/openapi.json` 的真实操作定义，包括 body、query、path 和响应模型，不复制另一份字段 schema。旧计算和创建/更新路径继续使用，不增加一套通用执行端点。目录可用状态是后端范围，坐标面板尚未接入 Vue，因此其页面入口仍禁用。
+
+坐标输入可用基础位置引用或 `{"kind":"coordinate","latitude_deg":…, "longitude_deg":…}`。`local-forward` 的槽名是 `position`；`local-inverse` 输入 `east_m`、`north_m`；`geodesic-direct` 输入 `origin`、`true_bearing_deg`、`distance_m`；`geodesic-inverse` 输入 `start`、`end`。位置引用可直接来自程序用点的 `position_ref`。结果只返回坐标/距离，不登记基础记录；不自动转换磁方位、斜距或来源基准，保留当前 WGS84 开发假设。
+
+预览与创建接收相同输入，返回 `result` 及 ARP 平面的 `map_track`/`map_spiral`，不返回已登记对象，不分配业务 ID 或写文件。显示 ID `preview:…` 仅用于临时覆盖层。正式创建不依赖预览，更新继续使用已有对象 ID；正式结果保存仍由“保存工程”触发。
 
 ## 安装和运行
 
@@ -76,7 +97,10 @@ python -m venv .venv
 | `execution/map_scene.py` | 基础点、跑道轮廓与记录身份的图面装配 |
 | `methods/performance.py` | 真空速、转弯及可选风参数的纯计算；类型放在 `model/performance.py` |
 | `api/performance.py` | 两个不依赖工程状态的标量接口 |
-| `tests/` | 独立的小型算例和 22 项行为检查 |
+| `execution/toolbox.py`、`model/toolbox.py` | 固定工具目录、动作和结果类别 |
+| `api/toolbox.py` | 目录查询及真实 OpenAPI 操作关联 |
+| `execution/coordinates.py`、`spatial/geodesic.py` | 坐标引用解析与椭球计算 |
+| `tests/` | 独立的小型算例和 34 项行为检查 |
 
 当前 Project 通过 `nominal_turns`、`wind_spirals` 保存已实现的局部转弯及单螺旋输入和参数结果；图层与其他方法不建空实现。[总体规格](../docs/software/data-contracts.md)描述后续接口范围；当前可调用内容以本页及生成的 OpenAPI 为准。
 
