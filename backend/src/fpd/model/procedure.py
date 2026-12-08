@@ -59,7 +59,13 @@ class SegmentRef(Model):
 class Procedure(Entity):
     name: str
     kind: Literal["departure", "arrival", "approach"]
+    chart_id: str | None = None
     runway_ref: RunwayRef | None = None
     point_uses: list[PointUse] = Field(default_factory=list)
     paths: list[ProcedurePath] = Field(default_factory=list)
     published: dict[str, JsonValue] = Field(default_factory=dict)
+
+
+class Chart(Entity):
+    name: str
+    number: str = ""
