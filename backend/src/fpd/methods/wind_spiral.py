@@ -20,8 +20,11 @@ def construct_spiral(
     frame: DisplayFrame,
 ) -> SpiralResult:
     if dist(start, direction_point) < 1e-6:
-        raise SpiralInputError("基准起点与方向点重合，无法确定起始边方向")
+        raise SpiralInputError("基准起点与方向点重合，无法确定构造方向")
     heading = atan2(start[1] - direction_point[1], start[0] - direction_point[0])
+    sign = 1 if inputs.turn_direction == "left" else -1
+    if inputs.direction_mode == "inbound":
+        heading -= sign * pi / 2
     center = polar(start, performance.radius_m, heading + pi)
     wind = performance.wind
     start_angle = inputs.start_angle_deg + (wind.drift_deg if inputs.start_add_drift else 0)
@@ -39,7 +42,6 @@ def construct_spiral(
         start_angle_deg=start_angle,
         end_angle_deg=end_angle,
     )
-    sign = 1 if inputs.turn_direction == "left" else -1
 
     def base_point(angle: float) -> XY:
         return polar(center, performance.radius_m, heading + sign * radians(angle))

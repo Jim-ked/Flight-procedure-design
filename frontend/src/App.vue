@@ -194,6 +194,12 @@ function applyPath(owner, state) {
   scene.value.procedure_points[owner] = state.map_points
   markDirty()
 }
+function applyPointUse(owner, state) {
+  const uses = procedure(owner).point_uses
+  uses[uses.findIndex(use => use.id === state.point_use.id)] = state.point_use
+  scene.value.procedure_points[owner] = state.map_points
+  markDirty()
+}
 async function save() {
   if (busy.value) return
   busy.value = true; error.value = ''
@@ -285,7 +291,8 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
                 <KeepAlive>
                   <DatasetView v-if="table.kind === 'dataset'" :key="table.id" :kind="table.dataset" :records="project.datasets[table.dataset]" :selected="selections[table.id]"
                     @select="selectRecord(table.dataset, $event)" @locate="locate({ dataset: table.dataset, id: $event })" />
-                  <ProcedurePoints v-else-if="table.kind === 'points'" :key="table.id" :project="project" :procedure="procedure(table.procedureId)" :selected="selections[table.id]"
+                  <ProcedurePoints v-else-if="table.kind === 'points'" :key="table.id" :project="project" :procedure="procedure(table.procedureId)" :selected="selections[table.id]" :busy="busy"
+                    @updated="applyPointUse" @busy="busy = $event"
                     @select="selectRecord('procedure_points', $event, table.procedureId)" @locate="locate({ dataset: 'procedure_points', id: $event }, table.procedureId)" />
                   <PathEditor v-else :key="table.id" :project="project" :procedure="procedure(table.procedureId)" :path="procedure(table.procedureId).paths.find(item => item.id === table.pathId)"
                     :busy="busy" @updated="applyPath" @busy="busy = $event" @select="selectRecord('procedure_points', $event, table.procedureId)" />

@@ -56,12 +56,18 @@ ZWTN 当前入口与物理端重合，方向 A 的 DER 指向相反物理端；�
 | 对象 | 字段 | 含义 |
 | --- | --- | --- |
 | Procedure | `id`、`name`、`kind`、可选 `runway_ref`、`point_uses`、`paths`、可选 `published` | `kind` 为 departure/arrival/approach；复飞属于进近内部；原文、公布剖面和限制可先保留在 published |
-| PointUse | `id`、`position_ref`、`role`、可选 `passing`、`constraints` | 同一基础位置在本程序里的使用条件 |
+| PointUse | `id`、`position_ref`、`role`、可选 `passing`、可选 `reporting`、`annotation`、`constraints` | 同一基础位置在本程序里的使用条件 |
 | Path | `id`、`name`、`purpose`、`occurrences`、可选 `segment_settings` | 有序出现及必要航段设置；purpose 可为主路径、过渡或复飞 |
 | Occurrence | `id`、`anchor` | 本路径中这一次出现的位置或条件 |
 | SegmentRef | `path_id`、`from_occurrence_id`、`to_occurrence_id` | 当前点序中一对相邻出现，不另创建与其重复的航段身份 |
 
-固定点的 `anchor` 为 `{"kind":"point_use","point_use_id":"…"}`。相同使用可以出现在多条路径，也可以在一条路径重复出现，每次出现有不同 ID。基础位置相同但角色、通过方式或约束不同，则使用不同 PointUse；界面仍只需一次“添加点”操作。
+固定点的 `anchor` 为 `{"kind":"point_use","point_use_id":"…"}`。相同使用可以出现在多条路径，也可以在一条路径重复出现，每次出现有不同 ID。基础位置相同但角色、通过方式、报告要求、注记或约束不同，则使用不同 PointUse；界面仍只需一次“添加点”操作。
+
+基础定位点只提供名称与坐标。`Position.definition` 保留既有坐标整理记录，不以“定位依据”列出现在基础表或属性栏，也不用于判定程序图符。程序用途 `role`、通过方式 `passing`（fly_by/fly_over）、报告要求 `reporting`（compulsory/on_request）是不同维度；未指定保留 null，不能从一个维度推断另一个。`annotation` 保存程序内的设计注记，不改写基础名称。这延续 FPD 的基础点与程序用点职责划分，不继承其 DWG 或图元身份机制。
+
+当前用点修改接口为 `PUT /api/procedures/{procedure_id}/point-uses/{point_use_id}`，请求包含 role、passing、reporting、annotation、constraints，返回 `{point_use, map_points}`。修改保留原用点 ID、位置引用、基础坐标和路径出现 ID；编辑器列出引用该用点的路径。`MapUsePoint` 携带 passing、reporting、annotation，图符按程序属性绘制，不依据坐标获取方式绘制。
+
+本轮只为基础定位点引用接入报告点／航路点图形：明确报告要求后，按要求与强制报告区分空心／实心；旁切与飞越区分外圈。未指定报告要求保留普通工作点，不将其显示成“按要求报告”。导航设施的组合符号仍以后续对应设施实现为准。图形语义核对 [ICAO Annex 4，附录 2，第 121 项](https://www.bazl.admin.ch/dam/de/sd-web/CcuOn5AWypLl/icao_annex_4_aeronauticalcharts.pdf#page=152)，工作区像素尺寸不作为最终制图尺寸。
 
 `constraints` 首轮只表达实际用到的高度与最大 IAS。高度包含 `value_m`、`relation`（at/at_or_above/at_or_below/unknown）以及可选原文；公布相对高单独保留，不能与绝对标高互相覆盖。没有明确关系的公布高度保留未知，不擅自变成“等于”。既有样例中的 pending_coding 描述不构成等待 0C 编码表的前置条件。
 

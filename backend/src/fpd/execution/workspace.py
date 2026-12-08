@@ -7,7 +7,14 @@ from fpd.execution.wind_spiral import calculate_spiral
 from fpd.model.base import find_by_id, new_id
 from fpd.model.data import PositionRef
 from fpd.model.nominal import NominalInput, NominalState
-from fpd.model.procedure import AltitudeEvent, Constraints, Procedure, ProcedurePath
+from fpd.model.procedure import (
+    AltitudeEvent,
+    Constraints,
+    PointUse,
+    PointUseProperties,
+    Procedure,
+    ProcedurePath,
+)
 from fpd.model.project import Project
 from fpd.model.wind_spiral import SingleSpiralInput, SpiralState
 from fpd.procedures import paths
@@ -58,7 +65,10 @@ class Workspace:
         turns.remove(find_by_id(turns, object_id))
 
     def apply_spiral(
-        self, inputs: SingleSpiralInput, object_id: str | None = None, procedure_id: str | None = None
+        self,
+        inputs: SingleSpiralInput,
+        object_id: str | None = None,
+        procedure_id: str | None = None,
     ) -> SpiralState:
         spirals = self.project.wind_spirals
         previous = find_by_id(spirals, object_id) if object_id is not None else None
@@ -94,6 +104,8 @@ class Workspace:
         constraints: Constraints,
         passing: Literal["fly_by", "fly_over"] | None = None,
         after_occurrence_id: str | None = None,
+        reporting: Literal["compulsory", "on_request"] | None = None,
+        annotation: str = "",
     ) -> None:
         resolve_position(self.project, position_ref)
         paths.add_point(
@@ -104,7 +116,18 @@ class Workspace:
             constraints,
             passing,
             after_occurrence_id,
+            reporting,
+            annotation,
         )
+
+    def update_point_use(
+        self, procedure_id: str, point_use_id: str, properties: PointUseProperties
+    ) -> PointUse:
+        uses = self.procedure(procedure_id).point_uses
+        previous = find_by_id(uses, point_use_id)
+        updated = PointUse.model_validate(previous.model_dump() | properties.model_dump())
+        uses[uses.index(previous)] = updated
+        return updated
 
     def add_event(
         self,

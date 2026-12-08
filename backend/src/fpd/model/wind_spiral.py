@@ -19,6 +19,7 @@ class SingleSpiralInput(TasInput):
     name: str = Field(min_length=1)
     start: PositionRef
     direction_point: PositionRef
+    direction_mode: Literal["start_edge", "inbound"] = "start_edge"
     bank_deg: float = Field(gt=0, lt=90)
     wind_kt: float = Field(ge=0)
     turn_direction: Literal["left", "right"]

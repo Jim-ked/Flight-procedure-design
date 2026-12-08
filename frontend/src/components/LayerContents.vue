@@ -19,7 +19,7 @@ watch(() => props.selection, selection => {
 function change(layer, field, value) { props.settings.layers[layer.id][field] = value; emit('changed') }
 function toggle(id) { collapsed.value = collapsed.value.includes(id) ? collapsed.value.filter(value => value !== id) : [...collapsed.value, id] }
 const symbols = {
-  fixes: 'M12 3 21 12 12 21 3 12Z', procedure_points: 'M12 3 21 12 12 21 3 12Z',
+  fixes: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8', procedure_points: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8',
   obstacles: 'M12 3 22 21H2Z', navaids: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18',
   airport: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v10M7 12h10',
   runways: 'M3 8h18v8H3Z', nominal_turns: 'M2 19h8a9 9 0 0 0 9-9V2',

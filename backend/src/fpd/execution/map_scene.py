@@ -31,8 +31,13 @@ def procedure_points(project: Project, procedure: Procedure) -> list[MapUsePoint
     frame = LocalFrame(project.airport.arp)
     return [
         MapUsePoint(
-            id=use.id, label=use.role, reference=use.position_ref,
+            id=use.id,
+            label=use.role,
+            reference=use.position_ref,
             xy=frame.project(resolve_position(project, use.position_ref)),
+            passing=use.passing,
+            reporting=use.reporting,
+            annotation=use.annotation,
         )
         for use in procedure.point_uses
     ]

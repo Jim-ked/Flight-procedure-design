@@ -12,6 +12,7 @@ const pickSlot = ref(null)
 const object = computed(() => props.project.wind_spirals.find(item => item.id === props.objectId))
 const emptyDraft = () => ({ name: `风螺旋 ${props.project.wind_spirals.length + 1}`,
   start: null, direction_point: null, ias_kt: null, altitude_m: null, isa_deviation_c: null,
+  direction_mode: 'inbound',
   bank_deg: null, wind_kt: null, turn_direction: 'left', offset_m: 0,
   start_angle_deg: 0, end_angle_deg: 180, start_add_drift: false, end_add_drift: false,
   output_options: { base_circle: false, start_edge: false, end_edge: false } })
@@ -19,7 +20,7 @@ const { draft, changed, hasChanges, remember, reset: resetDraft, forget } = useO
 watch(hasChanges, value => emit('draft-change', value))
 watch(() => props.objectId, () => { error.value = ''; pickSlot.value = null })
 
-const slots = { start: '基准起点', direction_point: '方向点' }
+const slots = computed(() => ({ start: '基准起点', direction_point: draft.value.direction_mode === 'inbound' ? '入航参考点' : '起始边方向点' }))
 function selectOnMap(selection) {
   if (!pickSlot.value) return false
   if (selection.reference) {
@@ -83,8 +84,9 @@ defineExpose({ selectOnMap, picking: pickSlot, cancelPick: () => { pickSlot.valu
             <label class="performance-field name-field">名称<input v-model="draft.name" required /></label>
             <select v-model="draft.turn_direction" aria-label="转向"><option value="left">左转</option><option value="right">右转</option></select>
           </div>
+          <label>方向基准<select v-model="draft.direction_mode" @change="pickSlot = null"><option value="inbound">入航方向</option><option value="start_edge">起始边方向</option></select></label>
           <PositionPicker v-for="(name, slot) in slots" :key="slot" v-model="draft[slot]" :label="name" :project="project" :picking="pickSlot === slot"
-            :help="slot === 'direction_point' ? '基圆圆心位于基准起点指向该点的方向' : '零参数角、无外扩时的基圆起点'"
+            :help="slot === 'direction_point' ? (draft.direction_mode === 'inbound' ? '参考点指向基准起点为入航方向' : '基准起点指向该点为基圆圆心方向') : '零参数角、无外扩时的基圆起点'"
             @pick="pickSlot = pickSlot === slot ? null : slot" />
           <div v-if="pickSlot" class="pick-status" role="status">选取{{ slots[pickSlot] }}<button type="button" @click="pickSlot = null">取消</button></div>
           <label class="performance-field">初始外扩 (m)<input v-model.number="draft.offset_m" type="number" step="any" min="0" required /></label>

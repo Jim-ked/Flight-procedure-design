@@ -1,9 +1,10 @@
-from math import dist, pi, sqrt
+from math import atan2, cos, degrees, dist, hypot, pi, radians, sin, sqrt
 
 import pytest
 from fastapi.testclient import TestClient
 
 from fpd.app import create_app
+from fpd.methods.nominal import construct_turn
 from fpd.methods.performance import calculate_turn
 from fpd.methods.wind_spiral import SpiralInputError, construct_spiral
 from fpd.model.data import Fix, Position
@@ -89,6 +90,71 @@ def test_anchor_placement_drift_and_only_requested_auxiliary_parts():
         construct_spiral((0, 0), (0, 0), parameters, performance, frame)
     with pytest.raises(SpiralInputError, match="起止参数角相同"):
         construct_spiral((0, 0), (1000, 0), inputs(end_angle_deg=0), performance, frame)
+
+
+def test_inbound_reference_aligns_base_circle_with_nominal_turn():
+    frame = DisplayFrame(proj_definition="local test plane")
+    # A south-west inbound leg; the old radial interpretation rotates the base circle by 90°.
+    for direction in ["left", "right"]:
+        performance = calculate_turn(
+            TurnInput(ias_kt=205, altitude_m=2700, isa_deviation_c=15, bank_deg=25, wind_kt=0)
+        )
+        nominal = construct_turn(
+            (-3000, -4000), (0, 0), performance.radius_m, direction, angle_deg=120
+        )
+        spiral = construct_spiral(
+            (0, 0),
+            (-3000, -4000),
+            inputs(
+                direction_mode="inbound", turn_direction=direction, end_angle_deg=120, wind_kt=0
+            ),
+            performance,
+            frame,
+        )
+        assert spiral.curve.center == pytest.approx(nominal.arc.center)
+        assert spiral_point(spiral.curve, 0) == pytest.approx((0, 0), abs=1e-8)
+        assert spiral_point(spiral.curve, 120) == pytest.approx(nominal.turn_exit)
+        radial = construct_spiral((0, 0), (-3000, -4000), inputs(), performance, frame)
+        assert dist(radial.curve.center, nominal.arc.center) == pytest.approx(
+            performance.radius_m * sqrt(2)
+        )
+
+
+def test_curve_is_tangent_to_elapsed_time_wind_circles():
+    # Independent envelope check: each wind circle has radius wind_speed * elapsed_time.
+    performance = calculate_turn(
+        TurnInput(ias_kt=205, altitude_m=2700, isa_deviation_c=15, bank_deg=25, wind_kt=60)
+    )
+    frame = DisplayFrame(proj_definition="local test plane")
+    for direction in ["left", "right"]:
+        sign = 1 if direction == "left" else -1
+        result = construct_spiral(
+            (0, 0),
+            (-1000, 0),
+            inputs(direction_mode="inbound", turn_direction=direction),
+            performance,
+            frame,
+        )
+        c = result.curve
+        for angle in [30, 60, 90, 120, 180, 270]:
+            heading = radians(c.heading_deg + sign * angle)
+            still_air = (
+                c.center[0] + c.radius_m * cos(heading),
+                c.center[1] + c.radius_m * sin(heading),
+            )
+            wind_radius = 60 * 1852 / 3600 * angle / performance.rate_deg_s
+            point = spiral_point(c, angle)
+            assert dist(point, still_air) == pytest.approx(wind_radius)
+            before, after = spiral_point(c, angle - 1e-4), spiral_point(c, angle + 1e-4)
+            tangent = (after[0] - before[0], after[1] - before[1])
+            radius = (point[0] - still_air[0], point[1] - still_air[1])
+            cosine = sum(a * b for a, b in zip(tangent, radius)) / (hypot(*tangent) * wind_radius)
+            assert abs(cosine) < 1e-7
+        # Adding drift to the parameter makes the terminal tangent parallel to the exit track.
+        terminal = 120 + performance.wind.drift_deg
+        before, after = spiral_point(c, terminal - 1e-4), spiral_point(c, terminal + 1e-4)
+        bearing = degrees(atan2(after[1] - before[1], after[0] - before[0]))
+        assert bearing == pytest.approx(sign * 120, abs=1e-6)
 
 
 def test_spiral_update_replaces_auxiliaries_and_save_reopens_parametric_result(workspace):

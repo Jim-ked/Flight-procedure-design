@@ -26,16 +26,26 @@ def add_point(
     constraints: Constraints,
     passing: Literal["fly_by", "fly_over"] | None = None,
     after_occurrence_id: str | None = None,
+    reporting: Literal["compulsory", "on_request"] | None = None,
+    annotation: str = "",
 ) -> Occurrence:
     insertion_index = _insertion_index(path, after_occurrence_id)
     candidate = PointUse(
-        id=new_id(), position_ref=position_ref, role=role, passing=passing, constraints=constraints
+        id=new_id(),
+        position_ref=position_ref,
+        role=role,
+        passing=passing,
+        reporting=reporting,
+        annotation=annotation,
+        constraints=constraints,
     )
     for use in procedure.point_uses:
         if (
             use.position_ref == position_ref
             and use.role == role
             and use.passing == passing
+            and use.reporting == reporting
+            and use.annotation == annotation
             and use.constraints == constraints
         ):
             candidate = use
