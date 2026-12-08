@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { altitudeText, positionLabel, roles, runwayRoles } from '../display'
+import { altitudeText, positionLabel, roles, runwayRoles, passingNames, reportingNames, valueText } from '../display'
 import { pointUseDraft, pointUseInput } from '../pointUse'
 import PointUseFields from './PointUseFields.vue'
 
@@ -61,7 +61,8 @@ function submit() {
   const after = insertion.value === 'after' ? props.selected.id : null
   const body = kind.value === 'event'
     ? { event: { kind: 'altitude_event', altitude_m: Number(eventAltitude.value), relation: 'at_or_above' } }
-    : { position_ref: chosen.value.reference, use: pointUseInput(draft.value) }
+    : source.value === 'uses' ? { point_use_id: chosen.value.id }
+      : { position_ref: chosen.value.reference, use: pointUseInput(draft.value) }
   emit('add', { ...body, after_occurrence_id: after })
 }
 
@@ -82,8 +83,11 @@ onMounted(() => dialog.value.showModal())
           <template v-if="kind === 'point'">
             <div class="form-row source-controls">
               <label>选点范围<select v-model="source" @change="changeSource">
-                <option value="uses">程序已用点</option><option value="fixes">定位点</option>
-                <option value="navaids">导航台</option><option value="runways">跑道位置</option><option value="airport">机场 ARP</option>
+                <option value="uses">已有程序用点</option>
+                <optgroup label="基础位置">
+                  <option value="fixes">定位点</option><option value="navaids">导航台</option>
+                  <option value="runways">跑道位置</option><option value="airport">机场 ARP</option>
+                </optgroup>
               </select></label>
               <label>搜索<input v-model="query" type="search" placeholder="点名或识别码" /></label>
             </div>
@@ -95,7 +99,16 @@ onMounted(() => dialog.value.showModal())
               <p v-if="!candidates.length" class="empty">无匹配点位</p>
             </div>
             <p class="chosen-point">{{ chosen ? `已选：${chosen.label}` : '未选择点位' }}</p>
-            <PointUseFields :draft="draft" />
+            <template v-if="source === 'uses'">
+              <dl v-if="chosen" class="use-summary" aria-label="引用用点属性">
+                <dt>通过方式</dt><dd>{{ passingNames[chosen.use.passing] ?? '—' }}</dd>
+                <dt>报告要求</dt><dd>{{ reportingNames[chosen.use.reporting] ?? '—' }}</dd>
+                <dt>高度 (m)</dt><dd>{{ altitudeText(chosen.use.constraints.altitude) }}</dd>
+                <dt>最大 IAS (kt)</dt><dd>{{ valueText(chosen.use.constraints.max_ias_kt) }}</dd>
+                <dt>注记</dt><dd>{{ valueText(chosen.use.annotation) }}</dd>
+              </dl>
+            </template>
+            <PointUseFields v-else :draft="draft" />
           </template>
           <label v-else class="event-field">到达高度 (m)<input v-model="eventAltitude" type="number" step="any" required autofocus /><span class="muted">不低于</span></label>
           <label class="insertion-field">插入位置<select v-model="insertion">

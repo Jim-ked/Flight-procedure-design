@@ -6,13 +6,14 @@ import DataTable from './DataTable.vue'
 import AddOccurrenceDialog from './AddOccurrenceDialog.vue'
 
 const props = defineProps({ project: Object, procedure: Object, path: Object, busy: Boolean })
-const emit = defineEmits(['updated', 'busy', 'select'])
+const emit = defineEmits(['updated', 'busy', 'select', 'point-use'])
 const selectedId = ref(null)
 const adding = ref(false)
 const error = ref('')
 const rows = computed(() => props.path.occurrences.map((item, index) => occurrenceRow(props.project, props.procedure, item, index)))
 const selectedIndex = computed(() => rows.value.findIndex(row => row.id === selectedId.value))
 const selected = computed(() => rows.value[selectedIndex.value])
+const selectedUseId = computed(() => props.path.occurrences[selectedIndex.value]?.anchor.point_use_id)
 const columns = [
   { key: 'order', label: '序号', numeric: true }, { key: 'name', label: '点位 / 条件' },
   { key: 'role', label: '角色' }, { key: 'altitude', label: '高度 (m)' },
@@ -74,6 +75,7 @@ async function remove() {
       <button :disabled="busy || selectedIndex <= 0" @click="move(-1)">上移</button>
       <button :disabled="busy || selectedIndex < 0 || selectedIndex === rows.length - 1" @click="move(1)">下移</button>
       <button class="danger-text" :disabled="busy || !selected" @click="remove">移除引用</button>
+      <button :disabled="!selectedUseId" @click="$emit('point-use', selectedUseId)">查看用点</button>
       <span class="toolbar-end muted">{{ rows.length }} 项</span>
     </div>
     <p v-if="error && !adding" class="error-message" role="alert">{{ error }}</p>

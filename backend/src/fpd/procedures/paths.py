@@ -66,6 +66,19 @@ def add_event(
     return occurrence
 
 
+def reference_point_use(
+    procedure: Procedure,
+    path: ProcedurePath,
+    point_use_id: str,
+    after_occurrence_id: str | None = None,
+) -> Occurrence:
+    find_by_id(procedure.point_uses, point_use_id)
+    insertion_index = _insertion_index(path, after_occurrence_id)
+    occurrence = Occurrence(id=new_id(), anchor=UseAnchor(point_use_id=point_use_id))
+    path.occurrences.insert(insertion_index, occurrence)
+    return occurrence
+
+
 def reorder(path: ProcedurePath, occurrence_ids: list[str]) -> None:
     current = {occurrence.id: occurrence for occurrence in path.occurrences}
     if len(occurrence_ids) != len(current) or set(occurrence_ids) != set(current):

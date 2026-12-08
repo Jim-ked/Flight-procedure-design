@@ -34,6 +34,36 @@ def test_api_rejects_missing_reference_and_unknown_fields(workspace):
         assert workspace.project.procedures[0].point_uses == []
 
 
+def test_reference_existing_use_keeps_identity_and_remove_only_removes_occurrence(workspace):
+    with TestClient(create_app(workspace.project, workspace.file_path)) as client:
+        path_url = "/api/procedures/procedure/paths/path"
+        first = client.post(
+            path_url + "/occurrences",
+            json={"position_ref": {"kind": "fix", "id": "fix"}, "use": {"role": "IF"}},
+        ).json()
+        use_id = first["point_uses"][0]["id"]
+        client.put(
+            f"/api/procedures/procedure/point-uses/{use_id}",
+            json={"role": "FAF", "reporting": "compulsory"},
+        )
+        before = client.get("/api/project").json()
+        referenced = client.post(
+            path_url + "/occurrences", json={"point_use_id": use_id}
+        ).json()
+        occurrences = referenced["path"]["occurrences"]
+        assert len(occurrences) == 2
+        assert occurrences[0]["id"] != occurrences[1]["id"]
+        assert occurrences[0]["anchor"] == occurrences[1]["anchor"]
+        assert len(referenced["point_uses"]) == 1
+        assert referenced["point_uses"][0]["role"] == "FAF"
+        for occurrence in occurrences:
+            client.delete(path_url + "/occurrences/" + occurrence["id"])
+        after = client.get("/api/project").json()
+        assert after["procedures"][0]["paths"][0]["occurrences"] == []
+        assert after["procedures"][0]["point_uses"] == before["procedures"][0]["point_uses"]
+        assert after["datasets"] == before["datasets"]
+
+
 def test_point_use_reporting_edits_preserve_base_position_and_path_references(workspace):
     before_data = workspace.project.datasets.model_dump()
     with TestClient(create_app(workspace.project, workspace.file_path)) as client:

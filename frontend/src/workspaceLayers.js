@@ -2,14 +2,14 @@ import { positionLabel } from './display'
 
 export function workspaceLayers(project, scene, procedureId) {
   const layers = []
-  function add(id, name, group, dataset, items, color, visible = true, kind = null) {
-    layers.push({ id, name, group, dataset, items, color, visible, kind })
+  function add(id, name, group, dataset, items, color, visible = true) {
+    layers.push({ id, name, group, dataset, items, color, visible })
   }
   function results(owner, group, prefix = '', visible = true) {
     const turns = new Set(project.nominal_turns.filter(item => item.procedure_id === owner).map(item => item.id))
     const spirals = new Set(project.wind_spirals.filter(item => item.procedure_id === owner).map(item => item.id))
-    if (turns.size) add(prefix + 'nominal_turns', '局部标称航迹', group, 'nominal_turns', scene.nominal_tracks.filter(item => turns.has(item.id)), '#007acc', visible, 'nominal')
-    if (spirals.size) add(prefix + 'wind_spirals', '风螺旋构造', group, 'wind_spirals', scene.wind_spirals.filter(item => spirals.has(item.id)), '#8861b7', visible, 'spiral')
+    if (turns.size) add(prefix + 'nominal_turns', '局部标称航迹', group, 'nominal_turns', scene.nominal_tracks.filter(item => turns.has(item.id)), '#007acc', visible)
+    if (spirals.size) add(prefix + 'wind_spirals', '风螺旋构造', group, 'wind_spirals', scene.wind_spirals.filter(item => spirals.has(item.id)), '#8861b7', visible)
   }
   if (procedureId) {
     add('procedure_points', '程序用点', '程序绘图', 'procedure_points',
