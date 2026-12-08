@@ -22,6 +22,7 @@ import NominalTurn from './components/NominalTurn.vue'
 import SingleWindSpiral from './components/SingleWindSpiral.vue'
 
 const project = ref(null), scene = ref(null)
+const toolGroups = ref([])
 const busy = ref(false), dirty = ref(false), error = ref(''), savedState = ref('正在载入…')
 const activeId = ref('project'), openViews = ref(['project'])
 const leftOpen = ref(true), contentTab = ref('data'), rightOpen = ref(true)
@@ -77,10 +78,11 @@ function cancelPick() { turnEditor.value?.cancelPick(); spiralEditor.value?.canc
 async function load() {
   busy.value = true
   try {
-    const [data, geometry] = await Promise.all([request('/project'), request('/map')])
+    const [data, geometry, tools] = await Promise.all([request('/project'), request('/map'), request('/tools')])
     data.map_views.project ??= { layers: {}, camera: null }
     project.value = data
     scene.value = geometry
+    toolGroups.value = tools
     savedState.value = '已载入'
     if (new URLSearchParams(location.search).get('sample') === 'procedure-table') {
       contentTab.value = 'procedure'
@@ -341,7 +343,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
             <button aria-label="收起工具窗格" @click="rightOpen = false; cancelPick()"><UiIcon name="close" /></button></header>
           <PointUseProperties v-if="propertiesOwner" v-show="rightMode === 'properties'" :project="project" :procedure="procedure(propertiesOwner)"
             :selected="pointSelections[propertiesOwner] ?? []" :busy="busy" @updated="applyPointUse" @busy="busy = $event" @draft-change="propertiesDirty = $event" />
-          <ToolCatalog v-show="rightMode === 'tools' && panel === 'catalog'" @open="openTool" />
+          <ToolCatalog v-show="rightMode === 'tools' && panel === 'catalog'" :groups="toolGroups" @open="openTool" />
           <section v-show="rightMode === 'tools' && panel === 'wind'" class="wind-workspace" aria-label="风螺旋工具">
             <div class="task-context"><button aria-label="返回工具目录" @click="panel = 'catalog'; cancelPick()"><UiIcon name="back" /></button><span>{{ taskOwner }}</span>
               <button :disabled="busy" @click="newDesign(windAction)">新建</button></div>

@@ -6,7 +6,7 @@ from fpd.execution.nominal import calculate_nominal
 from fpd.execution.wind_spiral import calculate_spiral
 from fpd.model.base import find_by_id, new_id
 from fpd.model.data import PositionRef
-from fpd.model.nominal import NominalInput, NominalState
+from fpd.model.nominal import NominalInput, NominalPreview, NominalState
 from fpd.model.procedure import (
     AltitudeEvent,
     Constraints,
@@ -16,7 +16,7 @@ from fpd.model.procedure import (
     ProcedurePath,
 )
 from fpd.model.project import Project
-from fpd.model.wind_spiral import SingleSpiralInput, SpiralState
+from fpd.model.wind_spiral import SingleSpiralInput, SpiralPreview, SpiralState
 from fpd.procedures import paths
 from fpd.projects.references import resolve_position
 from fpd.projects.storage import load_project, save_project
@@ -60,6 +60,11 @@ class Workspace:
             turns[turns.index(previous)] = turn
         return state
 
+    def preview_nominal(self, inputs: NominalInput) -> NominalPreview:
+        turn = calculate_nominal(self.project, "preview:turn.nominal", inputs)
+        frame = LocalFrame(self.project.airport.arp)
+        return NominalPreview(result=turn.result, map_track=display_track(turn, frame.description))
+
     def remove_nominal(self, object_id: str) -> None:
         turns = self.project.nominal_turns
         turns.remove(find_by_id(turns, object_id))
@@ -88,6 +93,13 @@ class Workspace:
     def remove_spiral(self, object_id: str) -> None:
         spirals = self.project.wind_spirals
         spirals.remove(find_by_id(spirals, object_id))
+
+    def preview_spiral(self, inputs: SingleSpiralInput) -> SpiralPreview:
+        spiral = calculate_spiral(self.project, "preview:wind_spiral.single", inputs)
+        frame = LocalFrame(self.project.airport.arp)
+        return SpiralPreview(
+            result=spiral.result, map_spiral=display_spiral(spiral, frame.description)
+        )
 
     def procedure(self, procedure_id: str) -> Procedure:
         return find_by_id(self.project.procedures, procedure_id)

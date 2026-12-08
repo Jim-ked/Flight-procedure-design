@@ -51,3 +51,8 @@ class NominalTurn(Entity):
 class NominalState(Model):
     object: NominalTurn
     map_track: MapCurve
+
+
+class NominalPreview(Model):
+    result: NominalResult
+    map_track: MapCurve

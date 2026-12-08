@@ -1,5 +1,7 @@
 from pyproj import CRS, Transformer
+from pyproj.enums import TransformDirection
 
+from fpd.model.coordinates import GeographicPoint
 from fpd.model.data import Position
 from fpd.model.map import XY, DisplayFrame
 
@@ -17,7 +19,13 @@ class LocalFrame:
             CRS.from_epsg(4326), CRS.from_user_input(definition), always_xy=True
         )
 
-    def project(self, position: Position) -> XY:
+    def project(self, position: Position | GeographicPoint) -> XY:
         return self.transformer.transform(
             position.longitude_deg, position.latitude_deg, errcheck=True
+        )
+
+    def unproject(self, east_m: float, north_m: float) -> tuple[float, float]:
+        """Return longitude, latitude without display rounding."""
+        return self.transformer.transform(
+            east_m, north_m, direction=TransformDirection.INVERSE, errcheck=True
         )

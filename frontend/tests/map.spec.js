@@ -31,7 +31,7 @@ test('图表按记录联动，筛选不隐藏图层，缩放不重取几何', as
   await page.locator('.ol-zoom-in').click()
   await expect.poll(() => resolution(page)).toBeLessThan(focused)
   expect(await (await request.get(`${api}/project`)).json()).toEqual(before)
-  expect(calls).toEqual([['GET', '/api/project'], ['GET', '/api/map']])
+  expect(calls).toEqual([['GET', '/api/project'], ['GET', '/api/map'], ['GET', '/api/tools']])
   expect(errors).toEqual([])
 })
 

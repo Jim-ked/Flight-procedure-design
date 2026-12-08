@@ -57,8 +57,10 @@ test('重复点引用、事件、重排、移除和保存使用真实后端', as
   await page.getByRole('button', { name: '添加路径项' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('radio', { name: /TN806 · IAF/ }).check()
-  await expect(dialog.getByLabel('引用用点属性')).toContainText(`${use.constraints.altitude.value_m}（关系未定）`)
-  await expect(dialog.getByLabel('引用用点属性')).toContainText('205')
+  await expect(dialog.getByLabel('引用用点属性')).toContainText(String(use.constraints.altitude.value_m))
+  const relation = { at: '=', at_or_above: '≥', at_or_below: '≤', unknown: '关系未定' }
+  await expect(dialog.getByLabel('引用用点属性')).toContainText(relation[use.constraints.altitude.relation])
+  await expect(dialog.getByLabel('引用用点属性')).toContainText(String(use.constraints.max_ias_kt))
   await expect(dialog.getByLabel('高度关系')).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('add-1280x640.png') })
   await page.setViewportSize({ width: 1024, height: 600 })
