@@ -126,7 +126,7 @@ function openView(id) {
   rememberCamera()
   cancelPick()
   prepareView(id)
-  if (!openViews.value.includes(id)) openViews.value.push(id)
+  openViews.value = [id]
   activeId.value = id
   mapSelection.value = null
 }
@@ -150,6 +150,12 @@ function openDataset(dataset, owner = procedureId.value, chartId = null) {
     openTable({ id: 'points:' + owner, kind: 'points', procedureId: owner, name: procedure(owner).name + ' · 用点' })
   } else if (datasetNames[dataset]) openTable({ id: 'data:' + dataset, kind: 'dataset', dataset, name: datasetNames[dataset] })
 }
+function selectCatalog(id) {
+  const owner = procedure(id)
+  const chart = project.value.charts.find(c => c.id === id)
+  if (chart || owner?.chart_id) openLegs(chart?.id ?? owner.chart_id, owner?.id)
+  else openView(id)
+}
 function openLegs(chartId, owner = null) {
   const target = owner ? procedure(owner) : project.value.charts.find(c => c.id === chartId)
   openView(target.id)
@@ -167,6 +173,7 @@ function applyLeg({ action, chartId, procedureId: owner, id, legId, state }) {
     else chart.legs[index] = state.leg
     scene.value.leg_tracks = scene.value.leg_tracks.filter(t => !(t.chart_id === chartId && t.id === state.leg.id))
     if (state.geometry) scene.value.leg_tracks.push(state.geometry)
+    if (action === 'add' && state.use) target.leg_uses.push(state.use)
     if (action === 'independent') target.leg_uses.find(u => u.id === id).leg_id = state.leg.id
   } else if (action === 'reference') target.leg_uses.push(state)
   else if (action === 'order') target.leg_uses = state
@@ -309,11 +316,11 @@ function applyCatalog({ action, target, result }) {
   if (action === 'addChart') {
     project.value.charts.push(result)
     contentTab.value = 'procedure'
-    openView(result.id)
+    selectCatalog(result.id)
   } else if (action === 'addProcedure') {
     scene.value.procedure_points[result.id] = []
     project.value.procedures.push(result)
-    openDataset('procedure_points', result.id)
+    openLegs(result.chart_id, result.id)
   } else if (action === 'rename' || action === 'move') {
     if (target.kind === 'project') project.value.name = result.name
     else {
@@ -400,7 +407,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
             <button v-for="(name, key) in { data: '数据', procedure: '程序', layers: '图层' }" :key="key" :aria-pressed="contentTab === key" @click="contentTab = key">{{ name }}</button>
           </nav>
           <ProjectContents v-show="contentTab !== 'layers'" :project="project" :active-id="activeId" :section="contentTab" :selection="mapSelection" :busy="busy"
-            @dataset="openDataset" @view="openView" @path="openPath" @legs="openLegs" @object="openObject" @catalog-updated="applyCatalog" @busy="busy = $event" />
+            @dataset="openDataset" @view="selectCatalog" @path="openPath" @object="openObject" @catalog-updated="applyCatalog" @busy="busy = $event" />
           <template v-if="contentTab === 'layers'">
             <div class="layer-view-name">{{ viewName(activeId) }}</div>
             <LayerContents :key="activeId" :layers="layers" :settings="settings" :selection="mapSelection"

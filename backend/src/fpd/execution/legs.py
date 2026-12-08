@@ -2,9 +2,11 @@ from math import ceil
 
 from pyproj import Geod
 
+from fpd.model.base import new_id
 from fpd.model.coordinates import GeographicPoint
 from fpd.model.leg import GeodesicLegDefinition
 from fpd.model.map import LegGeometry
+from fpd.model.procedure import Chart, FlightLeg
 from fpd.model.project import Project
 from fpd.procedures.legs import InvalidLegEdit
 from fpd.projects.references import resolve_position
@@ -38,3 +40,22 @@ def leg_geometry(
         key_points=[first, last], distance_m=distance,
         initial_true_bearing_deg=bearing % 360,
     )
+
+
+def create_leg(
+    project: Project, chart: Chart, name: str, definition: GeodesicLegDefinition | None
+) -> FlightLeg:
+    leg = FlightLeg(id=new_id(), name=name, definition=definition)
+    if definition is not None:
+        leg_geometry(project, chart.id, leg.id, name, definition)
+    chart.legs.append(leg)
+    return leg
+
+
+def edit_leg(
+    project: Project, chart_id: str, leg: FlightLeg, name: str,
+    definition: GeodesicLegDefinition,
+) -> None:
+    leg_geometry(project, chart_id, leg.id, name, definition)
+    leg.name = name
+    leg.definition = definition

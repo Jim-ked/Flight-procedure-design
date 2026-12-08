@@ -78,3 +78,5 @@ Git 提交记录保存开发过程；Release 面向用户说明可用功能与�
 航段表编辑使用 `codex/leg-table-editing`，临时依赖 `codex/geodesic-leg-definition`，在既有底部表格接入航图航段维护、程序有序引用、共用修改与独用复制；相关检查使用独立服务与工程副本，不以暂时无法人工检查为暂停条件。
 
 目录嵌套修正使用 `codex/flatten-program-navigation`，临时依赖 `codex/leg-table-editing`，将功能入口移出航图—程序目录，复用一个航段表标签，不修改后台归属和引用模型。
+
+重复操作收紧使用 `codex/direct-leg-workflow`，临时依赖 `codex/flatten-program-navigation`，合并航段新建/定义/程序引用与名称/定义编辑，点击对象直接进入工作区，复用图面标签并取消移除引用的二次确认。
