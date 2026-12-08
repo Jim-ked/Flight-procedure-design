@@ -1,6 +1,6 @@
 # 首批工具的输入输出与操作
 
-工具入口组织用户任务，`method_id` 标识一次具体计算。同一方法用于独立工具和程序内设计；差别只在是否已有目标和输入引用。工具接口沿用[公共契约](data-contracts.md)。当前已实现 `performance.tas` 与 `performance.turn` 的风标恢复模型，其他动作仍为设计规格；实际接口与范围见[后端说明](../../backend/README.md#真空速与转弯性能)。
+工具入口组织用户任务，`method_id` 标识一次具体计算。同一方法用于独立工具和程序内设计；差别只在是否已有目标和输入引用。工具接口沿用[公共契约](data-contracts.md)。当前已实现 `performance.tas`、`performance.turn` 和 `turn.nominal`，后者的实际接口和范围见[局部转弯说明](nominal-turn.md)；其他动作仍为设计规格；实际接口与范围见[后端说明](../../backend/README.md#真空速与转弯性能)。
 
 ## 交互统一到一次提交
 

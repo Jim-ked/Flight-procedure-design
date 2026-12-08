@@ -1,10 +1,12 @@
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, shallowReactive, ref, watch } from 'vue'
 import Map from 'ol/Map.js'
 import View from 'ol/View.js'
 import Feature from 'ol/Feature.js'
 import Point from 'ol/geom/Point.js'
 import Polygon from 'ol/geom/Polygon.js'
+import LineString from 'ol/geom/LineString.js'
+import MultiPoint from 'ol/geom/MultiPoint.js'
 import Projection from 'ol/proj/Projection.js'
 import VectorLayer from 'ol/layer/Vector.js'
 import VectorSource from 'ol/source/Vector.js'
@@ -16,17 +18,17 @@ import { Circle, Fill, RegularShape, Stroke, Style, Text } from 'ol/style.js'
 import { datasetNames } from '../display'
 import 'ol/ol.css'
 
-const props = defineProps({ scene: Object, selection: Object, focusRequest: Object })
+const props = defineProps({ scene: Object, tracks: Array, picking: Boolean, selection: Object, focusRequest: Object })
 const emit = defineEmits(['select'])
 const target = ref(null)
 const layerPanel = ref(false)
 const labels = ref(true)
-const visible = reactive({ obstacles: true, fixes: true, navaids: true, runways: true, airport: true })
+const visible = reactive({ obstacles: true, fixes: true, navaids: true, runways: true, airport: true, nominal_turns: true })
 const cursor = ref('')
 const resolution = ref(1)
-const names = { ...datasetNames, airport: 'ARP' }
-const colors = { obstacles: '#b1743d', fixes: '#447a9f', navaids: '#356f61', runways: '#526773', airport: '#95557d' }
-const features = {}
+const names = { ...datasetNames, airport: 'ARP', nominal_turns: '标称航迹' }
+const colors = { obstacles: '#b1743d', fixes: '#447a9f', navaids: '#356f61', runways: '#526773', airport: '#95557d', nominal_turns: '#147e86' }
+const features = shallowReactive({})
 const layers = {}
 let map, observer, highlight
 
@@ -57,6 +59,30 @@ function fitAirport() {
   map.getView().fit(buffer(extent, 1800), { padding: [40, 50, 40, 50] })
 }
 
+function trackStyle(feature, selected = false) {
+  const color = selected ? '#d34f30' : colors.nominal_turns
+  return [
+    new Style({ stroke: new Stroke({ color: '#ffffffd9', width: 6 }) }),
+    new Style({ stroke: new Stroke({ color, width: 2.5 }) }),
+    new Style({ geometry: new MultiPoint(feature.get('keyPoints')),
+      image: new Circle({ radius: 4, fill: new Fill({ color: '#ffffff' }), stroke: new Stroke({ color, width: 2 }) }) }),
+  ]
+}
+
+function updateTracks() {
+  const source = layers.nominal_turns.getSource()
+  for (const feature of source.getFeatures()) delete features[feature.getId()]
+  source.clear()
+  for (const track of props.tracks) {
+    const feature = new Feature({ geometry: new LineString(track.coordinates),
+      dataset: 'nominal_turns', recordId: track.id, label: track.label, keyPoints: track.key_points })
+    feature.setId(`nominal_turns:${track.id}`)
+    features[feature.getId()] = feature
+    source.addFeature(feature)
+  }
+  if (highlight) selectFeature()
+}
+
 function fitAll() {
   const extent = createEmpty()
   for (const layer of Object.values(layers)) {
@@ -77,6 +103,7 @@ watch(visible, () => {
 })
 watch(labels, () => Object.values(layers).forEach(layer => layer.changed()))
 watch(() => props.selection, () => { if (map) selectFeature() })
+watch(() => props.tracks, updateTracks)
 watch(() => props.focusRequest, request => {
   const feature = features[`${request.dataset}:${request.id}`]
   visible[request.dataset] = true
@@ -105,8 +132,10 @@ onMounted(() => {
       style: (feature, resolution) => feature.get(labels.value && (resolution < 60 || ['navaids', 'airport'].includes(dataset)) ? 'withLabel' : 'withoutLabel'),
     })
   }
+  layers.nominal_turns = new VectorLayer({ source: new VectorSource({ wrapX: false }), style: feature => trackStyle(feature) })
+  updateTracks()
   highlight = new VectorLayer({ source: new VectorSource({ wrapX: false }),
-    style: feature => makeStyle(feature.get('dataset'), feature.get('label'), true) })
+    style: feature => feature.get('dataset') === 'nominal_turns' ? trackStyle(feature, true) : makeStyle(feature.get('dataset'), feature.get('label'), true) })
   map = new Map({ target: target.value, layers: [...Object.values(layers), highlight],
     view: new View({ projection, center: [0, 0], resolution: 20, minResolution: 0.1, maxResolution: 2000, enableRotation: false }),
     controls: controls({ rotate: false, attribution: false, zoomOptions: { zoomInTipLabel: '放大', zoomOutTipLabel: '缩小' } }).extend([new ScaleLine({ units: 'metric' })]),
@@ -114,13 +143,13 @@ onMounted(() => {
   })
   map.on('singleclick', event => {
     const feature = map.forEachFeatureAtPixel(event.pixel, feature => feature,
-      { hitTolerance: 6, layerFilter: layer => layer !== highlight })
+      { hitTolerance: 6, layerFilter: layer => layer !== highlight && (!props.picking || layer !== layers.nominal_turns) })
     if (feature) emit('select', { dataset: feature.get('dataset'), id: feature.get('recordId') })
   })
   map.on('pointermove', event => {
     cursor.value = `E ${event.coordinate[0].toFixed(1)}  N ${event.coordinate[1].toFixed(1)} m`
     target.value.style.cursor = map.hasFeatureAtPixel(event.pixel,
-      { hitTolerance: 6, layerFilter: layer => layer !== highlight }) ? 'pointer' : 'grab'
+      { hitTolerance: 6, layerFilter: layer => layer !== highlight && (!props.picking || layer !== layers.nominal_turns) }) ? 'pointer' : 'grab'
   })
   map.on('moveend', () => { resolution.value = map.getView().getResolution() })
   observer = new ResizeObserver(() => map.updateSize())

@@ -6,6 +6,7 @@ export async function request(url, method = 'GET', body) {
       body: JSON.stringify(body),
     }),
   })
+  if (response.status === 204) return null
   const data = response.headers.get('content-type')?.includes('application/json')
     ? await response.json() : await response.text()
   if (!response.ok) {

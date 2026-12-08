@@ -1,13 +1,7 @@
 from fastapi import APIRouter
 
-from fpd.methods.performance import (
-    TasInput,
-    TasResult,
-    TurnInput,
-    TurnResult,
-    calculate_tas,
-    calculate_turn,
-)
+from fpd.methods.performance import calculate_tas, calculate_turn
+from fpd.model.performance import TasInput, TasResult, TurnInput, TurnResult
 
 router = APIRouter(prefix="/api/performance", tags=["performance"])
 
