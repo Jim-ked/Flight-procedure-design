@@ -24,6 +24,20 @@
 
 采用 Python 3.12、Pydantic 数据模型和 FastAPI 接口。一个进程持有一个工程，按操作直接调用函数。没有兼容旧文件的迁移器、通用仓储、任务队列、插件注册或异常兜底。载入文件时 ID 必须已经存在，只有新建对象时分配 ID。
 
+## 项目文件
+
+服务可用 `python -m fpd serve --port 8000` 空启动，或保留启动参数打开已有文件。没有活动项目时 `GET /api/project` 返回 null；需要项目的业务接口返回 409。Vue 提供新建、打开、保存和另存为。
+
+| 操作 | 接口与行为 |
+| --- | --- |
+| 新建 | `POST /api/project/new`，输入 `name`、`airport_name`、`icao`、ARP 的 `latitude_deg`/`longitude_deg`；返回 project 和 scene |
+| 从浏览器打开 | `POST /api/project/load`，请求为完整 Project；验证并生成图面后才替换当前工程，返回 project 和 scene |
+| 导出项目文件内容 | `GET /api/project/file`，由 Python 序列化 JSON；浏览器写入用户选择的文件 |
+| 当前后端文件路径 | `GET /api/project/location`，返回 `{path}`，内存项目为 null |
+| 切换到浏览器文件 | `POST /api/project/browser-file`，清除后端旧路径，避免另存后再次写回原文件 |
+
+新建项目不自动保存，不填默认 ARP，不复制基础数据、程序或图形。经纬度保持输入数值精度；机场标高和磁差暂为空。旧的 `POST /api/project/open`、`POST /api/project/save` 路径接口继续用于本机开发与由启动命令打开的文件。新建或浏览器打开后，没有后端文件路径的直接 save 请求返回 409，不覆盖上一个项目。
+
 ## 后端工具箱
 
 五组、29 个任务入口由 Python 统一定义，Vue 只保留实际面板的接线。目前坐标工具提供 4 个动作，风螺旋工具包含已实现的 TAS、转弯性能、局部标称和单螺旋 4 个动作；其余工具仍为待实现。完整职责与后续批次见[工具箱审查](../docs/software/toolbox-review.md)。

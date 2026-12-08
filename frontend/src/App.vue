@@ -20,8 +20,10 @@ import DesignMap from './components/DesignMap.vue'
 import TurnPerformance from './components/TurnPerformance.vue'
 import NominalTurn from './components/NominalTurn.vue'
 import SingleWindSpiral from './components/SingleWindSpiral.vue'
+import ProjectFiles from './components/ProjectFiles.vue'
 
 const project = ref(null), scene = ref(null)
+const projectFiles = ref(null)
 const toolGroups = ref([])
 const busy = ref(false), dirty = ref(false), error = ref(''), savedState = ref('正在载入…')
 const activeId = ref('project'), openViews = ref(['project'])
@@ -83,13 +85,12 @@ function cancelPick() { turnEditor.value?.cancelPick(); spiralEditor.value?.canc
 async function load() {
   busy.value = true
   try {
-    const [data, geometry, tools] = await Promise.all([request('/project'), request('/map'), request('/tools')])
-    data.map_views.project ??= { layers: {}, camera: null }
-    project.value = data
-    scene.value = geometry
+    const [data, location, tools] = await Promise.all([request('/project'), request('/project/location'), request('/tools')])
     toolGroups.value = tools
-    savedState.value = '已载入'
-    if (new URLSearchParams(location.search).get('sample') === 'procedure-table') {
+    const saved = await projectFiles.value.initialize(data, location.path)
+    if (!data) { savedState.value = '未打开项目'; return }
+    await activateProject({ project: data, scene: await request('/map'), unsaved: !saved })
+    if (new URLSearchParams(window.location.search).get('sample') === 'procedure-table' && data.procedures[0]?.point_uses.length) {
       contentTab.value = 'procedure'
       const owner = data.procedures[0].id
       openDataset('procedure_points', owner)
@@ -100,6 +101,24 @@ async function load() {
     }
   } catch (failure) { error.value = failure.message; savedState.value = '载入失败' }
   finally { busy.value = false }
+}
+async function activateProject({ project: data, scene: geometry, unsaved = false }) {
+  cancelPick()
+  scene.value = null
+  await nextTick()
+  activeId.value = 'project'; openViews.value = ['project']
+  activeTable.value = 'data:fixes'
+  tables.value = [{ id: 'data:fixes', kind: 'dataset', dataset: 'fixes', name: '定位点' }]
+  for (const state of [selections, pointSelections]) for (const key of Object.keys(state)) delete state[key]
+  mapSelection.value = null; focusRequest.value = null
+  propertiesOwner.value = null; propertiesDirty.value = false
+  rightMode.value = 'tools'; panel.value = 'catalog'; windAction.value = 'spiral'; windParameter.value = null
+  for (const kind of Object.keys(tasks)) { tasks[kind] = { id: 'new:project', procedureId: null }; drafts[kind] = false }
+  contentTab.value = 'data'; activeArea.value = 'map'; tableOpen.value = true; tableMaximized.value = false
+  data.map_views.project ??= { layers: {}, camera: null }
+  project.value = data
+  scene.value = geometry
+  error.value = ''; dirty.value = unsaved; savedState.value = unsaved ? '未保存' : '已载入'
 }
 function openView(id) {
   if (activeId.value === id) return
@@ -292,17 +311,11 @@ function applyCatalog({ action, target, result }) {
   }
   markDirty()
 }
-async function save() {
-  if (busy.value) return
-  busy.value = true; error.value = ''
-  try {
-    rememberCamera()
-    await request('/project/map-views', 'PUT', project.value.map_views)
-    await request('/project/save', 'POST', {})
-    dirty.value = false; savedState.value = '已保存'
-  } catch (failure) { error.value = failure.message; savedState.value = '保存失败' }
-  finally { busy.value = false }
+async function saveViews() {
+  rememberCamera()
+  await request('/project/map-views', 'PUT', project.value.map_views)
 }
+function save() { return projectFiles.value.save() }
 function command(id) {
   if (id === 'contents') leftOpen.value = !leftOpen.value
   else if (id === 'right') { rightOpen.value = !(rightOpen.value && rightMode.value === 'tools'); rightMode.value = 'tools'; cancelPick() }
@@ -331,6 +344,8 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
 <template>
   <div class="app-shell">
     <header class="titlebar">
+      <ProjectFiles ref="projectFiles" :project="project" :dirty="dirty" :unapplied="unapplied" :busy="busy" :save-views="saveViews"
+        @busy="busy = $event" @activated="activateProject" @saved="dirty = false; savedState = '已保存'; error = ''" @error="error = $event" />
       <UiIcon name="curve" /><strong>飞行程序设计</strong><span v-if="project" class="project-title" :title="project.name">— {{ project.name }}</span>
       <button title="保存工程 (Ctrl+S)" aria-label="保存工程" :disabled="!project || busy" @click="save"><UiIcon name="save" /></button>
       <span class="save-status" role="status">{{ status }}</span>
@@ -339,6 +354,9 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
       :left-open="leftOpen" :right-open="rightOpen && rightMode === 'tools'" :table-open="tableOpen" :table-active="pointTableActive" :selected-count="selectedPoints.length"
       @command="command" @table-command="pointTable.command($event)" />
     <div v-if="error" class="app-error" role="alert">{{ error }}<button aria-label="关闭错误提示" @click="error = ''">×</button></div>
+    <main v-if="!project && !busy" class="empty-project">
+      <h1>尚未打开项目</h1><div><button @click="projectFiles.newProject()">新建项目</button><button @click="projectFiles.openProject()">打开项目</button></div>
+    </main>
     <WorkspaceLayout v-if="project && scene" :left-open="leftOpen" :right-open="rightOpen">
       <template #contents>
         <aside class="contents-pane" aria-label="内容窗格">
@@ -421,6 +439,6 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
         </aside>
       </template>
     </WorkspaceLayout>
-    <footer class="app-status"><span>{{ project?.airport.icao }}</span><span>{{ project ? viewName(activeId) : '载入工程' }}</span><span class="toolbar-end">米</span></footer>
+    <footer class="app-status"><span>{{ project?.airport.icao }}</span><span>{{ project ? viewName(activeId) : '项目' }}</span><span class="toolbar-end">米</span></footer>
   </div>
 </template>

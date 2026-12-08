@@ -7,10 +7,11 @@ from fpd.api.catalog import create_catalog_router
 from fpd.api.coordinates import create_coordinate_router
 from fpd.api.nominal import create_nominal_router
 from fpd.api.performance import router as performance_router
+from fpd.api.project_files import create_project_file_router
 from fpd.api.routes import create_router
 from fpd.api.toolbox import create_toolbox_router
 from fpd.api.wind_spiral import create_spiral_router
-from fpd.execution.workspace import ObjectInUseError, Workspace
+from fpd.execution.workspace import ObjectInUseError, ProjectStateError, Workspace
 from fpd.methods.nominal import NominalInputError
 from fpd.methods.performance import PerformanceInputError
 from fpd.methods.wind_spiral import SpiralInputError
@@ -20,11 +21,12 @@ from fpd.procedures.paths import InvalidPathEdit
 from fpd.projects.references import ResultReferenceError
 
 
-def create_app(project: Project, file_path: Path) -> FastAPI:
+def create_app(project: Project | None = None, file_path: Path | None = None) -> FastAPI:
     app = FastAPI(title="飞行程序设计 后端开发接口")
     workspace = Workspace(project, file_path)
     app.include_router(create_router(workspace))
     app.include_router(create_catalog_router(workspace))
+    app.include_router(create_project_file_router(workspace))
     app.include_router(create_nominal_router(workspace))
     app.include_router(create_spiral_router(workspace))
     app.include_router(performance_router)
@@ -55,7 +57,10 @@ def create_app(project: Project, file_path: Path) -> FastAPI:
         return JSONResponse(status_code=422, content={"detail": str(error)})
 
     @app.exception_handler(ObjectInUseError)
-    async def referenced_object(request: Request, error: ObjectInUseError) -> JSONResponse:
+    @app.exception_handler(ProjectStateError)
+    async def referenced_object(
+        request: Request, error: ObjectInUseError | ProjectStateError
+    ) -> JSONResponse:
         return JSONResponse(status_code=409, content={"detail": str(error)})
 
     return app
