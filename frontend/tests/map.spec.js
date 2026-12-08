@@ -47,10 +47,15 @@ test('停靠窗格、表格最大化与分隔条不丢失工具草稿', async ({
   await expect(canvas(page)).not.toBeVisible()
   await page.getByRole('button', { name: '还原表格' }).click()
   await expect(canvas(page)).toBeVisible()
+  const openWidth = (await canvas(page).boundingBox()).width
+  const toolWidth = (await page.locator('.task-pane').boundingBox()).width
   await page.getByRole('button', { name: '收起工具窗格' }).click()
   await expect(form).not.toBeVisible()
-  await page.getByRole('button', { name: '工具窗格', exact: true }).click()
+  await expect.poll(async () => (await canvas(page).boundingBox()).width).toBeGreaterThan(openWidth + toolWidth - 5)
+  await expect(page.locator('.desktop-panes > .splitpanes__splitter:visible')).toHaveCount(1)
+  await page.getByRole('button', { name: '工具箱', exact: true }).click()
   await expect(form.getByLabel('指示空速 IAS (kt)')).toHaveValue('205')
+  await expect.poll(async () => (await canvas(page).boundingBox()).width).toBeCloseTo(openWidth, 0)
   for (const [width, height] of [[1280,640],[1024,600],[1366,720]]) {
     await page.setViewportSize({ width, height })
     await expect(form.getByRole('button', { name: '生成', exact: true })).toBeInViewport()
@@ -125,7 +130,7 @@ test('内容分类在同一栏切换，图层操作不改写数据', async ({ pa
   await layerList.getByRole('button', { name: '图层定位', exact: true }).click()
   await expect(layerList.getByRole('checkbox', { name: '障碍物图层', exact: true })).toBeChecked()
   await page.getByRole('button', { name: '收起内容' }).click()
-  await expect(contents).toHaveCount(0)
+  await expect(contents).not.toBeVisible()
   await page.getByRole('button', { name: '内容', exact: true }).click()
   await expect(contents).toHaveCount(1)
   expect(await (await request.get(`${api}/project`)).json()).toEqual(before)

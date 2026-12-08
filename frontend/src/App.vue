@@ -6,7 +6,8 @@ import { request } from './api'
 import { datasetNames, pathName } from './display'
 import { workspaceLayers, initializeLayers } from './workspaceLayers'
 import UiIcon from './components/UiIcon.vue'
-import WorkspaceRibbon from './components/WorkspaceRibbon.vue'
+import WorkspaceToolbar from './components/WorkspaceToolbar.vue'
+import WorkspaceLayout from './components/WorkspaceLayout.vue'
 import ProjectContents from './components/ProjectContents.vue'
 import LayerContents from './components/LayerContents.vue'
 import ToolCatalog from './components/ToolCatalog.vue'
@@ -157,6 +158,10 @@ async function newDesign(kind = windAction.value) {
   activeEditor.value.setParameters(parameters)
 }
 function switchAction(kind) { if (kind !== windAction.value) newDesign(kind) }
+function openTool() {
+  if (tasks[windAction.value].id.startsWith('new:') && !drafts[windAction.value]) newDesign()
+  else panel.value = 'wind'
+}
 function openObject(kind, id) {
   const object = project.value[methods[kind].collection].find(item => item.id === id)
   openView(object.procedure_id ?? 'project')
@@ -212,13 +217,7 @@ async function save() {
   finally { busy.value = false }
 }
 function command(id) {
-  if (datasetNames[id]) openDataset(id)
-  else if (id === 'save') save()
-  else if (id === 'project') openView('project')
-  else if (id === 'points') openDataset('procedure_points')
-  else if (id === 'new') newDesign()
-  else if (id === 'tools') { panel.value = 'catalog'; rightOpen.value = true; cancelPick() }
-  else if (id === 'contents') leftOpen.value = !leftOpen.value
+  if (id === 'contents') leftOpen.value = !leftOpen.value
   else if (id === 'right') { rightOpen.value = !rightOpen.value; cancelPick() }
   else if (id === 'table') { if (!table.value) openDataset(procedureId.value ? 'procedure_points' : 'fixes'); else tableOpen.value = !tableOpen.value }
   else if (id === 'clear') { mapSelection.value = null; for (const key of Object.keys(selections)) selections[key] = null }
@@ -248,25 +247,25 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
       <button title="保存工程 (Ctrl+S)" aria-label="保存工程" :disabled="!project || busy" @click="save"><UiIcon name="save" /></button>
       <span class="save-status" role="status">{{ status }}</span>
     </header>
-    <WorkspaceRibbon v-if="project" :busy="busy" :has-selection="!!mapSelection" :editing="panel === 'wind'"
+    <WorkspaceToolbar v-if="project" :has-selection="!!mapSelection"
       :left-open="leftOpen" :right-open="rightOpen" :table-open="tableOpen" @command="command" />
     <div v-if="error" class="app-error" role="alert">{{ error }}<button aria-label="关闭错误提示" @click="error = ''">×</button></div>
-    <Splitpanes v-if="project && scene" class="desktop-panes" :maximize-panes="false">
-      <Pane v-if="leftOpen" :size="20" :min-size="16" :max-size="32">
+    <WorkspaceLayout v-if="project && scene" :left-open="leftOpen" :right-open="rightOpen">
+      <template #contents>
         <aside class="contents-pane" aria-label="内容窗格">
           <header class="pane-heading"><strong>内容</strong><button aria-label="收起内容" @click="leftOpen = false"><UiIcon name="close" /></button></header>
           <nav class="content-tabs" aria-label="内容分类">
             <button v-for="(name, key) in { data: '数据', procedure: '程序', layers: '图层' }" :key="key" :aria-pressed="contentTab === key" @click="contentTab = key">{{ name }}</button>
           </nav>
-          <ProjectContents v-show="contentTab !== 'layers'" :project="project" :active-id="activeId" :section="contentTab" @dataset="openDataset" @view="openView" @path="openPath" />
+          <ProjectContents v-show="contentTab !== 'layers'" :project="project" :active-id="activeId" :section="contentTab" :selection="mapSelection" :busy="busy"
+            @dataset="openDataset" @view="openView" @path="openPath" @object="openObject" />
           <template v-if="contentTab === 'layers'">
             <div class="layer-view-name">{{ viewName(activeId) }}</div>
-            <LayerContents :key="activeId" :layers="layers" :settings="settings" :selection="mapSelection" :busy="busy"
-              @changed="markDirty" @table="openDataset" @object="openObject" @locate="locateLayer" />
+            <LayerContents :key="activeId" :layers="layers" :settings="settings" :selection="mapSelection"
+              @changed="markDirty" @table="openDataset" @locate="locateLayer" />
           </template>
         </aside>
-      </Pane>
-      <Pane :size="55" :min-size="28">
+      </template>
         <main class="document-area">
           <nav class="document-tabs" aria-label="图面标签">
             <div v-for="id in openViews" :key="id" class="document-tab" :class="{ active: activeId === id }">
@@ -275,11 +274,11 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
             </div>
           </nav>
           <Splitpanes horizontal class="map-table-panes" :maximize-panes="false">
-            <Pane :size="tableMaximized ? 0 : tableOpen ? 60 : 100" :min-size="tableMaximized ? 0 : 25">
+            <Pane :size="tableMaximized ? 0 : tableOpen ? 68 : 100" :min-size="tableMaximized ? 0 : 25">
               <DesignMap ref="mapPanel" :scene="scene" :layers="layers" :settings="settings" :view-id="activeId"
                 :picking="picking" :selection="mapSelection" :focus-request="focusRequest" @select="selectOnMap" />
             </Pane>
-            <Pane v-if="tableOpen && table" :size="tableMaximized ? 100 : 40" :min-size="20">
+            <Pane v-if="tableOpen && table" :size="tableMaximized ? 100 : 32" :min-size="20">
               <section class="table-pane">
                 <nav class="document-tabs table-tabs" aria-label="表格标签">
                   <div v-for="item in tables" :key="item.id" class="document-tab" :class="{ active: activeTable === item.id }">
@@ -295,18 +294,18 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
                     @updated="applyPointUse" @busy="busy = $event"
                     @select="selectRecord('procedure_points', $event, table.procedureId)" @locate="locate({ dataset: 'procedure_points', id: $event }, table.procedureId)" />
                   <PathEditor v-else :key="table.id" :project="project" :procedure="procedure(table.procedureId)" :path="procedure(table.procedureId).paths.find(item => item.id === table.pathId)"
-                    :busy="busy" @updated="applyPath" @busy="busy = $event" @select="selectRecord('procedure_points', $event, table.procedureId)" />
+                    :busy="busy" @updated="applyPath" @busy="busy = $event" @select="selectRecord('procedure_points', $event, table.procedureId)"
+                    @point-use="selectRecord('procedure_points', $event, table.procedureId); openDataset('procedure_points', table.procedureId)" />
                 </KeepAlive>
               </section>
             </Pane>
           </Splitpanes>
         </main>
-      </Pane>
-      <Pane v-show="rightOpen" :size="rightOpen ? 28 : 0" :min-size="rightOpen ? 23 : 0" :max-size="rightOpen ? 48 : 0">
+      <template #tools>
         <aside class="task-pane">
           <header class="pane-heading"><strong>{{ panel === 'catalog' ? '工具箱' : '风螺旋' }}</strong>
             <button aria-label="收起工具窗格" @click="rightOpen = false; cancelPick()"><UiIcon name="close" /></button></header>
-          <ToolCatalog v-show="panel === 'catalog'" @open="panel = 'wind'" />
+          <ToolCatalog v-show="panel === 'catalog'" @open="openTool" />
           <section v-show="panel === 'wind'" class="wind-workspace" aria-label="风螺旋工具">
             <div class="task-context"><button aria-label="返回工具目录" @click="panel = 'catalog'; cancelPick()"><UiIcon name="back" /></button><span>{{ taskOwner }}</span>
               <button :disabled="busy" @click="newDesign(windAction)">新建</button></div>
@@ -325,8 +324,8 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
             </footer>
           </section>
         </aside>
-      </Pane>
-    </Splitpanes>
+      </template>
+    </WorkspaceLayout>
     <footer class="app-status"><span>{{ project?.airport.icao }}</span><span>{{ project ? viewName(activeId) : '载入工程' }}</span><span class="toolbar-end">米</span></footer>
   </div>
 </template>

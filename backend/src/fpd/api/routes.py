@@ -1,6 +1,13 @@
 from fastapi import APIRouter
 
-from fpd.api.requests import AddEvent, AddPoint, OpenProject, ReorderPath, SaveProject
+from fpd.api.requests import (
+    AddEvent,
+    AddPoint,
+    OpenProject,
+    ReferencePointUse,
+    ReorderPath,
+    SaveProject,
+)
 from fpd.execution.map_scene import map_scene, procedure_points
 from fpd.execution.workspace import Workspace
 from fpd.model.base import Model
@@ -83,8 +90,14 @@ def create_router(workspace: Workspace) -> APIRouter:
         return segments(workspace.path(procedure_id, path_id))
 
     @router.post("/procedures/{procedure_id}/paths/{path_id}/occurrences")
-    async def add_point(procedure_id: str, path_id: str, request: AddPoint | AddEvent) -> PathState:
-        if isinstance(request, AddPoint):
+    async def add_point(
+        procedure_id: str, path_id: str, request: AddPoint | ReferencePointUse | AddEvent
+    ) -> PathState:
+        if isinstance(request, ReferencePointUse):
+            workspace.reference_point_use(
+                procedure_id, path_id, request.point_use_id, request.after_occurrence_id
+            )
+        elif isinstance(request, AddPoint):
             workspace.add_point(
                 procedure_id,
                 path_id,

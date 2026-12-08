@@ -39,9 +39,11 @@ python -m venv .venv
 | 打开、保存或另存 | `POST /api/project/open`、`POST /api/project/save` |
 | 查看路径及其使用的点定义 | `GET /api/procedures/{procedure_id}/paths/{path_id}` |
 | 查看相邻出现组成的航段引用 | 上述路径下 `GET /segments` |
-| 添加点或高度事件 | 上述路径下 `POST /occurrences` |
+| 引用已有用点、从基础位置添加点或添加高度事件 | 上述路径下 `POST /occurrences` |
 | 重排 | `PATCH /api/procedures/{procedure_id}/paths/{path_id}` |
 | 删除一次出现 | 上述路径下 `DELETE /occurrences/{occurrence_id}` |
+
+路径添加已有用点只传 `point_use_id` 与 `after_occurrence_id`；后端核对本程序中的引用并创建一次新的出现。基础位置添加仍传 `position_ref` 和 `use` 属性，事件传 `event`。移除出现不删除程序用点或基础记录。
 
 加点请求示例：
 
@@ -141,6 +143,6 @@ radius_m = 1000 × TAS_kmh / (20 × π × rate)
 
 `Project.map_views` 按 `project` 或程序 ID 保存图层显隐、标注、颜色与相机的米制中心/分辨率。`PUT /api/project/map-views` 更新内存设置，既有保存接口统一落盘；显示配置不调用专业计算、不修改基础数据。
 
-`POST /api/nominal-turns` 与 `POST /api/wind-spirals` 可传查询参数 `procedure_id`，省略表示工程构造。归属由后端校验并保存，更新对象时保留，前端仅按该归属组织图层。现有对象默认为工程构造。
+`POST /api/nominal-turns` 与 `POST /api/wind-spirals` 可传查询参数 `procedure_id`，省略表示工程构造。归属由后端校验并保存，更新对象时保留，前端按该归属组织工程/程序构造目录及图层显示集合。现有对象默认为工程构造。
 
 `GET /api/map` 的 `procedure_points` 按程序 ID 返回用点位置及原始位置引用；路径编辑响应同时返回该程序用点几何。前端可以直接取点，无须把程序用点另复制为基础定位点。

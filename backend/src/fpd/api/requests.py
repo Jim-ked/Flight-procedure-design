@@ -19,6 +19,11 @@ class AddPoint(Model):
     after_occurrence_id: str | None = None
 
 
+class ReferencePointUse(Model):
+    point_use_id: str
+    after_occurrence_id: str | None = None
+
+
 class AddEvent(Model):
     event: AltitudeEvent
     after_occurrence_id: str | None = None

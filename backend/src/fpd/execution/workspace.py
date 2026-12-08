@@ -129,6 +129,20 @@ class Workspace:
         uses[uses.index(previous)] = updated
         return updated
 
+    def reference_point_use(
+        self,
+        procedure_id: str,
+        path_id: str,
+        point_use_id: str,
+        after_occurrence_id: str | None = None,
+    ) -> None:
+        paths.reference_point_use(
+            self.procedure(procedure_id),
+            self.path(procedure_id, path_id),
+            point_use_id,
+            after_occurrence_id,
+        )
+
     def add_event(
         self,
         procedure_id: str,
