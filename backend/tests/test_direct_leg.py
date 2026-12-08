@@ -29,5 +29,29 @@ def test_create_in_program_and_edit_are_atomic(workspace):
         changed = client.put(leg_url, json={'name': '同次编辑', 'definition': reverse}).json()
         assert changed['leg']['name'] == changed['geometry']['label'] == '同次编辑'
         assert changed['leg']['definition']['start'] == definition['end']
+        assert client.put(leg_url, json={'definition': definition}).json()['leg']['name'] == '同次编辑'
         assert client.post('/api/procedures/procedure/legs', json={'name': '未归属', 'definition': definition}).status_code == 422
         assert len(client.get('/api/project').json()['charts'][0]['legs']) == 1
+
+def test_unnamed_drawing_and_copy_need_no_management_name(workspace):
+    workspace.project.datasets.fixes.append(Fix(id='end', label='终点', position=Position(latitude_deg=0, longitude_deg=12.4, definition={'kind': 'coordinate'})))
+    with TestClient(create_app(workspace.project)) as client:
+        chart = client.post('/api/charts', json={'name': '航图'}).json()
+        procedure = client.post('/api/charts/' + chart['id'] + '/procedures', json={'name': '程序', 'kind': 'departure'}).json()
+        definition = {'start': {'kind': 'fix', 'id': 'fix'}, 'end': {'kind': 'fix', 'id': 'end'}}
+        created = client.post('/api/procedures/' + procedure['id'] + '/legs', json={'definition': definition})
+        assert created.status_code == 201
+        state = created.json()
+        assert state['leg']['name'] == ''
+        assert state['geometry']['label'] == '示例点 → 终点'
+        copied = client.post('/api/procedures/' + procedure['id'] + '/leg-uses/' + state['use']['id'] + '/independent', json={}).json()
+        assert copied['leg']['id'] != state['leg']['id']
+        assert copied['leg']['name'] == ''
+        url = '/api/charts/' + chart['id'] + '/legs/' + copied['leg']['id']
+        reverse = {'start': definition['end'], 'end': definition['start']}
+        changed = client.put(url, json={'definition': reverse}).json()
+        assert changed['geometry']['label'] == '终点 → 示例点'
+        assert client.get('/api/project/file').status_code == 200
+        snapshot = client.get('/api/project').json()
+        assert client.post('/api/project/load', json=snapshot).status_code == 200
+        assert client.get('/api/project').json() == snapshot

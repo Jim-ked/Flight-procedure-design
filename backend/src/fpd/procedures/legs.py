@@ -35,12 +35,12 @@ def reorder(procedure: Procedure, use_ids: list[str]) -> None:
 
 
 def make_independent(
-    project: Project, procedure: Procedure, use_id: str, name: str
+    project: Project, procedure: Procedure, use_id: str, name: str | None
 ) -> FlightLeg:
     use = find_by_id(procedure.leg_uses, use_id)
     chart = chart_for(project, procedure)
     source = find_by_id(chart.legs, use.leg_id)
-    copy = source.model_copy(deep=True, update={"id": new_id(), "name": name})
+    copy = source.model_copy(deep=True, update={"id": new_id(), "name": source.name if name is None else name})
     chart.legs.append(copy)
     use.leg_id = copy.id
     return copy

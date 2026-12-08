@@ -9,7 +9,7 @@ from fpd.model.map import LegGeometry
 from fpd.model.procedure import Chart, FlightLeg
 from fpd.model.project import Project
 from fpd.procedures.legs import InvalidLegEdit
-from fpd.projects.references import resolve_position
+from fpd.projects.references import position_label, resolve_position
 from fpd.spatial.local_frame import LocalFrame
 
 
@@ -36,7 +36,9 @@ def leg_geometry(
         for lon, lat in intermediate
     ], last]
     return LegGeometry(
-        id=leg_id, chart_id=chart_id, label=name, coordinates=coordinates,
+        id=leg_id, chart_id=chart_id,
+        label=name or f"{position_label(project, definition.start)} → {position_label(project, definition.end)}",
+        coordinates=coordinates,
         key_points=[first, last], distance_m=distance,
         initial_true_bearing_deg=bearing % 360,
     )
@@ -53,9 +55,10 @@ def create_leg(
 
 
 def edit_leg(
-    project: Project, chart_id: str, leg: FlightLeg, name: str,
+    project: Project, chart_id: str, leg: FlightLeg, name: str | None,
     definition: GeodesicLegDefinition,
 ) -> None:
-    leg_geometry(project, chart_id, leg.id, name, definition)
-    leg.name = name
+    label = leg.name if name is None else name
+    leg_geometry(project, chart_id, leg.id, label, definition)
+    leg.name = label
     leg.definition = definition

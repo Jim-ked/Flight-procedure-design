@@ -35,3 +35,19 @@ def resolve_position(project: Project, reference: PositionRef) -> Position:
         "obstacle": project.datasets.obstacles,
     }[reference.kind]
     return find_by_id(records, reference.id).position
+
+
+def position_label(project: Project, reference: PositionRef) -> str:
+    if reference.kind == "fix":
+        return find_by_id(project.datasets.fixes, reference.id).label
+    if reference.kind == "navaid":
+        record = find_by_id(project.datasets.navaids, reference.id)
+        return f"{record.ident or record.name} · {record.facility_type}"
+    if reference.kind == "runway":
+        runway = find_by_id(project.datasets.runways, reference.id)
+        direction = find_by_id(runway.directions, reference.direction_id)
+        role = {"threshold": "入口", "der": "DER", "physical_end": "物理端"}[reference.role]
+        return f"{direction.designator} {role}"
+    if reference.kind == "airport":
+        return f"{project.airport.icao} ARP"
+    return find_by_id(project.datasets.obstacles, reference.id).ident

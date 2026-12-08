@@ -3,23 +3,24 @@ import { computed, nextTick, onDeactivated, ref, shallowRef, watch } from 'vue'
 import { AgGridVue } from 'ag-grid-vue3'
 import { AllCommunityModule, themeQuartz } from 'ag-grid-community'
 import { request } from '../api'
-import { positionLabel, runwayRoles } from '../display'
+import { legLabel, positionLabel, runwayRoles } from '../display'
 
 const props = defineProps({ project: Object, scene: Object, chartId: String, procedureId: String, selection: Object, busy: Boolean })
-const emit = defineEmits(['updated', 'busy', 'select', 'locate'])
+const emit = defineEmits(['updated', 'busy', 'select', 'locate', 'picking', 'draft-change'])
 const owner = computed(() => props.project.procedures.find(p => p.id === props.procedureId))
 const chart = computed(() => props.project.charts.find(c => c.id === (owner.value?.chart_id ?? props.chartId)))
 const grid = shallowRef(null)
 const selectedId = ref(null), mode = ref(null), dialog = ref(null), menu = ref(null), menuElement = ref(null)
-const name = ref(''), referenceId = ref(''), start = ref(''), end = ref(''), error = ref('')
-const titles = { add: '新建航段', reference: '引用已有航段', rename: '重命名航段', define: '编辑航段', independent: '复制为独用', remove: '删除航段', detach: '移除本次使用', clear: '清除航段定义' }
+const pickSlot = ref(null)
+const referenceId = ref(''), start = ref(''), end = ref(''), error = ref('')
+const titles = { reference: '引用已有航段', remove: '删除航段' }
 const users = legId => props.project.procedures.filter(p => p.chart_id === chart.value.id && p.leg_uses.some(u => u.leg_id === legId)).map(p => p.name)
 const rows = computed(() => {
   if (!chart.value) return []
   const items = owner.value ? owner.value.leg_uses.map((use, i) => ({ id: use.id, leg: chart.value.legs.find(l => l.id === use.leg_id), order: i + 1 })) : chart.value.legs.map(leg => ({ id: leg.id, leg }))
   return items.map(({ id, leg, order }) => {
     const geometry = props.scene.leg_tracks.find(t => t.chart_id === chart.value.id && t.id === leg.id)
-    return { id, leg, order, name: leg.name, start: leg.definition ? positionLabel(props.project, leg.definition.start) : '—',
+    return { id, leg, order, name: legLabel(props.project, leg), start: leg.definition ? positionLabel(props.project, leg.definition.start) : '—',
       end: leg.definition ? positionLabel(props.project, leg.definition.end) : '—',
       distance: geometry?.distance_m, bearing: geometry?.initial_true_bearing_deg, users: users(leg.id).join('、') || '未引用' }
   })
@@ -32,8 +33,7 @@ watch(() => props.selection, selection => {
 const selectedIndex = computed(() => rows.value.findIndex(r => r.id === selectedId.value))
 const columns = computed(() => [
   ...(owner.value ? [{ field: 'order', headerName: '顺序', width: 50, pinned: 'left' }] : []),
-  { field: 'name', headerName: '名称', width: 130, pinned: 'left', valueFormatter: p => p.data.leg.definition ? p.value : p.value + '（未定义）' },
-  { field: 'start', headerName: '起点', width: 100 },
+  { field: 'start', headerName: '起点', width: 110, pinned: 'left' },
   { field: 'end', headerName: '终点', width: 100 },
   { field: 'distance', headerName: '距离 (m)', width: 110, cellClass: 'numeric', valueFormatter: p => p.value == null ? '—' : p.value.toFixed(2) },
   { field: 'bearing', headerName: '起始真航向 (°)', width: 130, cellClass: 'numeric', valueFormatter: p => p.value == null ? '—' : p.value.toFixed(3) },
@@ -50,19 +50,22 @@ const endpoints = computed(() => {
     group('导航台', data.navaids.map(n => ({ kind: 'navaid', id: n.id }))),
     group('跑道位置', data.runways.flatMap(r => r.directions.flatMap(d => Object.keys(runwayRoles).map(role => ({ kind: 'runway', id: r.id, direction_id: d.id, role }))))) ]
 })
+const shared = computed(() => selected.value && props.project.procedures
+  .filter(p => p.chart_id === chart.value.id)
+  .reduce((count, p) => count + p.leg_uses.filter(u => u.leg_id === selected.value.leg.id).length, 0) > 1)
 const actions = computed(() => [
-  { id: 'define', label: '编辑航段…' },
-  ...(owner.value ? [{ id: 'independent', label: '复制为独用…' }, { id: 'detach', label: '移除本次使用…' }] : [{ id: 'remove', label: '删除航段…' }]),
-  { id: 'clear', label: '清除定义…', disabled: !selected.value?.leg.definition },
+  { id: 'define', label: '编辑直线…' },
+  ...(owner.value ? [...(shared.value ? [{ id: 'independent', label: '改为独用' }] : []),
+    { id: 'detach', label: '移除本次使用' }] : [{ id: 'remove', label: '删除航段…' }]),
 ])
 function choose(id) {
-  if (props.busy) return
+  if (props.busy || mode.value) return
   selectedId.value = id
   if (selected.value) emit('select', selected.value.leg.id)
 }
 async function openMenu(event) {
   event.event.preventDefault()
-  if (props.busy) return
+  if (props.busy || mode.value) return
   choose(event.data.id)
   menu.value = { x: event.event.clientX, y: event.event.clientY }
   await nextTick()
@@ -70,27 +73,54 @@ async function openMenu(event) {
   menu.value = { x: Math.max(4, Math.min(menu.value.x, innerWidth - box.width - 4)), y: Math.max(4, Math.min(menu.value.y, innerHeight - box.height - 4)) }
   menuElement.value.querySelector('button').focus()
 }
+watch(pickSlot, value => emit('picking', Boolean(value)))
+watch(mode, value => emit('draft-change', ['add', 'define'].includes(value)))
+function finish() {
+  if (props.busy) return
+  mode.value = null; pickSlot.value = null; error.value = ''
+}
+function selectOnMap(selection) {
+  if (!pickSlot.value || props.busy) return
+  let reference = selection.reference
+  if (!reference && ['fixes', 'navaids'].includes(selection.dataset)) reference = { kind: selection.dataset === 'fixes' ? 'fix' : 'navaid', id: selection.id }
+  if (!reference || !['fix', 'navaid', 'runway'].includes(reference.kind)) {
+    error.value = '请选择定位点或导航台；跑道位置可在下拉框中选择。'
+    return
+  }
+  if (pickSlot.value === 'start') { start.value = JSON.stringify(reference); pickSlot.value = 'end' }
+  else {
+    end.value = JSON.stringify(reference)
+    if (mode.value === 'add') submit()
+    else pickSlot.value = null
+  }
+}
 async function edit(action) {
   if (props.busy) return
   menu.value = null; error.value = ''
-  if (action === 'detach') return apply(action, 'DELETE', '/procedures/' + encodeURIComponent(owner.value.id) + '/leg-uses/' + encodeURIComponent(selectedId.value))
+  const uses = '/procedures/' + encodeURIComponent(owner.value?.id) + '/leg-uses/' + encodeURIComponent(selectedId.value)
+  if (action === 'detach') return apply(action, 'DELETE', uses)
+  if (action === 'independent') return apply(action, 'POST', uses + '/independent', {})
   mode.value = action
-  name.value = ['rename', 'define'].includes(action) ? selected.value.leg.name : ''
   referenceId.value = ''
   start.value = action === 'define' && selected.value?.leg.definition ? JSON.stringify(selected.value.leg.definition.start) : ''
   end.value = action === 'define' && selected.value?.leg.definition ? JSON.stringify(selected.value.leg.definition.end) : ''
+  pickSlot.value = action === 'add' ? 'start' : null
+  if (['add', 'define'].includes(action)) return
   await nextTick(); dialog.value.showModal()
 }
-function close() { if (!props.busy) { mode.value = null; error.value = '' } }
-onDeactivated(() => { menu.value = null })
+function close() { finish() }
+onDeactivated(() => { menu.value = null; mode.value = null; pickSlot.value = null })
+defineExpose({ selectOnMap, finish })
 async function apply(action, method, suffix, body) {
   const change = { action, chartId: chart.value.id, procedureId: owner.value?.id, id: selectedId.value, legId: selected.value?.leg.id }
   emit('busy', true); error.value = ''
   try {
     const state = await request(suffix, method, body)
     emit('updated', { ...change, state })
-    mode.value = null
-    if (action === 'add') selectedId.value = state.use?.id ?? state.leg.id
+    if (action === 'add') {
+      selectedId.value = state.use?.id ?? state.leg.id
+      start.value = end.value; end.value = ''; pickSlot.value = 'end'
+    } else { mode.value = null; pickSlot.value = null }
     if (action === 'reference') selectedId.value = state.id
     if (['remove', 'detach'].includes(action)) selectedId.value = null
   } catch (failure) { error.value = failure.message }
@@ -102,12 +132,10 @@ function submit() {
   const uses = '/procedures/' + encodeURIComponent(owner.value?.id) + '/leg-uses'
   const action = mode.value
   if (action === 'add') return apply(action, 'POST', owner.value ? '/procedures/' + encodeURIComponent(owner.value.id) + '/legs' : base,
-    { name: name.value, definition: { kind: 'geodesic', start: JSON.parse(start.value), end: JSON.parse(end.value) } })
+    { definition: { kind: 'geodesic', start: JSON.parse(start.value), end: JSON.parse(end.value) } })
   if (action === 'reference') return apply(action, 'POST', uses, { leg_id: referenceId.value })
-  if (action === 'rename') return apply(action, 'PATCH', leg, { name: name.value })
-  if (action === 'define') return apply(action, 'PUT', leg, { name: name.value, definition: { kind: 'geodesic', start: JSON.parse(start.value), end: JSON.parse(end.value) } })
-  if (action === 'independent') return apply(action, 'POST', uses + '/' + encodeURIComponent(selectedId.value) + '/independent', { name: name.value })
-  return apply(action, 'DELETE', action === 'detach' ? uses + '/' + encodeURIComponent(selectedId.value) : leg + (action === 'clear' ? '/definition' : ''))
+  if (action === 'define') return apply(action, 'PUT', leg, { definition: { kind: 'geodesic', start: JSON.parse(start.value), end: JSON.parse(end.value) } })
+  return apply(action, 'DELETE', leg)
 }
 function move(offset) {
   const ids = owner.value.leg_uses.map(use => use.id)
@@ -120,24 +148,37 @@ function move(offset) {
 <template>
   <section class="workspace-view leg-table" :aria-label="owner ? '程序航段表' : '航图航段表'">
     <div class="attribute-tools">
-      <button :disabled="busy" @click="edit('add')">新建</button>
-      <button v-if="owner" :disabled="busy" @click="edit('reference')">引用已有</button>
-      <button :disabled="busy || !selected" @click="edit('define')">编辑</button>
+      <button :disabled="busy || !!mode" @click="edit('add')">绘制直线</button>
+      <button v-if="owner" :disabled="busy || !!mode" @click="edit('reference')">引用已有</button>
+      <button :disabled="busy || !!mode || !selected" @click="edit('define')">编辑</button>
       <button :disabled="!selected?.leg.definition" @click="$emit('locate', selected.leg.id)">定位</button>
       <template v-if="owner"><span class="tool-divider" />
-        <button :disabled="busy || selectedIndex <= 0" @click="move(-1)">上移</button>
-        <button :disabled="busy || selectedIndex < 0 || selectedIndex === rows.length - 1" @click="move(1)">下移</button>
+        <button :disabled="busy || !!mode || selectedIndex <= 0" @click="move(-1)">上移</button>
+        <button :disabled="busy || !!mode || selectedIndex < 0 || selectedIndex === rows.length - 1" @click="move(1)">下移</button>
       </template>
       <span class="toolbar-end" />
-      <button :disabled="busy || !selected" @click="edit(owner ? 'detach' : 'remove')">{{ owner ? '移除使用' : '删除' }}</button>
+      <button :disabled="busy || !!mode || !selected" @click="edit(owner ? 'detach' : 'remove')">{{ owner ? '移除使用' : '删除' }}</button>
     </div>
-    <p v-if="error && !mode" role="alert" class="error-message">{{ error }}</p>
+    <form v-if="['add', 'define'].includes(mode)" class="line-inputs" aria-label="直线绘制" @submit.prevent="submit">
+      <label v-for="slot in ['start', 'end']" :key="slot">{{ slot === 'start' ? '起点' : '终点' }}
+        <select :aria-label="slot === 'start' ? '起点' : '终点'" :value="slot === 'start' ? start : end" required :disabled="busy"
+          @change="slot === 'start' ? start = $event.target.value : end = $event.target.value">
+          <option value="" disabled>选择点位</option><optgroup v-for="group in endpoints" :key="group.name" :label="group.name"><option v-for="p in group.options" :key="p.value" :value="p.value">{{ p.label }}</option></optgroup>
+        </select>
+        <button type="button" :aria-label="slot === 'start' ? '图面选取起点' : '图面选取终点'" :aria-pressed="pickSlot === slot" :disabled="busy" @click="pickSlot = slot">⌖</button>
+      </label>
+      <button type="submit" :disabled="busy || !start || !end">{{ mode === 'add' ? '绘制' : '更新' }}</button>
+      <button type="button" :disabled="busy" @click="finish">{{ mode === 'add' ? '结束' : '取消' }}</button>
+      <span class="pick-prompt" v-if="pickSlot">{{ pickSlot === 'start' ? '选择起点' : '选择终点' }} · Esc 结束</span>
+      <span v-if="mode === 'define'" class="pick-prompt">使用程序：{{ selected.users }}</span>
+    </form>
+    <p v-if="error && (!mode || ['add', 'define'].includes(mode))" role="alert" class="error-message">{{ error }}</p>
     <AgGridVue class="attribute-grid" :modules="[AllCommunityModule]" :theme="theme" :column-defs="columns" :row-data="rows"
       :default-col-def="{ resizable: true, sortable: false, minWidth: 55, suppressHeaderMenuButton: true, tooltipValueGetter: p => p.value }"
       :scrollbar-width="12" :get-row-id="p => p.data.id" :animate-rows="false" :suppress-context-menu="true" :prevent-default-on-context-menu="true"
       :row-class-rules="{ 'leg-selected': p => p.data.id === selectedId }" @grid-ready="grid = $event.api"
       :locale-text="{ noRowsToShow: '无航段' }" @cell-clicked="choose($event.data.id)" @cell-context-menu="openMenu"
-      @cell-key-down="if ($event.event.key === 'F2') { $event.event.preventDefault(); choose($event.data.id); edit('rename') }" />
+ />
     <footer class="attribute-status"><span>{{ rows.length }} {{ owner ? '次使用' : '个航段' }}</span><span v-if="selected">{{ selected.name }}</span></footer>
     <Teleport to="body">
       <div v-if="menu" class="leg-menu-cover" @pointerdown.self="menu = null" @contextmenu.prevent.self="menu = null" @keydown.esc="menu = null">
@@ -145,33 +186,29 @@ function move(offset) {
           <button v-for="item in actions" :key="item.id" role="menuitem" :disabled="item.disabled" @click="edit(item.id)">{{ item.label }}</button>
         </div>
       </div>
-      <dialog v-if="mode" ref="dialog" class="leg-dialog" :aria-label="titles[mode]" @cancel.prevent="close">
+      <dialog v-if="mode && !['add', 'define'].includes(mode)" ref="dialog" class="leg-dialog" :aria-label="titles[mode]" @cancel.prevent="close">
         <form @submit.prevent="submit">
           <header class="dialog-header"><h2>{{ titles[mode] }}</h2></header>
           <div class="dialog-body">
-            <label v-if="['add', 'define', 'rename', 'independent'].includes(mode)">名称<input v-model="name" required :disabled="busy" /></label>
             <label v-if="mode === 'reference'">航段<select aria-label="航段" v-model="referenceId" required :disabled="busy">
-              <option value="" disabled>选择航段</option><option v-for="leg in chart.legs" :key="leg.id" :value="leg.id">{{ leg.name }}</option>
+              <option value="" disabled>选择航段</option><option v-for="leg in chart.legs" :key="leg.id" :value="leg.id">{{ legLabel(project, leg) }} · {{ users(leg.id).join('、') || '未引用' }}</option>
             </select></label>
-            <template v-if="['add', 'define'].includes(mode)">
-              <label>起点<select aria-label="起点" v-model="start" required :disabled="busy"><option value="" disabled>选择起点</option>
-                <optgroup v-for="group in endpoints" :key="group.name" :label="group.name"><option v-for="p in group.options" :key="p.value" :value="p.value">{{ p.label }}</option></optgroup>
-              </select></label>
-              <label>终点<select aria-label="终点" v-model="end" required :disabled="busy"><option value="" disabled>选择终点</option>
-                <optgroup v-for="group in endpoints" :key="group.name" :label="group.name"><option v-for="p in group.options" :key="p.value" :value="p.value">{{ p.label }}</option></optgroup>
-              </select></label>
-            </template>
-            <p v-if="['remove', 'clear'].includes(mode)">{{ titles[mode] }}“{{ selected.name }}”？</p>
-            <p v-if="['define', 'rename', 'clear', 'remove'].includes(mode)">使用程序：{{ selected.users }}</p>
+            <p v-if="mode === 'remove'">{{ titles[mode] }}“{{ selected.name }}”？</p>
+            <p v-if="mode === 'remove'">使用程序：{{ selected.users }}</p>
             <p v-if="error" role="alert" class="error-message">{{ error }}</p>
           </div>
-          <footer class="dialog-footer"><button type="button" :disabled="busy" @click="close">取消</button><button type="submit" class="primary" :disabled="busy || (['add', 'define', 'rename', 'independent'].includes(mode) && !name.trim())">确定</button></footer>
+          <footer class="dialog-footer"><button type="button" :disabled="busy" @click="close">取消</button><button type="submit" class="primary" :disabled="busy">确定</button></footer>
         </form>
       </dialog>
     </Teleport>
   </section>
 </template>
 <style scoped>
+.line-inputs { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 5px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.line-inputs label { display: flex; align-items: center; gap: 3px; flex: 1 1 170px; min-width: 0; }
+.line-inputs select { min-width: 0; flex: 1; padding: 3px; font-size: 12px; }
+.line-inputs button { padding: 3px 6px; font-size: 12px; }
+.pick-prompt { color: #526579; }
 .leg-table :deep(.leg-selected) { background: #deedfc; }
 .leg-menu-cover { position: fixed; inset: 0; z-index: 100; }
 .leg-menu { position: fixed; width: 178px; padding: 4px; background: white; border: 1px solid #aebaca; box-shadow: 2px 3px 8px #0003; }

@@ -55,3 +55,8 @@ export function occurrenceRow(project, procedure, occurrence, index) {
     reporting: reportingNames[use.reporting] ?? '—',
   }
 }
+
+export function legLabel(project, leg) {
+  if (leg.name) return leg.name
+  return leg.definition ? `${positionLabel(project, leg.definition.start)} → ${positionLabel(project, leg.definition.end)}` : '未定义航段'
+}
