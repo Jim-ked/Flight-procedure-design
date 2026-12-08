@@ -1,6 +1,6 @@
 # 首批工具的输入输出与操作
 
-工具入口组织用户任务，`method_id` 标识一次具体计算。同一方法用于独立工具和程序内设计；差别只在是否已有目标和输入引用。工具接口沿用[公共契约](data-contracts.md)。当前已实现 `performance.tas`、`performance.turn` 和 `turn.nominal`，后者的实际接口和范围见[局部转弯说明](nominal-turn.md)；其他动作仍为设计规格；实际接口与范围见[后端说明](../../backend/README.md#真空速与转弯性能)。
+工具入口组织用户任务，`method_id` 标识一次具体计算。同一方法用于独立工具和程序内设计；差别只在是否已有目标和输入引用。工具接口沿用[公共契约](data-contracts.md)。当前已实现 `performance.tas`、`performance.turn`、`turn.nominal`，以及 `wind_spiral.single` 的指定参数角动作。实际接口和范围见[后端说明](../../backend/README.md)、[局部转弯说明](nominal-turn.md)、[单风螺旋说明](single-wind-spiral.md)；其他动作仍为设计规格。
 
 ## 交互统一到一次提交
 
@@ -39,7 +39,7 @@
 
 ## 单双三风螺旋
 
-动作分别为 `wind_spiral.single`、`wind_spiral.double`、`wind_spiral.triple`。共同条件为 IAS、计算高度、ISA 温差、坡度、风速、转向和初始外扩；起终角明确为构造参数角。
+动作分别为 `wind_spiral.single`、`wind_spiral.double`、`wind_spiral.triple`。当前仅单螺旋的指定起止参数角已实现；下表中的连接点与双/三螺旋仍是后续范围。共同条件为 IAS、计算高度、ISA 温差、坡度、风速、转向和初始外扩；起终角明确为构造参数角。
 
 | 动作 | 位置输入 | 独有参数和终止方式 |
 | --- | --- | --- |

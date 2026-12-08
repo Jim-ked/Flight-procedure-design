@@ -24,11 +24,17 @@ class MapRunway(Model):
     ring: list[XY]
 
 
-class MapTrack(Model):
+class MapCurve(Model):
     id: str
     label: str
     coordinates: list[XY]
     key_points: list[XY]
+
+
+class MapSpiral(MapCurve):
+    base_circle: list[XY] | None
+    start_edge: list[XY] | None
+    end_edge: list[XY] | None
 
 
 class MapScene(Model):
@@ -38,4 +44,5 @@ class MapScene(Model):
     fixes: list[MapPoint]
     navaids: list[MapPoint]
     runways: list[MapRunway]
-    nominal_tracks: list[MapTrack]
+    nominal_tracks: list[MapCurve]
+    wind_spirals: list[MapSpiral]

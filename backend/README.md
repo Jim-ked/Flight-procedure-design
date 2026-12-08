@@ -72,9 +72,9 @@ python -m venv .venv
 | `execution/map_scene.py` | 基础点、跑道轮廓与记录身份的图面装配 |
 | `methods/performance.py` | 真空速、转弯及可选风参数的纯计算；类型放在 `model/performance.py` |
 | `api/performance.py` | 两个不依赖工程状态的标量接口 |
-| `tests/` | 独立的小型算例和 18 项行为检查 |
+| `tests/` | 独立的小型算例和 22 项行为检查 |
 
-当前 Project 增加 `nominal_turns` 保存已实现的局部转弯输入和解析结果；图层与其他方法不建空实现。[总体规格](../docs/software/data-contracts.md)描述后续接口范围；当前可调用内容以本页及生成的 OpenAPI 为准。
+当前 Project 通过 `nominal_turns`、`wind_spirals` 保存已实现的局部转弯及单螺旋输入和参数结果；图层与其他方法不建空实现。[总体规格](../docs/software/data-contracts.md)描述后续接口范围；当前可调用内容以本页及生成的 OpenAPI 为准。
 
 ## 图面与坐标
 
@@ -128,3 +128,9 @@ radius_m = 1000 × TAS_kmh / (20 × π × rate)
 `model/nominal.py` 定义实际输入/结果，`methods/nominal.py` 只构造局部几何，`execution/nominal.py` 装配引用及性能条件，`execution/workspace.py` 在完整成功后应用对象变更，`spatial/nominal_display.py` 生成展示近似，API 只绑定请求。以转弯点为计算原点，结果及坐标框架随工程保存；不拿 ARP 展示平面直接计算全部转弯。
 
 构造证据、坐标精度、接口字段和当前范围见[局部转弯说明](../docs/software/nominal-turn.md)。尚未接入程序目标绑定、保护区或 CAD 输出。
+
+## 单风螺旋
+
+已接入 `wind_spiral.single` 的指定起止参数角动作，包含可选基圆、起始边和终止边。`POST /api/wind-spirals` 新建、`PUT /api/wind-spirals/{id}` 更新、`DELETE /api/wind-spirals/{id}` 删除；成功创建/更新返回 `{object, map_spiral}`。图面与工程各自的 `wind_spirals` 保存展示载荷及实际对象，结果按 `construction` 处理，不作为整段保护区。
+
+共享直线、圆和圆弧归入 `model/geometry.py`。本方法的类型、构造、执行和显示分别位于各层的 `wind_spiral.py` 及 `spatial/spiral_display.py`；复用当前性能模型、位置解析和工程保存。曲线参数及辅助结果随工程保存，更新失败保留旧对象。字段、角度范围、采样精度与恢复依据见[单风螺旋说明](../docs/software/single-wind-spiral.md)。指定连接点、双/三螺旋尚未实现。

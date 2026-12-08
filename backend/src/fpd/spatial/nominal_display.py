@@ -4,8 +4,9 @@ from math import acos, ceil, dist, radians
 
 from pyproj import Transformer
 
-from fpd.model.map import XY, DisplayFrame, MapTrack
-from fpd.model.nominal import Line, NominalTurn
+from fpd.model.geometry import Line
+from fpd.model.map import XY, DisplayFrame, MapCurve
+from fpd.model.nominal import NominalTurn
 from fpd.spatial.curves import polar
 
 
@@ -17,7 +18,7 @@ def sample_line(line: Line) -> list[XY]:
     ]
 
 
-def display_track(turn: NominalTurn, frame: DisplayFrame) -> MapTrack:
+def display_track(turn: NominalTurn, frame: DisplayFrame) -> MapCurve:
     geometry = turn.result.geometry
     arc = geometry.arc
     # At most 0.25 m chord sagitta in the construction plane.
@@ -43,7 +44,7 @@ def display_track(turn: NominalTurn, frame: DisplayFrame) -> MapTrack:
     def transform(point: XY) -> XY:
         return transformer.transform(*point, errcheck=True)
 
-    return MapTrack(
+    return MapCurve(
         id=turn.id,
         label=turn.inputs.name,
         coordinates=[transform(point) for point in points],

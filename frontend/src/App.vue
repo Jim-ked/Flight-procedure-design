@@ -7,6 +7,7 @@ import PathEditor from './components/PathEditor.vue'
 import DesignMap from './components/DesignMap.vue'
 import TurnPerformance from './components/TurnPerformance.vue'
 import NominalTurn from './components/NominalTurn.vue'
+import SingleWindSpiral from './components/SingleWindSpiral.vue'
 
 const project = ref(null)
 const view = ref({ kind: 'dataset', dataset: 'fixes' })
@@ -19,6 +20,11 @@ const tool = ref(null)
 const turnId = ref('new')
 const turnEditor = ref(null)
 const turnDrafts = ref(false)
+const spiralId = ref('new')
+const spiralEditor = ref(null)
+const spiralDrafts = ref(false)
+const geometricTool = computed(() => ['nominal', 'spiral'].includes(tool.value))
+const activeEditor = computed(() => tool.value === 'spiral' ? spiralEditor.value : turnEditor.value)
 const layout = ref('split')
 const split = ref(50)
 const area = ref(null)
@@ -45,7 +51,7 @@ async function load() {
 
 function openDataset(dataset) {
   tool.value = null
-  turnEditor.value?.cancelPick()
+  cancelPick()
   view.value = { kind: 'dataset', dataset }
   if (layout.value === 'map') layout.value = 'split'
   mapSelection.value = selected[dataset] ? { dataset, id: selected[dataset] } : null
@@ -53,7 +59,7 @@ function openDataset(dataset) {
 
 function openPath(procedureId, pathId) {
   tool.value = null
-  turnEditor.value?.cancelPick()
+  cancelPick()
   view.value = { kind: 'path', procedureId, pathId }
   if (layout.value === 'map') layout.value = 'split'
   mapSelection.value = null
@@ -66,7 +72,7 @@ function selectRecord(dataset, id) {
 
 function selectOnMap(selection) {
   if (busy.value) return
-  if (tool.value === 'nominal' && turnEditor.value.selectOnMap(selection)) {
+  if (geometricTool.value && activeEditor.value.selectOnMap(selection)) {
     mapSelection.value = selection
     return
   }
@@ -74,8 +80,12 @@ function selectOnMap(selection) {
     openTurn(selection.id)
     return
   }
+  if (selection.dataset === 'wind_spirals') {
+    openSpiral(selection.id)
+    return
+  }
   mapSelection.value = selection
-  if (tool.value === 'nominal') return
+  if (geometricTool.value) return
   if (selection.dataset !== 'airport') {
     selected[selection.dataset] = selection.id
     view.value = { kind: 'dataset', dataset: selection.dataset }
@@ -84,7 +94,44 @@ function selectOnMap(selection) {
   }
 }
 
+function cancelPick() {
+  turnEditor.value?.cancelPick()
+  spiralEditor.value?.cancelPick()
+}
+
+async function openSpiral(id = 'new') {
+  cancelPick()
+  tool.value = 'spiral'
+  spiralId.value = id
+  if (id !== 'new') {
+    mapSelection.value = { dataset: 'wind_spirals', id }
+    await nextTick()
+    focusRequest.value = { dataset: 'wind_spirals', id }
+  }
+}
+
+async function applySpiral(state) {
+  const spirals = project.value.wind_spirals
+  const index = spirals.findIndex(item => item.id === state.object.id)
+  if (index === -1) spirals.push(state.object)
+  else spirals[index] = state.object
+  scene.value.wind_spirals = [...scene.value.wind_spirals.filter(item => item.id !== state.object.id), state.map_spiral]
+  dirty.value = true
+  status.value = '未保存'
+  await openSpiral(state.object.id)
+}
+
+function removeSpiral(id) {
+  project.value.wind_spirals = project.value.wind_spirals.filter(item => item.id !== id)
+  scene.value.wind_spirals = scene.value.wind_spirals.filter(item => item.id !== id)
+  mapSelection.value = null
+  spiralId.value = 'new'
+  dirty.value = true
+  status.value = '未保存'
+}
+
 async function openTurn(id = 'new') {
+  cancelPick()
   tool.value = 'nominal'
   turnId.value = id
   if (id !== 'new') {
@@ -162,7 +209,7 @@ async function save() {
 }
 
 function beforeUnload(event) {
-  if (dirty.value || turnDrafts.value) {
+  if (dirty.value || turnDrafts.value || spiralDrafts.value) {
     event.preventDefault()
     event.returnValue = ''
   }
@@ -197,12 +244,15 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
             @click="openPath(item.id, itemPath.id)"><span class="path-mark" aria-hidden="true"></span>{{ pathName(itemPath) }}</button>
         </div>
         <h2>工具</h2>
-        <button class="nav-item" :disabled="busy" :aria-current="tool === 'performance' ? 'page' : undefined" @click="tool = 'performance'; turnEditor.cancelPick()">空速与转弯</button>
+        <button class="nav-item" :disabled="busy" :aria-current="tool === 'performance' ? 'page' : undefined" @click="tool = 'performance'; cancelPick()">空速与转弯</button>
         <button class="nav-item" :disabled="busy" :aria-current="tool === 'nominal' && turnId === 'new' ? 'page' : undefined" @click="openTurn()">标称局部转弯</button>
-        <template v-if="project.nominal_turns.length">
+        <button class="nav-item" :disabled="busy" :aria-current="tool === 'spiral' && spiralId === 'new' ? 'page' : undefined" @click="openSpiral()">单风螺旋</button>
+        <template v-if="project.nominal_turns.length || project.wind_spirals.length">
           <h2>设计对象</h2>
           <button v-for="item in project.nominal_turns" :key="item.id" class="nav-item turn-nav" :disabled="busy"
             :aria-current="tool === 'nominal' && turnId === item.id ? 'page' : undefined" @click="openTurn(item.id)"><span aria-hidden="true">⌁</span>{{ item.inputs.name }}</button>
+          <button v-for="item in project.wind_spirals" :key="item.id" class="nav-item turn-nav" :disabled="busy"
+            :aria-current="tool === 'spiral' && spiralId === item.id ? 'page' : undefined" @click="openSpiral(item.id)"><span aria-hidden="true">◔</span>{{ item.inputs.name }}</button>
         </template>
       </nav>
       <main>
@@ -211,9 +261,9 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
           <button v-for="(name, mode) in { map: '图面', split: '图表', table: '表格' }" :key="mode"
             :aria-pressed="layout === mode" @click="layout = mode">{{ name }}</button>
         </div>
-        <div v-show="tool !== 'performance'" ref="area" class="workspace-area" :class="tool === 'nominal' ? 'nominal' : layout" :style="{ '--split': `${split}%` }">
-          <div v-show="tool === 'nominal' || layout !== 'table'" class="map-pane">
-            <DesignMap v-if="scene" :scene="scene" :tracks="scene.nominal_tracks" :picking="tool === 'nominal' && Boolean(turnEditor?.picking)" :selection="mapSelection" :focus-request="focusRequest" @select="selectOnMap" />
+        <div v-show="tool !== 'performance'" ref="area" class="workspace-area" :class="geometricTool ? 'nominal' : layout" :style="{ '--split': `${split}%` }">
+          <div v-show="geometricTool || layout !== 'table'" class="map-pane">
+            <DesignMap v-if="scene" :scene="scene" :tracks="scene.nominal_tracks" :spirals="scene.wind_spirals" :picking="geometricTool && Boolean(activeEditor?.picking)" :selection="mapSelection" :focus-request="focusRequest" @select="selectOnMap" />
           </div>
           <div v-show="!tool && layout === 'split'" class="pane-divider" role="separator" tabindex="0" aria-label="调整图面与表格高度"
             aria-orientation="horizontal" :aria-valuenow="Math.round(split)" aria-valuemin="35" aria-valuemax="60"
@@ -229,6 +279,8 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
           </div>
           <NominalTurn v-show="tool === 'nominal'" ref="turnEditor" :project="project" :object-id="turnId" :busy="busy"
             @busy="busy = $event" @applied="applyTurn" @removed="removeTurn" @draft-change="turnDrafts = $event" />
+          <SingleWindSpiral v-show="tool === 'spiral'" ref="spiralEditor" :project="project" :object-id="spiralId" :busy="busy"
+            @busy="busy = $event" @applied="applySpiral" @removed="removeSpiral" @draft-change="spiralDrafts = $event" />
         </div>
       </main>
     </div>
