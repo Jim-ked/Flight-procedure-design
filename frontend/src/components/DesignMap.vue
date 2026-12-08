@@ -93,6 +93,10 @@ function fitAirport() {
   for (const runway of props.scene.runways) extend(extent, new Polygon([runway.ring]).getExtent())
   map.getView().fit(buffer(extent, 1800), { padding: [30, 30, 30, 30] })
 }
+function fitLayer(id) {
+  const layer = drawingLayers.find(layer => layer.get('definitionId') === id)
+  map.getView().fit(buffer(layer.getSource().getExtent(), 600), { padding: [35, 40, 35, 40] })
+}
 function getCamera() { return { center: map.getView().getCenter(), resolution: map.getView().getResolution() } }
 function restoreView() {
   if (!map) return
@@ -145,7 +149,7 @@ onMounted(() => {
   restoreView()
 })
 onUnmounted(() => { observer.disconnect(); map.dispose() })
-defineExpose({ fitAll, fitAirport, getCamera })
+defineExpose({ fitAll, fitAirport, fitLayer, getCamera })
 </script>
 <template>
   <section class="design-map" aria-label="设计图面">

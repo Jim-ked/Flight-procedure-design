@@ -91,7 +91,7 @@ onMounted(() => dialog.value.showModal())
           </div>
           <template v-if="kind === 'point'">
             <div class="form-row source-controls">
-              <label>点位来源<select v-model="source" @change="changeSource">
+              <label>选点范围<select v-model="source" @change="changeSource">
                 <option value="uses">程序已用点</option><option value="fixes">定位点</option>
                 <option value="navaids">导航台</option><option value="runways">跑道位置</option><option value="airport">机场 ARP</option>
               </select></label>

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { api, openWind } from './workspace'
+import { api, openData } from './workspace'
 import { readFile } from 'node:fs/promises'
 
 const projectUrl = `${api}/project`
@@ -20,13 +20,14 @@ test('四类数据浏览保留筛选，窗口内独立滚动且不修改数据',
   const position = before.datasets.fixes.find(row => row.label === 'TN800').position
   await expect(page.getByRole('complementary', { name: '记录属性' })).toContainText(String(position.latitude_deg))
   for (const name of ['障碍物', '跑道', '导航台']) {
-    await nav(page).getByRole('button', { name: new RegExp(name) }).click()
+    await openData(page, name)
     await expect(page.getByRole('searchbox', { name: `搜索${name}` })).toBeVisible()
     await page.getByRole('button', { name: '属性', exact: true }).click()
     await page.getByRole('radio').first().check()
-    await expect(page.getByRole('complementary', { name: '记录属性' })).toContainText('来源')
+    await expect(page.getByRole('complementary', { name: '记录属性' })).toContainText('纬度')
+    await expect(page.getByRole('complementary', { name: '记录属性' })).not.toContainText(/来源|原始纬度|原始经度|第 .* 页/)
   }
-  await nav(page).getByRole('button', { name: /定位点/ }).click()
+  await openData(page, '定位点')
   await expect(page.getByRole('searchbox', { name: '搜索定位点' })).toHaveValue('TN80')
   await expect(page.getByRole('radio', { name: '选择 TN800', exact: true })).toBeChecked()
   await page.getByRole('searchbox', { name: '搜索定位点' }).fill('')

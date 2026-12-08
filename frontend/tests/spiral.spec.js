@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { api, openWind } from './workspace'
+import { api, openWind, openData } from './workspace'
 import { readFile } from 'node:fs/promises'
 
 const nav = page => page.getByRole('navigation', { name: '工程目录' })
@@ -32,7 +32,7 @@ test('单风螺旋生成、从图形编辑、替换辅助输出及保存重开',
     expect(state.map_spiral.base_circle.length).toBeGreaterThan(10)
     await expect(form.getByText('3353.92 m', { exact: true })).toBeVisible()
     await form.getByLabel('终止参数角 (°)').fill('120')
-    await nav(page).getByRole('button', { name: /定位点/ }).click()
+    await openData(page, '定位点')
     await page.getByRole('button', { name: '定位所选', exact: true }).click()
     const map = page.locator('.map-canvas')
     const allPoints = [state.map_spiral.coordinates, state.map_spiral.base_circle, state.map_spiral.start_edge, state.map_spiral.end_edge].flat()
@@ -57,7 +57,7 @@ test('单风螺旋生成、从图形编辑、替换辅助输出及保存重开',
     await form.locator('.nominal-inputs').evaluate(element => { element.scrollTop = 0 })
     for (const [width, height] of [[1280, 640], [1024, 600], [1366, 720]]) {
       await page.setViewportSize({ width, height })
-      await nav(page).getByRole('button', { name: 'TN804 螺旋构造', exact: true }).click()
+      await page.getByRole('region', { name: '图层目录' }).getByRole('button', { name: 'TN804 螺旋构造', exact: true }).click()
       await expect(form.getByRole('button', { name: '更新', exact: true })).toBeInViewport({ ratio: 1 })
       await expect(form.getByLabel('螺旋结果')).toBeInViewport({ ratio: 1 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight)).toBe(true)
@@ -65,10 +65,8 @@ test('单风螺旋生成、从图形编辑、替换辅助输出及保存重开',
     }
     const calls = []
     page.on('request', request => { if (request.url().includes('/api/')) calls.push(request.url()) })
-    await page.getByRole('button', { name: '图层', exact: true }).click()
-    await page.getByRole('checkbox', { name: '辅助构造图层', exact: true }).uncheck()
-    await page.getByRole('checkbox', { name: '辅助构造图层', exact: true }).check()
-    await page.getByRole('button', { name: '图层', exact: true }).click()
+    await page.getByRole('checkbox', { name: '风螺旋构造图层', exact: true }).uncheck()
+    await page.getByRole('checkbox', { name: '风螺旋构造图层', exact: true }).check()
     await page.locator('.ol-zoom-in').click()
     expect(calls).toEqual([])
     await form.getByLabel('风速 (kt)', { exact: true }).fill('1000')
@@ -80,11 +78,11 @@ test('单风螺旋生成、从图形编辑、替换辅助输出及保存重开',
     await expect(page.locator('.save-status')).toHaveText('已保存')
     expect(JSON.parse(await readFile(process.env.FPD_REVIEW_PROJECT, 'utf8')).wind_spirals).toEqual([...before.wind_spirals, state.object])
     await page.reload()
-    await nav(page).getByRole('button', { name: 'TN804 螺旋构造', exact: true }).click()
+    await page.getByRole('region', { name: '图层目录' }).getByRole('button', { name: 'TN804 螺旋构造', exact: true }).click()
     await expect(form.getByLabel('终止参数角 (°)')).toHaveValue('120')
     await expect(form.getByRole('checkbox', { name: '终止角加偏流', exact: true })).toBeChecked()
     await form.getByRole('button', { name: '删除', exact: true }).click()
-    await expect(nav(page).getByRole('button', { name: 'TN804 螺旋构造', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('region', { name: '图层目录' }).getByRole('button', { name: 'TN804 螺旋构造', exact: true })).toHaveCount(0)
     createdId = null
     const after = await (await request.get(`${api}/project`)).json()
     expect(after.datasets).toEqual(before.datasets)

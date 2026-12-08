@@ -21,7 +21,7 @@ import SingleWindSpiral from './components/SingleWindSpiral.vue'
 const project = ref(null), scene = ref(null)
 const busy = ref(false), dirty = ref(false), error = ref(''), savedState = ref('正在载入…')
 const activeId = ref('project'), openViews = ref(['project'])
-const contentTab = ref('工程'), leftOpen = ref(window.innerWidth >= 1100), rightOpen = ref(true)
+const projectOpen = ref(window.innerWidth >= 1100), layersOpen = ref(true), rightOpen = ref(true)
 const tableOpen = ref(true), tableMaximized = ref(false), mapPanel = ref(null)
 const panel = ref('catalog'), windAction = ref('spiral')
 const turnEditor = ref(null), spiralEditor = ref(null)
@@ -200,13 +200,20 @@ function command(id) {
   else if (id === 'points') openDataset('procedure_points')
   else if (id === 'new') newDesign()
   else if (id === 'tools') { panel.value = 'catalog'; rightOpen.value = true; cancelPick() }
-  else if (id === 'left') leftOpen.value = !leftOpen.value
+  else if (id === 'projectPane') projectOpen.value = !projectOpen.value
+  else if (id === 'layersPane') layersOpen.value = !layersOpen.value
   else if (id === 'right') { rightOpen.value = !rightOpen.value; cancelPick() }
   else if (id === 'table') { if (!table.value) openDataset(procedureId.value ? 'procedure_points' : 'fixes'); else tableOpen.value = !tableOpen.value }
   else if (id === 'clear') { mapSelection.value = null; for (const key of Object.keys(selections)) selections[key] = null }
   else if (id === 'locate') locate()
   else if (id === 'fit') { tableMaximized.value = false; nextTick(() => mapPanel.value.fitAll()) }
   else if (id === 'airport') { tableMaximized.value = false; nextTick(() => mapPanel.value.fitAirport()) }
+}
+async function locateLayer(id) {
+  tableMaximized.value = false
+  if (!settings.value.layers[id].visible) { settings.value.layers[id].visible = true; markDirty() }
+  await nextTick()
+  mapPanel.value.fitLayer(id)
 }
 function keyboard(event) {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); save() }
@@ -225,17 +232,26 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
       <span class="save-status" role="status">{{ status }}</span>
     </header>
     <WorkspaceRibbon v-if="project" :busy="busy" :has-selection="!!mapSelection" :editing="panel === 'wind'"
-      :left-open="leftOpen" :right-open="rightOpen" :table-open="tableOpen" @command="command" />
+      :project-open="projectOpen" :layers-open="layersOpen" :right-open="rightOpen" :table-open="tableOpen" @command="command" />
     <div v-if="error" class="app-error" role="alert">{{ error }}<button aria-label="关闭错误提示" @click="error = ''">×</button></div>
     <Splitpanes v-if="project && scene" class="desktop-panes" :maximize-panes="false">
-      <Pane v-if="leftOpen" :size="17" :min-size="12" :max-size="30">
-        <aside class="contents-pane">
-          <header class="pane-heading"><strong>内容</strong><button aria-label="收起内容" @click="leftOpen = false"><UiIcon name="close" /></button></header>
-          <div class="pane-tabs"><button v-for="name in ['工程', '图层']" :key="name" :aria-pressed="contentTab === name" @click="contentTab = name">{{ name }}</button></div>
-          <ProjectContents v-show="contentTab === '工程'" :project="project" :active-id="activeId" :busy="busy"
-            @dataset="openDataset" @view="openView" @path="openPath" @object="openObject" />
-          <LayerContents v-if="contentTab === '图层'" :layers="layers" :settings="settings" :title="viewName(activeId)" @changed="markDirty" @table="openDataset" />
-        </aside>
+      <Pane v-if="projectOpen || layersOpen" :size="20" :min-size="16" :max-size="32">
+        <Splitpanes horizontal class="navigation-panes" :maximize-panes="false">
+          <Pane v-if="projectOpen" :size="layersOpen ? 35 : 100" :min-size="25">
+            <aside class="contents-pane" aria-label="工程窗格">
+              <header class="pane-heading"><strong>工程目录</strong><button aria-label="收起工程目录" @click="projectOpen = false"><UiIcon name="close" /></button></header>
+              <ProjectContents :project="project" :active-id="activeId" @dataset="openDataset" @view="openView" @path="openPath" />
+            </aside>
+          </Pane>
+          <Pane v-if="layersOpen" :size="projectOpen ? 65 : 100" :min-size="30">
+            <aside class="contents-pane" aria-label="图层窗格">
+              <header class="pane-heading"><strong>图层</strong><span class="pane-context">{{ viewName(activeId) }}</span>
+                <button aria-label="收起图层" @click="layersOpen = false"><UiIcon name="close" /></button></header>
+              <LayerContents :key="activeId" :layers="layers" :settings="settings" :selection="mapSelection" :busy="busy"
+                @changed="markDirty" @table="openDataset" @object="openObject" @locate="locateLayer" />
+            </aside>
+          </Pane>
+        </Splitpanes>
       </Pane>
       <Pane :size="55" :min-size="28">
         <main class="document-area">

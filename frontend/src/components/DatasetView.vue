@@ -99,11 +99,6 @@ function runwayLocations(runway, direction) {
               <dt>DME 天线标高 (m)</dt><dd>{{ valueText(record.dme_antenna_elevation_m) }}</dd>
             </dl>
           </template>
-          <section class="detail-section"><h3>来源</h3>
-            <p v-for="(source, index) in record.sources" :key="index" class="source">
-              {{ source.file }}<br><span class="muted">{{ source.section }} · 第 {{ source.page }} 页</span>
-            </p>
-          </section>
         </template>
         <p v-else class="muted empty-selection">未选中记录</p>
       </aside>
