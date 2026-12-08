@@ -2,11 +2,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from fpd.execution.map_scene import procedure_points
+from fpd.execution.map_scene import map_scene, procedure_points
 from fpd.execution.nominal import calculate_nominal
 from fpd.execution.wind_spiral import calculate_spiral
 from fpd.model.base import find_by_id, new_id
 from fpd.model.data import PointUseRef, ResultPointRef
+from fpd.model.map import MapScene
 from fpd.model.nominal import NominalInput, NominalPreview, NominalState
 from fpd.model.procedure import (
     AltitudeEvent,
@@ -31,19 +32,36 @@ class ObjectInUseError(ValueError):
     pass
 
 
+class ProjectStateError(ValueError):
+    pass
+
+
 @dataclass
 class Workspace:
-    project: Project
-    file_path: Path
+    current_project: Project | None
+    file_path: Path | None = None
+
+    @property
+    def project(self) -> Project:
+        if self.current_project is None:
+            raise ProjectStateError("请先新建或打开项目")
+        return self.current_project
 
     def open(self, file_path: Path) -> Project:
         project = load_project(file_path)
-        self.project = project
-        self.file_path = file_path
+        self.replace_project(project, file_path)
         return project
+
+    def replace_project(self, project: Project, file_path: Path | None = None) -> MapScene:
+        scene = map_scene(project)
+        self.current_project = project
+        self.file_path = file_path
+        return scene
 
     def save(self, file_path: Path | None = None) -> Path:
         target = self.file_path if file_path is None else file_path
+        if target is None:
+            raise ProjectStateError("请先选择项目保存位置")
         save_project(self.project, target)
         self.file_path = target
         return target

@@ -48,8 +48,8 @@ def create_router(workspace: Workspace) -> APIRouter:
         )
 
     @router.get("/project")
-    async def get_project() -> Project:
-        return workspace.project
+    async def get_project() -> Project | None:
+        return workspace.current_project
 
     @router.get("/map")
     async def get_map() -> MapScene:

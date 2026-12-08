@@ -104,6 +104,7 @@ function fitAll() {
 }
 function fitAirport() {
   const extent = createEmpty()
+  extend(extent, new Point(props.scene.arp.xy).getExtent())
   for (const runway of props.scene.runways) extend(extent, new Polygon([runway.ring]).getExtent())
   map.getView().fit(buffer(extent, 1800), { padding: [30, 30, 30, 30] })
 }

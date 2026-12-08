@@ -17,8 +17,8 @@ def main() -> None:
     importer = commands.add_parser("import-zwtn", help="读取已整理的 ZWTN 数据并保存工程")
     importer.add_argument("source", type=Path)
     importer.add_argument("output", type=Path)
-    server = commands.add_parser("serve", help="打开工程并启动本机开发接口")
-    server.add_argument("project", type=Path)
+    server = commands.add_parser("serve", help="启动本机接口，可选打开一个项目")
+    server.add_argument("project", type=Path, nargs="?")
     server.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     if args.command == "import-zwtn":
@@ -26,7 +26,7 @@ def main() -> None:
         save_project(project, args.output)
         print(f"已保存：{args.output}")
     else:
-        project = load_project(args.project)
+        project = load_project(args.project) if args.project is not None else None
         uvicorn.run(create_app(project, args.project), host="127.0.0.1", port=args.port)
 
 
