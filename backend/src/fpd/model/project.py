@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from fpd.model.base import Entity
 from fpd.model.data import Airport, Datasets
@@ -20,3 +20,22 @@ class Project(Entity):
     nominal_turns: list[NominalTurn] = Field(default_factory=list)
     wind_spirals: list[SingleSpiral] = Field(default_factory=list)
     map_views: dict[str, MapViewSettings] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def valid_leg_references(self) -> "Project":
+        charts = {chart.id: chart for chart in self.charts}
+        for chart in self.charts:
+            if len({leg.id for leg in chart.legs}) != len(chart.legs):
+                raise ValueError("同一航图内的航段 ID 不能重复")
+        for procedure in self.procedures:
+            if not procedure.leg_uses:
+                continue
+            chart = charts.get(procedure.chart_id)
+            if chart is None:
+                raise ValueError("引用航段的程序必须归属已有航图")
+            leg_ids = {leg.id for leg in chart.legs}
+            if any(use.leg_id not in leg_ids for use in procedure.leg_uses):
+                raise ValueError("程序引用的航段必须存在于所属航图")
+            if len({use.id for use in procedure.leg_uses}) != len(procedure.leg_uses):
+                raise ValueError("航段使用 ID 不能重复；重复飞行应建立独立使用记录")
+        return self

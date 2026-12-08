@@ -56,12 +56,23 @@ class SegmentRef(Model):
     to_occurrence_id: str
 
 
+class LegDraft(Entity):
+    """航段组织草稿；飞行定义未填写，不参与航迹计算。"""
+
+    name: str
+
+
+class LegUse(Entity):
+    leg_id: str
+
+
 class Procedure(Entity):
     name: str
     kind: Literal["departure", "arrival", "approach"]
     chart_id: str | None = None
     runway_ref: RunwayRef | None = None
     point_uses: list[PointUse] = Field(default_factory=list)
+    leg_uses: list[LegUse] = Field(default_factory=list)
     paths: list[ProcedurePath] = Field(default_factory=list)
     published: dict[str, JsonValue] = Field(default_factory=dict)
 
@@ -69,3 +80,4 @@ class Procedure(Entity):
 class Chart(Entity):
     name: str
     number: str = ""
+    legs: list[LegDraft] = Field(default_factory=list)

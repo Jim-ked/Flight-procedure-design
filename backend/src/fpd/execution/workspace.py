@@ -170,6 +170,8 @@ class Workspace:
     def assign_chart(self, procedure_id: str, chart_id: str) -> Procedure:
         self.chart(chart_id)
         procedure = self.procedure(procedure_id)
+        if procedure.chart_id != chart_id and procedure.leg_uses:
+            raise ObjectInUseError("程序仍引用当前航图的航段，请先移除这些引用再更换航图")
         procedure.chart_id = chart_id
         return procedure
 
