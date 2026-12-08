@@ -1,0 +1,20 @@
+{
+  "name": "fpd-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:ui": "playwright test"
+  },
+  "type": "module",
+  "dependencies": {
+    "vue": "3.5.47"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@vitejs/plugin-vue": "6.1.1",
+    "vite": "8.4.1"
+  }
+}
