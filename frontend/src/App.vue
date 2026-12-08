@@ -25,6 +25,7 @@ import ProjectFiles from './components/ProjectFiles.vue'
 
 const project = ref(null), scene = ref(null)
 const projectFiles = ref(null)
+const legEditor = ref(null), legPicking = ref(false), legDraft = ref(false)
 const toolGroups = ref([])
 const busy = ref(false), dirty = ref(false), error = ref(''), savedState = ref('正在载入…')
 const activeId = ref('project'), openViews = ref(['project'])
@@ -62,12 +63,12 @@ function editParameter(key, value) {
   if (key === 'wind_kt') windParameter.value = value
   activeEditor.value.setParameters({ [key]: value })
 }
-const picking = computed(() => Boolean(editor.value?.picking))
+const picking = computed(() => legPicking.value || Boolean(editor.value?.picking))
 const taskOwner = computed(() => {
   const id = tasks[windAction.value]?.procedureId
   return id ? procedure(id).name : '工程构造'
 })
-const unapplied = computed(() => drafts.nominal || drafts.spiral || propertiesDirty.value)
+const unapplied = computed(() => drafts.nominal || drafts.spiral || propertiesDirty.value || legDraft.value)
 const status = computed(() => (dirty.value ? '未保存' : savedState.value) + (unapplied.value ? ' · 参数未应用' : ''))
 const methods = {
   nominal: { collection: 'nominal_turns', geometry: 'nominal_tracks', response: 'map_track' },
@@ -81,8 +82,19 @@ watch(activeId, async () => {
 function markDirty() { dirty.value = true }
 function prepareView(id) { project.value.map_views[id] ??= { layers: {}, camera: null } }
 function rememberCamera() { if (mapPanel.value) settings.value.camera = mapPanel.value.getCamera() }
-function cancelPick() { turnEditor.value?.cancelPick(); spiralEditor.value?.cancelPick() }
+function cancelPick() { legEditor.value?.finish(); turnEditor.value?.cancelPick(); spiralEditor.value?.cancelPick() }
 
+function pickLeg(value) {
+  legPicking.value = value
+  if (!value) return
+  turnEditor.value?.cancelPick(); spiralEditor.value?.cancelPick()
+  for (const layer of layers.value) {
+    if (['fixes', 'navaids'].includes(layer.dataset) && !settings.value.layers[layer.id].visible) {
+      settings.value.layers[layer.id].visible = true
+      markDirty()
+    }
+  }
+}
 async function load() {
   busy.value = true
   try {
@@ -115,6 +127,7 @@ async function activateProject({ project: data, scene: geometry, unsaved = false
   propertiesOwner.value = null; propertiesDirty.value = false
   rightMode.value = 'tools'; panel.value = 'catalog'; windAction.value = 'spiral'; windParameter.value = null
   for (const kind of Object.keys(tasks)) { tasks[kind] = { id: 'new:project', procedureId: null }; drafts[kind] = false }
+  legPicking.value = false; legDraft.value = false
   contentTab.value = 'data'; activeArea.value = 'map'; tableOpen.value = true; tableMaximized.value = false
   data.map_views.project ??= { layers: {}, camera: null }
   project.value = data
@@ -167,7 +180,7 @@ function openLegs(chartId, owner = null) {
 function applyLeg({ action, chartId, procedureId: owner, id, legId, state }) {
   const chart = project.value.charts.find(c => c.id === chartId)
   const target = owner ? procedure(owner) : null
-  if (['add', 'rename', 'define', 'independent'].includes(action)) {
+  if (['add', 'define', 'independent'].includes(action)) {
     const index = chart.legs.findIndex(l => l.id === state.leg.id)
     if (index < 0) chart.legs.push(state.leg)
     else chart.legs[index] = state.leg
@@ -179,8 +192,7 @@ function applyLeg({ action, chartId, procedureId: owner, id, legId, state }) {
   else if (action === 'order') target.leg_uses = state
   else if (action === 'detach') target.leg_uses = target.leg_uses.filter(u => u.id !== id)
   else {
-    if (action === 'remove') chart.legs = chart.legs.filter(l => l.id !== legId)
-    else chart.legs.find(l => l.id === legId).definition = null
+    chart.legs = chart.legs.filter(l => l.id !== legId)
     scene.value.leg_tracks = scene.value.leg_tracks.filter(t => !(t.chart_id === chartId && t.id === legId))
   }
   mapSelection.value = null
@@ -221,6 +233,7 @@ function showPointProperties() { propertiesOwner.value = table.value.procedureId
 function locatePoints() { locate({ dataset: 'procedure_points', ids: selectedPoints.value }, table.value.procedureId) }
 function selectOnMap(selection) {
   if (busy.value) return
+  if (legPicking.value) { legEditor.value.selectOnMap(selection); return }
   if (picking.value) { selectRecord(selection.dataset, selection.id); return }
   const kind = Object.keys(methods).find(key => methods[key].collection === selection.dataset)
   if (kind) { openObject(kind, selection.id); return }
@@ -441,8 +454,8 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
                     @select="selectRecord(table.dataset, $event)" @locate="locate({ dataset: table.dataset, id: $event })" />
                   <ProcedurePoints v-else-if="table.kind === 'points'" ref="pointTable" :key="table.id" :project="project" :procedure="procedure(table.procedureId)" :selected="selectedPoints" :picking="picking"
                     @select="selectPoints($event, table.procedureId)" @locate="locatePoints" @properties="showPointProperties" />
-                  <LegTable v-else-if="table.kind === 'legs'" :key="'legs:' + (table.procedureId || table.chartId)" :project="project" :scene="scene" :chart-id="table.chartId" :procedure-id="table.procedureId" :selection="mapSelection" :busy="busy"
-                    @updated="applyLeg" @busy="busy = $event" @select="openView(table.procedureId || table.chartId); mapSelection = { dataset: 'leg_tracks', id: $event }"
+                  <LegTable ref="legEditor" v-else-if="table.kind === 'legs'" :key="'legs:' + (table.procedureId || table.chartId)" :project="project" :scene="scene" :chart-id="table.chartId" :procedure-id="table.procedureId" :selection="mapSelection" :busy="busy"
+                    @updated="applyLeg" @busy="busy = $event" @picking="pickLeg" @draft-change="legDraft = $event" @select="openView(table.procedureId || table.chartId); mapSelection = { dataset: 'leg_tracks', id: $event }"
                     @locate="openView(table.procedureId || table.chartId); locate({ dataset: 'leg_tracks', id: $event })" />
                   <PathEditor v-else :key="table.id" :project="project" :procedure="procedure(table.procedureId)" :path="procedure(table.procedureId).paths.find(item => item.id === table.pathId)"
                     :busy="busy" @updated="applyPath" @busy="busy = $event" @select="selectRecord('procedure_points', $event, table.procedureId)"

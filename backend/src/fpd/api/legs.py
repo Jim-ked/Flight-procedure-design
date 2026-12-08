@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from fpd.api.catalog import Rename
+from fpd.api.catalog import Name, Rename
 from fpd.execution.legs import create_leg, edit_leg, leg_geometry
 from fpd.execution.workspace import ObjectInUseError, Workspace
 from fpd.model.base import Model, find_by_id
@@ -10,12 +10,18 @@ from fpd.model.procedure import FlightLeg, LegUse
 from fpd.procedures import legs
 
 
-class CreateLeg(Rename):
+class CreateLeg(Model):
+    name: Name = ""
     definition: GeodesicLegDefinition | None = None
 
 
-class EditLeg(Rename):
+class EditLeg(Model):
+    name: Name | None = None
     definition: GeodesicLegDefinition
+
+
+class CopyLeg(Model):
+    name: Name | None = None
 
 
 class ReferenceLeg(Model):
@@ -122,7 +128,7 @@ def create_leg_router(workspace: Workspace) -> APIRouter:
         uses.remove(find_by_id(uses, use_id))
 
     @router.post("/procedures/{procedure_id}/leg-uses/{use_id}/independent", status_code=201)
-    async def make_independent(procedure_id: str, use_id: str, request: Rename) -> LegState:
+    async def make_independent(procedure_id: str, use_id: str, request: CopyLeg) -> LegState:
         procedure = workspace.procedure(procedure_id)
         leg = legs.make_independent(workspace.project, procedure, use_id, request.name)
         return state(procedure.chart_id, leg.id)

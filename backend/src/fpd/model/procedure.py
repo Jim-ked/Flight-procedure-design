@@ -60,7 +60,7 @@ class SegmentRef(Model):
 class FlightLeg(Entity):
     """未填写 definition 时为组织草稿。"""
 
-    name: str
+    name: str = ""
     definition: GeodesicLegDefinition | None = None
 
 
