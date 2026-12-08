@@ -1,8 +1,10 @@
 from fastapi import APIRouter
 
 from fpd.api.requests import AddEvent, AddPoint, OpenProject, ReorderPath, SaveProject
+from fpd.execution.map_scene import map_scene
 from fpd.execution.workspace import Workspace
 from fpd.model.base import Model
+from fpd.model.map import MapScene
 from fpd.model.procedure import PointUse, ProcedurePath, SegmentRef, UseAnchor
 from fpd.model.project import Project
 from fpd.procedures.paths import segments
@@ -33,6 +35,10 @@ def create_router(workspace: Workspace) -> APIRouter:
     @router.get("/project")
     async def get_project() -> Project:
         return workspace.project
+
+    @router.get("/map")
+    async def get_map() -> MapScene:
+        return map_scene(workspace.project)
 
     @router.post("/project/open")
     async def open_project(request: OpenProject) -> Project:

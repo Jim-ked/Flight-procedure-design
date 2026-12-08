@@ -1,9 +1,10 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { request } from './api'
 import { datasetNames, pathName } from './display'
 import DatasetView from './components/DatasetView.vue'
 import PathEditor from './components/PathEditor.vue'
+import DesignMap from './components/DesignMap.vue'
 
 const project = ref(null)
 const view = ref({ kind: 'dataset', dataset: 'fixes' })
@@ -11,6 +12,13 @@ const busy = ref(false)
 const dirty = ref(false)
 const status = ref('正在载入…')
 const error = ref('')
+const scene = ref(null)
+const layout = ref('split')
+const split = ref(50)
+const area = ref(null)
+const mapSelection = ref(null)
+const focusRequest = ref(null)
+const selected = reactive({ obstacles: null, fixes: null, runways: null, navaids: null })
 const procedure = computed(() => project.value?.procedures.find(item => item.id === view.value.procedureId))
 const path = computed(() => procedure.value?.paths.find(item => item.id === view.value.pathId))
 
@@ -19,6 +27,7 @@ async function load() {
   busy.value = true
   try {
     project.value = await request('/project')
+    scene.value = await request('/map')
     status.value = '已载入'
   } catch (failure) {
     error.value = failure.message
@@ -26,6 +35,53 @@ async function load() {
   } finally {
     busy.value = false
   }
+}
+
+function openDataset(dataset) {
+  view.value = { kind: 'dataset', dataset }
+  if (layout.value === 'map') layout.value = 'split'
+  mapSelection.value = selected[dataset] ? { dataset, id: selected[dataset] } : null
+}
+
+function openPath(procedureId, pathId) {
+  view.value = { kind: 'path', procedureId, pathId }
+  if (layout.value === 'map') layout.value = 'split'
+  mapSelection.value = null
+}
+
+function selectRecord(dataset, id) {
+  selected[dataset] = id
+  mapSelection.value = { dataset, id }
+}
+
+function selectOnMap(selection) {
+  mapSelection.value = selection
+  if (selection.dataset !== 'airport') {
+    selected[selection.dataset] = selection.id
+    view.value = { kind: 'dataset', dataset: selection.dataset }
+  } else if (view.value.kind === 'dataset') {
+    selected[view.value.dataset] = null
+  }
+}
+
+async function locate(id) {
+  layout.value = 'split'
+  await nextTick()
+  focusRequest.value = { dataset: view.value.dataset, id }
+}
+
+function resizeSplit(event) {
+  event.target.setPointerCapture(event.pointerId)
+  const bounds = area.value.getBoundingClientRect()
+  const move = event => { split.value = Math.max(35, Math.min(60, (event.clientY - bounds.top) / bounds.height * 100)) }
+  const stop = () => {
+    event.target.removeEventListener('pointermove', move)
+    event.target.removeEventListener('pointerup', stop)
+    event.target.removeEventListener('pointercancel', stop)
+  }
+  event.target.addEventListener('pointermove', move)
+  event.target.addEventListener('pointerup', stop)
+  event.target.addEventListener('pointercancel', stop)
 }
 
 function applyPath(procedureId, state) {
@@ -82,21 +138,37 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
         <h2>基础数据</h2>
         <button v-for="(name, key) in datasetNames" :key="key" class="nav-item" :disabled="busy"
           :aria-current="view.kind === 'dataset' && view.dataset === key ? 'page' : undefined"
-          @click="view = { kind: 'dataset', dataset: key }"><span class="dataset-mark" aria-hidden="true">▤</span>{{ name }}<span class="count">{{ project.datasets[key].length }}</span></button>
+          @click="openDataset(key)"><span class="dataset-mark" aria-hidden="true">▤</span>{{ name }}<span class="count">{{ project.datasets[key].length }}</span></button>
         <h2>飞行程序</h2>
         <div v-for="item in project.procedures" :key="item.id" class="procedure-group">
           <h3>{{ item.name }}</h3>
           <button v-for="itemPath in item.paths" :key="itemPath.id" class="nav-item path-nav" :disabled="busy"
             :aria-current="view.kind === 'path' && view.procedureId === item.id && view.pathId === itemPath.id ? 'page' : undefined"
-            @click="view = { kind: 'path', procedureId: item.id, pathId: itemPath.id }"><span class="path-mark" aria-hidden="true"></span>{{ pathName(itemPath) }}</button>
+            @click="openPath(item.id, itemPath.id)"><span class="path-mark" aria-hidden="true"></span>{{ pathName(itemPath) }}</button>
         </div>
       </nav>
       <main>
-        <KeepAlive>
-          <DatasetView v-if="view.kind === 'dataset'" :key="view.dataset" :kind="view.dataset" :records="project.datasets[view.dataset]" />
-          <PathEditor v-else :key="`${procedure.id}/${path.id}`" :project="project" :procedure="procedure" :path="path"
-            :busy="busy" @updated="applyPath" @busy="busy = $event" />
-        </KeepAlive>
+        <div class="layout-toolbar" aria-label="工作区布局">
+          <button v-for="(name, mode) in { map: '图面', split: '图表', table: '表格' }" :key="mode"
+            :aria-pressed="layout === mode" @click="layout = mode">{{ name }}</button>
+        </div>
+        <div ref="area" class="workspace-area" :class="layout" :style="{ '--split': `${split}%` }">
+          <div v-show="layout !== 'table'" class="map-pane">
+            <DesignMap v-if="scene" :scene="scene" :selection="mapSelection" :focus-request="focusRequest" @select="selectOnMap" />
+          </div>
+          <div v-show="layout === 'split'" class="pane-divider" role="separator" tabindex="0" aria-label="调整图面与表格高度"
+            aria-orientation="horizontal" :aria-valuenow="Math.round(split)" aria-valuemin="35" aria-valuemax="60"
+            @pointerdown="resizeSplit" @keydown.up.prevent="split = Math.max(35, split - 5)" @keydown.down.prevent="split = Math.min(60, split + 5)"></div>
+          <div v-show="layout !== 'map'" class="table-pane">
+            <KeepAlive>
+              <DatasetView v-if="view.kind === 'dataset'" :key="view.dataset" :kind="view.dataset"
+                :records="project.datasets[view.dataset]" :selected="selected[view.dataset]"
+                @select="selectRecord(view.dataset, $event)" @locate="locate" />
+              <PathEditor v-else :key="`${procedure.id}/${path.id}`" :project="project" :procedure="procedure"
+                :path="path" :busy="busy" @updated="applyPath" @busy="busy = $event" />
+            </KeepAlive>
+          </div>
+        </div>
       </main>
     </div>
   </div>

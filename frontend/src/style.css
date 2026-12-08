@@ -48,7 +48,46 @@ h3, h4 { font-size: 12px; font-weight: 600; }
 .path-nav { padding-left: 22px; }
 .path-mark { width: 7px; height: 7px; border: 1px solid #849ca8; border-radius: 50%; }
 .nav-item[aria-current] .path-mark { background: var(--accent); border-color: var(--accent); }
-main { flex: 1; min-width: 0; min-height: 0; padding: 16px; }
+main { flex: 1; min-width: 0; min-height: 0; padding: 12px 16px 16px; display: flex; flex-direction: column; }
+.layout-toolbar { display: flex; gap: 2px; margin-bottom: 8px; flex-shrink: 0; }
+.layout-toolbar button { min-height: 28px; padding: 3px 17px; background: transparent; border-color: transparent; }
+.layout-toolbar button[aria-pressed=true] { background: white; border-color: #cbd9df; color: var(--accent); }
+.workspace-area { flex: 1; min-height: 0; display: grid; }
+.workspace-area.split { grid-template-rows: minmax(0, var(--split)) 7px minmax(0, 1fr); }
+.workspace-area.map, .workspace-area.table { grid-template-rows: minmax(0, 1fr); }
+.map-pane, .table-pane { min-width: 0; min-height: 0; }
+.pane-divider { cursor: row-resize; touch-action: none; position: relative; }
+.pane-divider::after { content: ''; position: absolute; width: 40px; height: 2px; background: #bac9d2; top: 2px; left: calc(50% - 20px); }
+.pane-divider:hover, .pane-divider:focus-visible { background: #d7e8ec; outline: none; }
+.view-actions { display: flex; gap: 6px; }
+.split .view-heading { padding: 7px 14px; min-height: 44px; }
+.split .view-heading h1 { font-size: 15px; }
+.split .eyebrow { display: none; }
+.split .toolbar { min-height: 43px; padding: 5px 14px; }
+.split .view-footer { height: 26px; padding: 5px 14px; }
+.split .details { padding-top: 12px; }
+.split th, .split td { height: 32px; }
+.design-map { height: 100%; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #f7f9f8; }
+.map-toolbar { display: flex; align-items: center; gap: 6px; padding: 5px 10px; height: 40px; flex-shrink: 0; background: white; border-bottom: 1px solid var(--line); }
+.map-toolbar button { font-size: 12px; padding: 3px 9px; min-height: 28px; }
+.map-selected { color: #b5482f; margin-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layers-toggle { margin-left: auto; }
+.map-container { position: relative; flex: 1; min-height: 0; }
+.map-canvas { width: 100%; height: 100%; }
+.map-canvas:focus-visible { outline: 2px solid #6aa2b0; outline-offset: -2px; }
+.map-canvas .ol-zoom { top: 12px; left: 12px; background: #ffffffc9; padding: 3px; }
+.map-canvas .ol-control button { color: #415b6b; background: white; min-height: 27px; height: 27px; width: 27px; font-size: 20px; border: 1px solid #d4dfe3; }
+.map-canvas .ol-control button:hover { color: var(--accent); background: #eef6f5; }
+.map-canvas .ol-scale-line { background: #ffffffd9; left: 12px; bottom: 8px; }
+.map-canvas .ol-scale-line-inner { color: #4a6270; border-color: #4a6270; font-size: 10px; }
+.north-arrow { position: absolute; right: 18px; top: 14px; font-size: 10px; color: #637b87; text-align: center; pointer-events: none; }
+.north-arrow span { display: block; font-size: 24px; line-height: 1; }
+.layer-panel { position: absolute; top: 6px; right: 8px; width: 155px; max-height: calc(100% - 12px); overflow: auto; padding: 8px 12px; background: white; border: 1px solid #cddbe1; border-radius: 5px; box-shadow: 0 4px 16px #2b435a1c; z-index: 3; }
+.layer-panel label { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 12px; cursor: pointer; }
+.layer-panel input[type=checkbox] { width: 14px; height: 14px; padding: 0; margin: 0; accent-color: var(--accent); }
+.legend-mark { width: 7px; height: 7px; border-radius: 2px; }
+.label-switch { border-top: 1px solid var(--line); margin-top: 4px; }
+.map-footer { display: flex; gap: 16px; justify-content: space-between; min-height: 24px; padding: 5px 12px; border-top: 1px solid #e1e9eb; background: #fafcfc; color: #657f8d; font-size: 10px; font-variant-numeric: tabular-nums; }
 .workspace-view { height: 100%; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 6px; background: #fff; overflow: hidden; }
 .view-heading { padding: 18px 22px 15px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .eyebrow { font-size: 11px; color: var(--muted); margin-bottom: 5px; }
