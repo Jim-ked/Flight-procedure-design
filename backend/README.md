@@ -50,6 +50,8 @@ python -m venv .venv
 
 `import-zwtn` 只接受已整理数据的确定结构，不读取原始 PDF，不猜字段、不补默认坐标。它保留原始公布值和推导记录，直接采用既有坐标；跑道位置按已确认的 ZWTN 端点关系归并。导入结果包含三条进近过渡路径与一条按已有指令表达的复飞路径，没有计算其航迹或保护区。
 
+基础定位点只装载 `sources` 中明确列有 `zwtn-01w.pdf` 的记录，其他航图局部位置留在输入资料中。输入应保留 01W 的全部 42 条点记录，包括 YUF 点；旧整理文件曾移除 YUF 点，需使用修订后的本机输入。导入器不会从导航台自动补造定位点。YUF 点与 YUF VOR/DME 台分别保存在 `fixes`、`navaids`，同址不合并，工具引用包含对象类型。本机候选的现有程序属性和构造结果已保留。
+
 ## 已有接口
 
 | 操作 | 路由 |
@@ -100,7 +102,7 @@ python -m venv .venv
 | `execution/toolbox.py`、`model/toolbox.py` | 固定工具目录、动作和结果类别 |
 | `api/toolbox.py` | 目录查询及真实 OpenAPI 操作关联 |
 | `execution/coordinates.py`、`spatial/geodesic.py` | 坐标引用解析与椭球计算 |
-| `tests/` | 独立的小型算例和 34 项行为检查 |
+| `tests/` | 独立的小型算例和相关行为检查 |
 
 当前 Project 通过 `nominal_turns`、`wind_spirals` 保存已实现的局部转弯及单螺旋输入和参数结果；图层与其他方法不建空实现。[总体规格](../docs/software/data-contracts.md)描述后续接口范围；当前可调用内容以本页及生成的 OpenAPI 为准。
 
