@@ -3,8 +3,9 @@
 from math import acos, atan2, degrees, dist, pi, radians
 from typing import Literal
 
+from fpd.model.geometry import Arc, Line
 from fpd.model.map import XY
-from fpd.model.nominal import Arc, Line, NominalGeometry
+from fpd.model.nominal import NominalGeometry
 from fpd.spatial.curves import polar
 
 

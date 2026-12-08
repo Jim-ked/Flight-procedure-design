@@ -3,16 +3,19 @@ from pathlib import Path
 from typing import Literal
 
 from fpd.execution.nominal import calculate_nominal
+from fpd.execution.wind_spiral import calculate_spiral
 from fpd.model.base import find_by_id, new_id
 from fpd.model.data import PositionRef
 from fpd.model.nominal import NominalInput, NominalState
 from fpd.model.procedure import AltitudeEvent, Constraints, Procedure, ProcedurePath
 from fpd.model.project import Project
+from fpd.model.wind_spiral import SingleSpiralInput, SpiralState
 from fpd.procedures import paths
 from fpd.projects.references import resolve_position
 from fpd.projects.storage import load_project, save_project
 from fpd.spatial.local_frame import LocalFrame
 from fpd.spatial.nominal_display import display_track
+from fpd.spatial.spiral_display import display_spiral
 
 
 @dataclass
@@ -47,6 +50,22 @@ class Workspace:
     def remove_nominal(self, object_id: str) -> None:
         turns = self.project.nominal_turns
         turns.remove(find_by_id(turns, object_id))
+
+    def apply_spiral(self, inputs: SingleSpiralInput, object_id: str | None = None) -> SpiralState:
+        spirals = self.project.wind_spirals
+        previous = find_by_id(spirals, object_id) if object_id is not None else None
+        spiral = calculate_spiral(self.project, object_id if previous else new_id(), inputs)
+        frame = LocalFrame(self.project.airport.arp)
+        state = SpiralState(object=spiral, map_spiral=display_spiral(spiral, frame.description))
+        if previous is None:
+            spirals.append(spiral)
+        else:
+            spirals[spirals.index(previous)] = spiral
+        return state
+
+    def remove_spiral(self, object_id: str) -> None:
+        spirals = self.project.wind_spirals
+        spirals.remove(find_by_id(spirals, object_id))
 
     def procedure(self, procedure_id: str) -> Procedure:
         return find_by_id(self.project.procedures, procedure_id)

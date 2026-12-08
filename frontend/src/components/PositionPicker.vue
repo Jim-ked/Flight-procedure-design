@@ -1,0 +1,34 @@
+<script setup>
+import { computed } from 'vue'
+import { positionLabel, runwayRoles } from '../display'
+
+const props = defineProps({ project: Object, modelValue: Object, label: String, picking: Boolean, help: String })
+const emit = defineEmits(['update:modelValue', 'pick'])
+const groups = computed(() => {
+  const data = props.project.datasets
+  const group = (name, references) => ({ name, options: references.map(value => ({ value, label: positionLabel(props.project, value) })) })
+  return [
+    group('定位点', data.fixes.map(row => ({ kind: 'fix', id: row.id }))),
+    group('导航台', data.navaids.map(row => ({ kind: 'navaid', id: row.id }))),
+    group('跑道位置', data.runways.flatMap(runway => runway.directions.flatMap(direction =>
+      Object.keys(runwayRoles).map(role => ({ kind: 'runway', id: runway.id, direction_id: direction.id, role }))))),
+    group('机场', [{ kind: 'airport', role: 'arp' }]),
+    group('障碍物', data.obstacles.map(row => ({ kind: 'obstacle', id: row.id }))),
+  ]
+})
+</script>
+
+<template>
+  <label class="position-field" :title="help">{{ label }}
+    <span class="position-input">
+      <select :aria-label="label" :value="modelValue ? JSON.stringify(modelValue) : ''" required
+        @change="emit('update:modelValue', JSON.parse($event.target.value))">
+        <option value="" disabled>选择点位</option>
+        <optgroup v-for="group in groups" :key="group.name" :label="group.name">
+          <option v-for="option in group.options" :key="JSON.stringify(option.value)" :value="JSON.stringify(option.value)">{{ option.label }}</option>
+        </optgroup>
+      </select>
+      <button type="button" class="pick-button" :aria-label="`图面选取${label}`" :aria-pressed="picking" @click="emit('pick')">⌖</button>
+    </span>
+  </label>
+</template>

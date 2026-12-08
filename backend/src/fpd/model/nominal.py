@@ -4,7 +4,8 @@ from pydantic import Field
 
 from fpd.model.base import Entity, Model
 from fpd.model.data import PositionRef
-from fpd.model.map import XY, DisplayFrame, MapTrack
+from fpd.model.geometry import Arc, Line
+from fpd.model.map import XY, DisplayFrame, MapCurve
 from fpd.model.performance import TasInput, TurnResult
 
 
@@ -25,18 +26,6 @@ class NominalInput(TasInput):
     bank_deg: float = Field(gt=0, lt=90)
     turn_direction: Literal["left", "right"]
     end: Annotated[AngleEnd | PointEnd, Field(discriminator="kind")]
-
-
-class Line(Model):
-    start: XY
-    end: XY
-
-
-class Arc(Model):
-    center: XY
-    radius_m: float
-    start_angle_deg: float
-    sweep_deg: float
 
 
 class NominalGeometry(Model):
@@ -60,4 +49,4 @@ class NominalTurn(Entity):
 
 class NominalState(Model):
     object: NominalTurn
-    map_track: MapTrack
+    map_track: MapCurve

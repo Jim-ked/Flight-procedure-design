@@ -230,3 +230,14 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   .nominal-inputs .position-field { margin-bottom: 8px; }
   .nominal-fields { margin-top: 12px; gap: 8px 12px; }
 }
+.spiral-name-row { display: grid; grid-template-columns: minmax(0, 1fr) 74px; gap: 8px; align-items: start; }
+.spiral-name-row .name-field { grid-template-columns: 32px minmax(0, 1fr); }
+.spiral-editor .position-field { grid-template-columns: 56px minmax(0, 1fr); }
+.spiral-angles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.spiral-check { display: flex; align-items: center; gap: 6px; font-size: 11px; margin-top: 7px; cursor: pointer; }
+.spiral-check input[type=checkbox] { width: 14px; height: 14px; margin: 0; padding: 0; accent-color: var(--accent); }
+.spiral-options { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 12px; }
+.spiral-options summary { cursor: pointer; }
+.spiral-options > div { display: flex; gap: 16px; }
+.spiral-values { grid-template-columns: 1fr .8fr 1.5fr; }
+.spiral-values dd { font-size: 10px; }

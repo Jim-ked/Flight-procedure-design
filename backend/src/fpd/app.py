@@ -6,9 +6,11 @@ from fastapi.responses import JSONResponse
 from fpd.api.nominal import create_nominal_router
 from fpd.api.performance import router as performance_router
 from fpd.api.routes import create_router
+from fpd.api.wind_spiral import create_spiral_router
 from fpd.execution.workspace import Workspace
 from fpd.methods.nominal import NominalInputError
 from fpd.methods.performance import PerformanceInputError
+from fpd.methods.wind_spiral import SpiralInputError
 from fpd.model.base import MissingObject
 from fpd.model.project import Project
 from fpd.procedures.paths import InvalidPathEdit
@@ -19,6 +21,7 @@ def create_app(project: Project, file_path: Path) -> FastAPI:
     workspace = Workspace(project, file_path)
     app.include_router(create_router(workspace))
     app.include_router(create_nominal_router(workspace))
+    app.include_router(create_spiral_router(workspace))
     app.include_router(performance_router)
 
     @app.exception_handler(PerformanceInputError)
@@ -36,7 +39,10 @@ def create_app(project: Project, file_path: Path) -> FastAPI:
 
     @app.exception_handler(InvalidPathEdit)
     @app.exception_handler(NominalInputError)
-    async def invalid_edit(request: Request, error: InvalidPathEdit | NominalInputError) -> JSONResponse:
+    @app.exception_handler(SpiralInputError)
+    async def invalid_edit(
+        request: Request, error: InvalidPathEdit | NominalInputError | SpiralInputError
+    ) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": str(error)})
 
     return app
