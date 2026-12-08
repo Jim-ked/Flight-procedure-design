@@ -13,7 +13,9 @@ export async function request(url, method = 'GET', body) {
     const message = Array.isArray(detail)
       ? detail.map(item => `${item.loc.join('.')}: ${item.msg}`).join('\n')
       : String(detail)
-    throw new Error(`${response.status} · ${message}`)
+    const error = new Error(`${response.status} · ${message}`)
+    error.detail = detail
+    throw error
   }
   return data
 }

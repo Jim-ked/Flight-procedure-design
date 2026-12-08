@@ -1,6 +1,6 @@
 # 固定翼飞行程序设计 / Flight Procedure Design
 
-当前方向为 **Python 后端与 Vue 前端的独立软件**，以 ZWTN 为开发范例。已实现数据接入、工程读写与路径引用编辑，以及四类数据表、可缩放图面和图表联动；启动见[后端说明](backend/README.md)和[前端说明](frontend/README.md)。标称航迹、保护区计算尚未实现。
+当前方向为 **Python 后端与 Vue 前端的独立软件**，以 ZWTN 为开发范例。已实现数据与路径编辑、图表联动，以及真空速/转弯性能计算工具；启动见[后端说明](backend/README.md)和[前端说明](frontend/README.md)。标称航迹、保护区计算尚未实现。
 
 - [后端架构与接口边界](docs/software/architecture.md)
 - [公共对象与编辑接口](docs/software/data-contracts.md)及[首批工具规格](docs/software/tool-contracts.md)
