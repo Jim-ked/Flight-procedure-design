@@ -1,6 +1,9 @@
 from typing import Literal
 
+from pydantic import Field
+
 from fpd.model.base import Model
+from fpd.model.data import PositionRef
 
 XY = tuple[float, float]
 
@@ -22,6 +25,10 @@ class MapRunway(Model):
     id: str
     label: str
     ring: list[XY]
+
+
+class MapUsePoint(MapPoint):
+    reference: PositionRef
 
 
 class MapCurve(Model):
@@ -46,3 +53,4 @@ class MapScene(Model):
     runways: list[MapRunway]
     nominal_tracks: list[MapCurve]
     wind_spirals: list[MapSpiral]
+    procedure_points: dict[str, list[MapUsePoint]] = Field(default_factory=dict)

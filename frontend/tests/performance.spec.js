@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test'
+import { api, openWind, openProcedure, showContents } from './workspace'
 
-const navigation = page => page.getByRole('navigation', { name: '工程目录' })
-const tool = page => page.getByRole('region', { name: '空速与转弯工具' })
+const navigation = page => page.getByRole('navigation', { name: '程序目录' })
+const tool = page => page.getByRole('region', { name: '风螺旋工具', exact: true })
 const resultRow = (page, label) => tool(page).getByRole('table', { name: '计算结果' }).getByRole('row', { name: new RegExp(`^${label} `) })
 
 async function enterInputs(page, ias, altitude, temperature, bank) {
@@ -12,13 +13,13 @@ async function enterInputs(page, ias, altitude, temperature, bank) {
 }
 
 test('恢复算例、单位往返和切页保留结果；仅显式计算发送请求', async ({ page, request }, testInfo) => {
-  const before = await (await request.get('http://127.0.0.1:8000/api/project')).json()
+  const before = await (await request.get(`${api}/project`)).json()
   const calls = []
   const errors = []
   page.on('request', request => { if (request.url().includes('/api/performance/')) calls.push(request.postDataJSON()) })
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
-  await navigation(page).getByRole('button', { name: '空速与转弯', exact: true }).click()
+  await openWind(page, '转弯参数')
   await tool(page).getByLabel('速度单位').selectOption('kmh')
   await enterInputs(page, '300', '305', '15', '15')
   await tool(page).getByLabel('计算风参数').check()
@@ -41,9 +42,9 @@ test('恢复算例、单位往返和切页保留结果；仅显式计算发送�
   await tool(page).getByRole('button', { name: '计算', exact: true }).click()
   await expect(tool(page).getByText('已更新', { exact: true })).toBeVisible()
   expect(calls[1]).toEqual(calls[0])
-  await navigation(page).getByRole('button', { name: '经 TN806', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '经 TN806', exact: true })).toBeVisible()
-  await navigation(page).getByRole('button', { name: '空速与转弯', exact: true }).click()
+  await openProcedure(page, '经 TN806')
+  await expect(page.getByRole('navigation', { name: '表格标签' }).getByRole('button', { name: '经 TN806', exact: true })).toBeVisible()
+  await openWind(page, '转弯参数')
   await expect(resultRow(page, '真空速 TAS')).toContainText('312.32')
   await expect(tool(page).getByLabel('指示空速 IAS (km/h)')).toHaveValue('300')
   expect(calls).toHaveLength(2)
@@ -54,7 +55,7 @@ test('恢复算例、单位往返和切页保留结果；仅显式计算发送�
   await page.screenshot({ path: testInfo.outputPath('performance-1024x600.png') })
   await page.setViewportSize({ width: 1366, height: 720 })
   await page.screenshot({ path: testInfo.outputPath('performance-1366x720.png') })
-  expect(await (await request.get('http://127.0.0.1:8000/api/project')).json()).toEqual(before)
+  expect(await (await request.get(`${api}/project`)).json()).toEqual(before)
   expect(errors).toEqual([])
 })
 
@@ -62,7 +63,7 @@ test('修改标记旧结果，风参数错误保留结果，仅真空速不消�
   const calls = []
   page.on('request', request => { if (request.url().includes('/api/performance/')) calls.push(request.postDataJSON()) })
   await page.goto('/')
-  await navigation(page).getByRole('button', { name: '空速与转弯', exact: true }).click()
+  await openWind(page, '转弯参数')
   await enterInputs(page, '205', '2700', '15', '25')
   await tool(page).getByRole('button', { name: '计算', exact: true }).click()
   await expect(tool(page).getByText('已更新', { exact: true })).toBeVisible()
@@ -75,10 +76,10 @@ test('修改标记旧结果，风参数错误保留结果，仅真空速不消�
   await tool(page).getByRole('button', { name: '计算', exact: true }).click()
   await expect(tool(page).getByText('风速不得大于真空速，无法计算偏流角')).toBeVisible()
   expect(await resultRow(page, '转弯半径').innerText()).toBe(priorRadius)
-  await tool(page).getByRole('radio', { name: '仅真空速' }).check()
+  await tool(page).getByLabel('计算项目').selectOption('tas')
   await expect(tool(page).getByRole('alert')).not.toBeVisible()
   await tool(page).getByRole('button', { name: '计算', exact: true }).click()
-  await expect(tool(page).getByRole('heading', { name: '真空速结果' })).toBeVisible()
+  await expect(tool(page).locator('.performance-output > summary')).toBeVisible()
   await expect(resultRow(page, '转弯半径')).not.toBeVisible()
   expect(calls[2]).toEqual({ ias_kt: 210, altitude_m: 2700, isa_deviation_c: 15 })
 })

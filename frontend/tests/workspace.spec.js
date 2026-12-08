@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test'
+import { api, openData, openProcedure, showContents } from './workspace'
 import { readFile } from 'node:fs/promises'
 
-const projectUrl = 'http://127.0.0.1:8000/api/project'
-const nav = page => page.getByRole('navigation', { name: '工程目录' })
+const projectUrl = `${api}/project`
+const nav = page => page.getByRole('navigation', { name: '程序目录' })
 const pathOf = project => project.procedures[0].paths.find(path => path.id === 'via_TN806')
 
 test('四类数据浏览保留筛选，窗口内独立滚动且不修改数据', async ({ page, request }, testInfo) => {
@@ -12,21 +13,24 @@ test('四类数据浏览保留筛选，窗口内独立滚动且不修改数据',
   page.on('request', request => { if (request.method() !== 'GET') mutations.push(request.url()) })
   page.on('pageerror', error => browserErrors.push(error.message))
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: '定位点 只读' })).toBeVisible()
-  await page.getByRole('searchbox').fill('TN80')
+  await expect(page.getByRole('searchbox', { name: '搜索定位点' })).toBeVisible()
+  await page.getByRole('searchbox', { name: '搜索定位点' }).fill('TN80')
   await page.getByRole('radio', { name: '选择 TN800', exact: true }).check()
+  await page.getByRole('button', { name: '属性', exact: true }).click()
   const position = before.datasets.fixes.find(row => row.label === 'TN800').position
-  await expect(page.getByRole('complementary')).toContainText(String(position.latitude_deg))
+  await expect(page.getByRole('complementary', { name: '记录属性' })).toContainText(String(position.latitude_deg))
   for (const name of ['障碍物', '跑道', '导航台']) {
-    await nav(page).getByRole('button', { name: new RegExp(name) }).click()
-    await expect(page.getByRole('heading', { name: `${name} 只读` })).toBeVisible()
+    await openData(page, name)
+    await expect(page.getByRole('searchbox', { name: `搜索${name}` })).toBeVisible()
+    await page.getByRole('button', { name: '属性', exact: true }).click()
     await page.getByRole('radio').first().check()
-    await expect(page.getByRole('complementary')).toContainText('来源')
+    await expect(page.getByRole('complementary', { name: '记录属性' })).toContainText('纬度')
+    await expect(page.getByRole('complementary', { name: '记录属性' })).not.toContainText(/来源|原始纬度|原始经度|第 .* 页/)
   }
-  await nav(page).getByRole('button', { name: /定位点/ }).click()
-  await expect(page.getByRole('searchbox')).toHaveValue('TN80')
+  await openData(page, '定位点')
+  await expect(page.getByRole('searchbox', { name: '搜索定位点' })).toHaveValue('TN80')
   await expect(page.getByRole('radio', { name: '选择 TN800', exact: true })).toBeChecked()
-  await page.getByRole('searchbox').fill('')
+  await page.getByRole('searchbox', { name: '搜索定位点' }).fill('')
   await page.screenshot({ path: testInfo.outputPath('data-1280x640.png') })
   await page.setViewportSize({ width: 1024, height: 600 })
   await page.screenshot({ path: testInfo.outputPath('data-1024x600.png') })
@@ -44,7 +48,7 @@ test('重复点引用、事件、重排、移除和保存使用真实后端', as
   const original = pathOf(before)
   const use = before.procedures[0].point_uses.find(use => use.id === original.occurrences[0].anchor.point_use_id)
   await page.goto('/')
-  await nav(page).getByRole('button', { name: '经 TN806', exact: true }).click()
+  await openProcedure(page, '经 TN806')
   await page.getByRole('radio', { name: '选择 TN806', exact: true }).check()
   await page.getByRole('button', { name: '添加路径项' }).click()
   const dialog = page.getByRole('dialog')
@@ -90,12 +94,13 @@ test('重复点引用、事件、重排、移除和保存使用真实后端', as
   expect(project.procedures).toEqual(before.procedures)
   expect(JSON.parse(await readFile(process.env.FPD_REVIEW_PROJECT, 'utf8'))).toEqual(project)
   await page.reload()
+  await showContents(page, '程序')
   await expect(nav(page).getByRole('button', { name: '经 TN806' })).toBeVisible()
 })
 
 test('接口失败显示原始错误且不提前改变路径或保存状态', async ({ page }) => {
   await page.goto('/')
-  await nav(page).getByRole('button', { name: '经 TN806', exact: true }).click()
+  await openProcedure(page, '经 TN806')
   await page.getByRole('radio', { name: '选择 TN806', exact: true }).check()
   await page.route('**/api/procedures/**/paths/via_TN806', async route => {
     await route.fulfill({ status: 422, json: { detail: '测试：路径顺序未接受' } })

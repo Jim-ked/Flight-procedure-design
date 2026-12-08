@@ -8,10 +8,6 @@ defineProps({ position: Object })
     <dt>纬度 (°)</dt><dd>{{ position.latitude_deg }}</dd>
     <dt>经度 (°)</dt><dd>{{ position.longitude_deg }}</dd>
     <dt>定位依据</dt><dd>{{ positionKinds[position.definition.kind] }}</dd>
-    <template v-if="position.published.latitude_raw">
-      <dt>原始纬度</dt><dd>{{ position.published.latitude_raw }}</dd>
-      <dt>原始经度</dt><dd>{{ position.published.longitude_raw }}</dd>
-    </template>
     <template v-if="position.definition.reference">
       <dt>参考对象</dt><dd>{{ valueText(position.definition.reference) }}</dd>
     </template>

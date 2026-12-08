@@ -1,12 +1,14 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { request } from '../api'
 
+const props = defineProps({ inputs: Object, drawingBusy: Boolean })
+const emit = defineEmits(['edit'])
 const mode = ref('turn')
+const resultOpen = ref(false)
 const speedUnit = ref('kt')
 const lengthUnit = ref('m')
 const withWind = ref(false)
-const inputs = reactive({ ias_kt: null, altitude_m: null, isa_deviation_c: null, bank_deg: null, wind_kt: null })
 const busy = ref(false)
 const error = ref('')
 const fieldErrors = ref({})
@@ -15,10 +17,10 @@ const speedFactor = computed(() => speedUnit.value === 'kt' ? 1 : 1.852)
 const lengthFactor = computed(() => lengthUnit.value === 'm' ? 1 : 1 / 0.3048)
 const speedLabel = computed(() => speedUnit.value === 'kt' ? 'kt' : 'km/h')
 const body = computed(() => {
-  const values = { ias_kt: inputs.ias_kt, altitude_m: inputs.altitude_m, isa_deviation_c: inputs.isa_deviation_c }
+  const values = { ias_kt: props.inputs.ias_kt, altitude_m: props.inputs.altitude_m, isa_deviation_c: props.inputs.isa_deviation_c }
   if (mode.value === 'turn') {
-    values.bank_deg = inputs.bank_deg
-    values.wind_kt = withWind.value ? inputs.wind_kt : null
+    values.bank_deg = props.inputs.bank_deg
+    values.wind_kt = withWind.value ? props.inputs.wind_kt : null
   }
   return values
 })
@@ -52,12 +54,12 @@ function displayInput(value, factor = 1) {
 }
 
 function edit(key, text, factor = 1) {
-  inputs[key] = text === '' ? null : Number(text) / factor
+  emit('edit', key, text === '' ? null : Number(text) / factor)
   fieldErrors.value = {}
   error.value = ''
 }
 
-watch([mode, withWind], () => { error.value = ''; fieldErrors.value = {} })
+watch([mode, withWind, () => props.inputs], () => { error.value = ''; fieldErrors.value = {} })
 
 async function calculate() {
   busy.value = true
@@ -68,6 +70,7 @@ async function calculate() {
   try {
     const values = await request(`/performance/${submittedMode}`, 'POST', submitted)
     result.value = { mode: submittedMode, inputs: submitted, values }
+    resultOpen.value = true
   } catch (failure) {
     if (Array.isArray(failure.detail)) {
       const messages = { greater_than: '须大于 0', less_than: '须小于 90', greater_than_equal: '不得小于 0' }
@@ -81,79 +84,41 @@ async function calculate() {
 </script>
 
 <template>
-  <section class="workspace-view performance-view" aria-label="空速与转弯工具">
-    <header class="view-heading"><div><p class="eyebrow">基础计算</p><h1>空速与转弯</h1></div>
-      <span class="tag">风标恢复模型</span></header>
-    <div class="performance-body">
-      <form class="performance-form" @submit.prevent="calculate">
-        <div class="performance-inputs">
-          <fieldset :disabled="busy">
-            <div class="segmented">
-              <label><input v-model="mode" type="radio" name="performance-mode" value="turn" />转弯性能</label>
-              <label><input v-model="mode" type="radio" name="performance-mode" value="tas" />仅真空速</label>
-            </div>
-            <div class="form-row units-row">
-              <label>速度单位<select v-model="speedUnit"><option value="kt">kt</option><option value="kmh">km/h</option></select></label>
-              <label>高度 / 距离单位<select v-model="lengthUnit"><option value="m">m</option><option value="ft">ft</option></select></label>
-            </div>
-            <div class="performance-fields">
-              <label class="performance-field">指示空速 IAS ({{ speedLabel }})
-                <input :value="displayInput(inputs.ias_kt, speedFactor)" type="number" step="any" min="0" required
-                  @input="edit('ias_kt', $event.target.value, speedFactor)" />
-                <span v-if="fieldErrors.ias_kt" class="field-error">{{ fieldErrors.ias_kt }}</span>
-              </label>
-              <label class="performance-field">计算高度 ({{ lengthUnit }})
-                <input :value="displayInput(inputs.altitude_m, lengthFactor)" type="number" step="any" required
-                  @input="edit('altitude_m', $event.target.value, lengthFactor)" />
-                <span v-if="fieldErrors.altitude_m" class="field-error">{{ fieldErrors.altitude_m }}</span>
-              </label>
-              <label class="performance-field">ISA 温差 (°C)
-                <input :value="displayInput(inputs.isa_deviation_c)" type="number" step="any" required
-                  @input="edit('isa_deviation_c', $event.target.value)" />
-                <span v-if="fieldErrors.isa_deviation_c" class="field-error">{{ fieldErrors.isa_deviation_c }}</span>
-              </label>
-              <template v-if="mode === 'turn'">
-                <label class="performance-field">坡度角 (°)
-                  <input :value="displayInput(inputs.bank_deg)" type="number" step="any" min="0" max="90" required
-                    @input="edit('bank_deg', $event.target.value)" />
-                  <span v-if="fieldErrors.bank_deg" class="field-error">{{ fieldErrors.bank_deg }}</span>
-                </label>
-                <label class="wind-toggle"><input v-model="withWind" type="checkbox" />计算风参数</label>
-                <label v-if="withWind" class="performance-field wind-input">风速 ({{ speedLabel }})
-                  <input :value="displayInput(inputs.wind_kt, speedFactor)" type="number" step="any" min="0" required
-                    @input="edit('wind_kt', $event.target.value, speedFactor)" />
-                  <span v-if="fieldErrors.wind_kt" class="field-error">{{ fieldErrors.wind_kt }}</span>
-                </label>
-              </template>
-            </div>
-          </fieldset>
+  <section class="shared-performance" aria-label="转弯参数">
+    <details open class="tool-section"><summary>转弯参数</summary>
+      <fieldset :disabled="busy || drawingBusy">
+        <details class="unit-settings"><summary>单位 · {{ speedLabel }} / {{ lengthUnit }}</summary>
+          <div class="form-row units-row">
+            <label>速度单位<select v-model="speedUnit"><option value="kt">kt</option><option value="kmh">km/h</option></select></label>
+            <label>高度 / 距离单位<select v-model="lengthUnit"><option value="m">m</option><option value="ft">ft</option></select></label>
+          </div>
+        </details>
+        <div class="performance-fields">
+          <label v-for="field in [
+            { key: 'ias_kt', label: '指示空速 IAS (' + speedLabel + ')', factor: speedFactor, min: 0 },
+            { key: 'altitude_m', label: '计算高度 (' + lengthUnit + ')', factor: lengthFactor },
+            { key: 'isa_deviation_c', label: 'ISA 温差 (°C)', factor: 1 },
+            { key: 'bank_deg', label: '坡度角 (°)', factor: 1, min: 0, max: 90 },
+            { key: 'wind_kt', label: '风速 (' + speedLabel + ')', factor: speedFactor, min: 0 },
+          ]" :key="field.key" class="performance-field">{{ field.label }}
+            <input :value="displayInput(inputs[field.key], field.factor)" type="number" step="any" :min="field.min" :max="field.max"
+              @input="edit(field.key, $event.target.value, field.factor)" />
+            <span v-if="fieldErrors[field.key]" class="field-error">{{ fieldErrors[field.key] }}</span>
+          </label>
         </div>
-        <footer class="performance-actions"><span class="muted" aria-live="polite">{{ status }}</span>
-          <button type="submit" class="primary" :disabled="busy">{{ busy ? '计算中…' : '计算' }}</button></footer>
-      </form>
-      <div class="performance-output">
-        <div class="result-heading"><h2>{{ result?.mode === 'tas' ? '真空速结果' : '计算结果' }}</h2>
-          <span v-if="result" class="tag" :class="{ stale: !current }">{{ current ? '当前输入' : '上次计算' }}</span></div>
-        <p v-if="error" class="error-message" role="alert">{{ error }}</p>
-        <template v-if="result">
-          <p v-if="result.mode === 'turn'" class="result-rule">转弯率上限 3°/s<span v-if="result.values.rate_limited"> · 已限幅</span></p>
-          <table class="result-table" aria-label="计算结果"><tbody>
-            <tr v-for="[label, value, unit, decimals] in rows" :key="label">
-              <th scope="row">{{ label }}</th><td>{{ value.toFixed(decimals) }}</td><td>{{ unit }}</td>
-            </tr>
-          </tbody></table>
-          <details class="calculation-inputs"><summary>本次结果使用的输入</summary>
-            <dl>
-              <dt>IAS (kt)</dt><dd>{{ displayInput(result.inputs.ias_kt) }}</dd>
-              <dt>高度 (m)</dt><dd>{{ displayInput(result.inputs.altitude_m) }}</dd>
-              <dt>ISA 温差 (°C)</dt><dd>{{ result.inputs.isa_deviation_c }}</dd>
-              <template v-if="result.mode === 'turn'"><dt>坡度角 (°)</dt><dd>{{ result.inputs.bank_deg }}</dd>
-                <dt>风速 (kt)</dt><dd>{{ result.inputs.wind_kt === null ? '未参与计算' : displayInput(result.inputs.wind_kt) }}</dd></template>
-            </dl>
-          </details>
-        </template>
-        <p v-else class="empty">尚未计算</p>
-      </div>
-    </div>
+        <div class="calculate-row">
+          <select v-model="mode" aria-label="计算项目"><option value="turn">转弯性能</option><option value="tas">仅真空速</option></select>
+          <label v-if="mode === 'turn'"><input v-model="withWind" type="checkbox" />计算风参数</label>
+          <button :disabled="busy || drawingBusy" @click="calculate">计算</button>
+        </div>
+      </fieldset>
+      <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+      <details v-if="result" class="performance-output" :open="resultOpen" @toggle="resultOpen = $event.target.open">
+        <summary>{{ result.mode === 'tas' ? '真空速结果' : '计算结果' }}<span class="tag"><span>{{ status }}</span> · <span>{{ current ? '当前输入' : '上次计算' }}</span></span></summary>
+        <table class="result-table" aria-label="计算结果"><tbody>
+          <tr v-for="[label, value, unit, decimals] in rows" :key="label"><th scope="row">{{ label }}</th><td>{{ value.toFixed(decimals) }}</td><td>{{ unit }}</td></tr>
+        </tbody></table>
+      </details>
+    </details>
   </section>
 </template>
