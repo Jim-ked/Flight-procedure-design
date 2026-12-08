@@ -84,13 +84,17 @@ ZWTN 当前入口与物理端重合，方向 A 的 DER 指向相反物理端；�
 
 ## 程序与路径
 
+项目现已增加 `charts:[Chart]`，`Chart` 包含 `id`、人工输入的 `name`、可选 `number`；`Procedure.chart_id` 指向所属航图。新建程序必须明确航图，既有范例的 null 表示尚待人工归入。航图与程序改名保留身份，归入航图保留用点和点序；名称不根据基础数据推导。实际编辑接口见[后端说明](../../backend/README.md)。
+
+以下点序契约描述当前样板，不作为共用航段的最终规格。后续航段具有独立身份，供同一航图中的多个程序按序引用；不把旧 `Path` 批量改名为程序。
+
 | 对象 | 字段 | 含义 |
 | --- | --- | --- |
-| Procedure | `id`、`name`、`kind`、可选 `runway_ref`、`point_uses`、`paths`、可选 `published` | `kind` 为 departure/arrival/approach；复飞属于进近内部；原文、公布剖面和限制可先保留在 published |
+| Procedure | `id`、`name`、`kind`、`chart_id`、可选 `runway_ref`、`point_uses`、`paths`、可选 `published` | `kind` 为 departure/arrival/approach；复飞属于进近内部；原文、公布剖面和限制可先保留在 published |
 | PointUse | `id`、`position_ref`、`role`、可选 `passing`、可选 `reporting`、`annotation`、`constraints` | 一个位置在本程序里的使用条件；已支持基础引用及标称转弯出口引用 |
 | Path | `id`、`name`、`purpose`、`occurrences`、可选 `segment_settings` | 有序出现及必要航段设置；purpose 可为主路径、过渡或复飞 |
 | Occurrence | `id`、`anchor` | 本路径中这一次出现的位置或条件 |
-| SegmentRef | `path_id`、`from_occurrence_id`、`to_occurrence_id` | 当前点序中一对相邻出现，不另创建与其重复的航段身份 |
+| SegmentRef | `path_id`、`from_occurrence_id`、`to_occurrence_id` | 旧点序中一对相邻出现，不作为共用航段身份 |
 
 固定点的 `anchor` 为 `{"kind":"point_use","point_use_id":"…"}`。相同使用可以出现在多条路径，也可以在一条路径重复出现，每次出现有不同 ID。基础位置相同但角色、通过方式、报告要求、注记或约束不同，则使用不同 PointUse；界面仍只需一次“添加点”操作。
 
@@ -106,7 +110,7 @@ ZWTN 当前入口与物理端重合，方向 A 的 DER 指向相反物理端；�
 
 编辑 PointUse 会影响引用它的各处，编辑器显示其实际使用范围。后续若需独立修改一次出现的用途，再接入“独立设置”动作，创建新的 PointUse 并重接该出现；不复制基础位置，也不要求用户先到另一个管理页建立记录。
 
-航段由有序出现自动形成，`segment_settings` 只补充确实需要的阶段或限制。重排时，未变化的相邻对保留设置；消失的相邻对及其设计对象标为需要重新指定目标，不能把“旧第 3 段”自动改成“新第 3 段”。基础点删除与路径删除引用是两种不同操作。
+当前相邻出现对只用于点序查询。早期设想的 `segment_settings` 不继续实施，具体飞行定义与共用关系将在独立航段对象中确定。基础点删除与点序移除引用仍是两种不同操作。
 
 ### 高度触发位置
 
@@ -164,7 +168,7 @@ ZWTN 范例的复飞包含“爬升至某高度后转弯”。对应出现保存
 | `PATCH /api/data/{kind}/{id}` | `changes` | 修改记录及相关过期对象 ID |
 | `POST /api/data/{kind}` | 新记录 | 记录及 ID |
 | `DELETE /api/data/{kind}/{id}` | 记录目标 | 删除结果；仍被使用时返回具体引用位置 |
-| `POST /api/procedures` | 名称、类型、跑道上下文 | 新程序 |
+| `POST /api/charts/{chart_id}/procedures` | 人工名称、类型 | 指定航图下的新程序 |
 | `POST /api/procedures/{id}/paths` | 名称、用途 | 新路径 |
 | `POST /api/procedures/{id}/paths/{path_id}/occurrences` | 已有 `point_use_id`，或 `position_ref` 与本次用途，或高度 `event`；以及插入位置 | 创建/复用的 PointUse、新出现和受影响目标 |
 | `PATCH /api/procedures/{id}/paths/{path_id}` | `changes` 或完整的新出现 ID 顺序 | 更新路径及受影响目标 |

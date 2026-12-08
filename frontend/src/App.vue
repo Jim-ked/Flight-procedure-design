@@ -25,6 +25,7 @@ const project = ref(null), scene = ref(null)
 const toolGroups = ref([])
 const busy = ref(false), dirty = ref(false), error = ref(''), savedState = ref('正在载入…')
 const activeId = ref('project'), openViews = ref(['project'])
+const viewTabs = ref(null)
 const leftOpen = ref(true), contentTab = ref('data'), rightOpen = ref(true)
 const tableOpen = ref(true), tableMaximized = ref(false), mapPanel = ref(null)
 const activeArea = ref('map'), pointTable = ref(null), pointSelections = reactive({})
@@ -40,10 +41,10 @@ const table = computed(() => tables.value.find(item => item.id === activeTable.v
 const pointTableActive = computed(() => tableOpen.value && table.value?.kind === 'points' && activeArea.value === 'table')
 const selectedPoints = computed(() => table.value?.kind === 'points' ? pointSelections[table.value.procedureId] ?? [] : [])
 const tableSize = computed(() => table.value?.kind === 'points' ? 60 : 32)
-const procedureId = computed(() => activeId.value === 'project' ? null : activeId.value)
+const procedureId = computed(() => project.value?.procedures.some(item => item.id === activeId.value) ? activeId.value : null)
 const procedure = id => project.value.procedures.find(item => item.id === id)
-const viewName = id => id === 'project' ? '工程总览' : procedure(id).name
-const layers = computed(() => project.value && scene.value ? workspaceLayers(project.value, scene.value, procedureId.value) : [])
+const viewName = id => id === 'project' ? '工程总览' : (project.value.charts.find(item => item.id === id) ?? procedure(id)).name
+const layers = computed(() => project.value && scene.value ? workspaceLayers(project.value, scene.value, activeId.value === 'project' ? null : activeId.value) : [])
 const settings = computed(() => project.value?.map_views[activeId.value])
 const activeEditor = computed(() => windAction.value === 'nominal' ? turnEditor.value : spiralEditor.value)
 const editor = computed(() => rightOpen.value && rightMode.value === 'tools' && panel.value === 'wind' ? activeEditor.value : null)
@@ -70,6 +71,10 @@ const methods = {
   spiral: { collection: 'wind_spirals', geometry: 'wind_spirals', response: 'map_spiral' },
 }
 watch(layers, value => { if (settings.value) initializeLayers(settings.value, value) }, { flush: 'sync' })
+watch(activeId, async () => {
+  await nextTick()
+  viewTabs.value?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+})
 function markDirty() { dirty.value = true }
 function prepareView(id) { project.value.map_views[id] ??= { layers: {}, camera: null } }
 function rememberCamera() { if (mapPanel.value) settings.value.camera = mapPanel.value.getCamera() }
@@ -142,7 +147,7 @@ function selectRecord(dataset, id, owner = procedureId.value) {
     pointSelections[owner] = [id]
     propertiesOwner.value = owner
   }
-  const selection = { dataset, id, reference }
+  const selection = { dataset, id, reference, ...(dataset === 'procedure_points' ? { procedureId: owner } : {}) }
   if (dataset !== 'procedure_points') selections['data:' + dataset] = id
   if (editor.value?.selectOnMap(selection)) { mapSelection.value = selection; return }
   if (dataset === 'procedure_points') openView(owner)
@@ -162,8 +167,9 @@ function selectOnMap(selection) {
   if (picking.value) { selectRecord(selection.dataset, selection.id); return }
   const kind = Object.keys(methods).find(key => methods[key].collection === selection.dataset)
   if (kind) { openObject(kind, selection.id); return }
-  selectRecord(selection.dataset, selection.id)
-  if (selection.dataset !== 'airport') openDataset(selection.dataset)
+  const owner = selection.procedureId ?? procedureId.value
+  selectRecord(selection.dataset, selection.id, owner)
+  if (selection.dataset !== 'airport') openDataset(selection.dataset, owner)
   activeArea.value = 'map'
 }
 async function locate(selection = mapSelection.value, owner = procedureId.value) {
@@ -248,6 +254,44 @@ function removePointUse(owner, id) {
   mapSelection.value = null
   markDirty()
 }
+function applyCatalog({ action, target, result }) {
+  cancelPick()
+  if (action === 'addChart') {
+    project.value.charts.push(result)
+    contentTab.value = 'procedure'
+    openView(result.id)
+  } else if (action === 'addProcedure') {
+    scene.value.procedure_points[result.id] = []
+    project.value.procedures.push(result)
+    openDataset('procedure_points', result.id)
+  } else if (action === 'rename' || action === 'move') {
+    if (target.kind === 'project') project.value.name = result.name
+    else {
+      const records = target.kind === 'chart' ? project.value.charts : project.value.procedures
+      records[records.findIndex(item => item.id === target.id)] = result
+      for (const item of tables.value) if (item.kind === 'points' && item.procedureId === target.id) item.name = result.name + ' · 用点'
+    }
+  } else if (action === 'remove') {
+    const owners = project.value.procedures.filter(p => target.kind === 'chart' ? p.chart_id === target.id : p.id === target.id).map(p => p.id)
+    const removed = new Set([target.id, ...owners])
+    if (removed.has(activeId.value)) openView('project')
+    openViews.value = openViews.value.filter(id => !removed.has(id))
+    for (const item of [...tables.value]) if (removed.has(item.procedureId)) closeTable(item.id)
+    if (removed.has(propertiesOwner.value)) { propertiesOwner.value = null; propertiesDirty.value = false; rightMode.value = 'tools' }
+    for (const kind of Object.keys(methods)) {
+      if (removed.has(tasks[kind].procedureId)) { tasks[kind] = { id: 'new:project', procedureId: null }; drafts[kind] = false }
+      const method = methods[kind]
+      project.value[method.collection] = project.value[method.collection].filter(item => !removed.has(item.procedure_id))
+      const ids = new Set(project.value[method.collection].map(item => item.id))
+      scene.value[method.geometry] = scene.value[method.geometry].filter(item => ids.has(item.id))
+    }
+    project.value.procedures = project.value.procedures.filter(p => !removed.has(p.id))
+    project.value.charts = project.value.charts.filter(c => !removed.has(c.id))
+    for (const id of removed) { delete project.value.map_views[id]; delete scene.value.procedure_points[id]; delete pointSelections[id] }
+    mapSelection.value = null
+  }
+  markDirty()
+}
 async function save() {
   if (busy.value) return
   busy.value = true; error.value = ''
@@ -287,7 +331,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
 <template>
   <div class="app-shell">
     <header class="titlebar">
-      <UiIcon name="curve" /><strong>飞行程序设计</strong><span v-if="project">— {{ project.airport.icao }}</span>
+      <UiIcon name="curve" /><strong>飞行程序设计</strong><span v-if="project" class="project-title" :title="project.name">— {{ project.name }}</span>
       <button title="保存工程 (Ctrl+S)" aria-label="保存工程" :disabled="!project || busy" @click="save"><UiIcon name="save" /></button>
       <span class="save-status" role="status">{{ status }}</span>
     </header>
@@ -303,7 +347,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
             <button v-for="(name, key) in { data: '数据', procedure: '程序', layers: '图层' }" :key="key" :aria-pressed="contentTab === key" @click="contentTab = key">{{ name }}</button>
           </nav>
           <ProjectContents v-show="contentTab !== 'layers'" :project="project" :active-id="activeId" :section="contentTab" :selection="mapSelection" :busy="busy"
-            @dataset="openDataset" @view="openView" @path="openPath" @object="openObject" />
+            @dataset="openDataset" @view="openView" @path="openPath" @object="openObject" @catalog-updated="applyCatalog" @busy="busy = $event" />
           <template v-if="contentTab === 'layers'">
             <div class="layer-view-name">{{ viewName(activeId) }}</div>
             <LayerContents :key="activeId" :layers="layers" :settings="settings" :selection="mapSelection"
@@ -312,7 +356,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
         </aside>
       </template>
         <main class="document-area">
-          <nav class="document-tabs" aria-label="图面标签">
+          <nav ref="viewTabs" class="document-tabs" aria-label="图面标签">
             <div v-for="id in openViews" :key="id" class="document-tab" :class="{ active: activeId === id }">
               <button :aria-current="activeId === id ? 'page' : undefined" @click="openView(id)">{{ viewName(id) }}</button>
               <button v-if="id !== 'project'" :aria-label="'关闭图面 ' + viewName(id)" @click="closeView(id)">×</button>

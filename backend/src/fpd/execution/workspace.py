@@ -10,6 +10,7 @@ from fpd.model.data import PointUseRef, ResultPointRef
 from fpd.model.nominal import NominalInput, NominalPreview, NominalState
 from fpd.model.procedure import (
     AltitudeEvent,
+    Chart,
     Constraints,
     PointUse,
     PointUseProperties,
@@ -131,6 +132,47 @@ class Workspace:
 
     def procedure(self, procedure_id: str) -> Procedure:
         return find_by_id(self.project.procedures, procedure_id)
+
+    def chart(self, chart_id: str) -> Chart:
+        return find_by_id(self.project.charts, chart_id)
+
+    def add_chart(self, name: str, number: str) -> Chart:
+        chart = Chart(id=new_id(), name=name, number=number)
+        self.project.charts.append(chart)
+        return chart
+
+    def add_procedure(
+        self, chart_id: str, name: str, kind: Literal["departure", "arrival", "approach"]
+    ) -> Procedure:
+        self.chart(chart_id)
+        procedure = Procedure(id=new_id(), chart_id=chart_id, name=name, kind=kind)
+        self.project.procedures.append(procedure)
+        return procedure
+
+    def assign_chart(self, procedure_id: str, chart_id: str) -> Procedure:
+        self.chart(chart_id)
+        procedure = self.procedure(procedure_id)
+        procedure.chart_id = chart_id
+        return procedure
+
+    def remove_procedure(self, procedure_id: str) -> None:
+        procedure = self.procedure(procedure_id)
+        self.project.procedures.remove(procedure)
+        self.project.nominal_turns = [
+            item for item in self.project.nominal_turns if item.procedure_id != procedure_id
+        ]
+        self.project.wind_spirals = [
+            item for item in self.project.wind_spirals if item.procedure_id != procedure_id
+        ]
+        self.project.map_views.pop(procedure_id, None)
+
+    def remove_chart(self, chart_id: str) -> None:
+        chart = self.chart(chart_id)
+        for procedure in list(self.project.procedures):
+            if procedure.chart_id == chart_id:
+                self.remove_procedure(procedure.id)
+        self.project.charts.remove(chart)
+        self.project.map_views.pop(chart_id, None)
 
     def path(self, procedure_id: str, path_id: str) -> ProcedurePath:
         return find_by_id(self.procedure(procedure_id).paths, path_id)

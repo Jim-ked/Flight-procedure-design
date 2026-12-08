@@ -1,6 +1,20 @@
 # 数据、程序与工具后端
 
-当前实现 ZWTN 数据接入、工程读写、路径引用编辑、基础数据展示几何，局部标称转弯与单风螺旋，以及风标恢复模型的真空速和转弯性能标量计算。对应的[Vue 工作区](../frontend/README.md)已接入。基础数据暂为只读；程序新建、数据修改、完整程序航迹与保护区方法随后按需要实现。
+当前实现 ZWTN 数据接入、工程读写、航图与程序管理、点序引用编辑、基础数据展示几何，局部标称转弯与单风螺旋，以及风标恢复模型的真空速和转弯性能标量计算。对应的[Vue 工作区](../frontend/README.md)已接入。基础数据暂为只读；共用航段、完整程序航迹与保护区方法随后按需要实现。
+
+一个项目组织一个机场的多张航图，每张航图组织多个程序。`Project.charts` 保存航图名称和可选图号，`Procedure.chart_id` 表达归属。名称由用户填写，不从机场、跑道或程序类型生成。旧范例缺少航图归属时保持 null，由用户归入航图，不把旧点序自动升级为多个程序。
+
+| 编辑 | 接口 |
+| --- | --- |
+| 项目重命名 | `PATCH /api/project`，`{name}` |
+| 添加航图 | `POST /api/charts`，`{name, number?}` |
+| 航图改名及图号编辑 | `PATCH /api/charts/{id}`，`{name, number?}` |
+| 添加程序 | `POST /api/charts/{id}/procedures`，`{name, kind}` |
+| 程序重命名 | `PATCH /api/procedures/{id}`，`{name}` |
+| 程序归入航图 | `PUT /api/procedures/{id}/chart`，`{chart_id}` |
+| 删除航图或程序 | `DELETE /api/charts/{id}`、`DELETE /api/procedures/{id}` |
+
+删除程序同时移除其用点、旧点序、所属构造和图面设置；删除航图包含其程序。基础数据和工程构造保留。当前尚无共用航段对象，不能将此删除范围直接套用到后续共用航段。编辑先更新内存工程，由保存接口落盘。
 
 程序用点的角色、通过方式、报告要求、注记与约束可通过 `PUT /api/procedures/{procedure_id}/point-uses/{point_use_id}` 修改。`PointUseProperties` 是新增引用和修改用点共用的业务输入；基础位置与路径出现 ID 不变。响应包含更新用点与程序展示点，passing、reporting、annotation 随展示载荷传给前端。未指定的属性保留空值，不从坐标整理记录推断。
 

@@ -76,7 +76,7 @@ function rebuild() {
       } else geometry = new Point(item.xy)
       return new Feature({ geometry, mainGeometry, auxGeometry, id: item.id, label: item.label,
         passing: item.passing, reporting: item.reporting, annotation: item.annotation,
-        reference: item.reference, dataset: definition.dataset, layerId: definition.id })
+        reference: item.reference, procedureId: item.procedureId, dataset: definition.dataset, layerId: definition.id })
     })
     const layer = new VectorLayer({ source: new VectorSource({ features, wrapX: false }), declutter: true,
       visible: props.settings.layers[definition.id].visible, style: feature => style(feature) })
@@ -118,10 +118,10 @@ function restoreView() {
   const camera = props.settings.camera
   if (camera) { map.getView().setCenter(camera.center); map.getView().setResolution(camera.resolution) }
   else if (props.viewId !== 'project') {
-    const points = props.layers.find(layer => layer.dataset === 'procedure_points')
-    if (points.items.length) {
+    const points = props.layers.filter(layer => layer.dataset === 'procedure_points').flatMap(layer => layer.items)
+    if (points.length) {
       const extent = createEmpty()
-      for (const point of points.items) extend(extent, new Point(point.xy).getExtent())
+      for (const point of points) extend(extent, new Point(point.xy).getExtent())
       map.getView().fit(buffer(extent, 1200), { padding: [35, 40, 35, 40] })
     } else fitAirport()
   } else fitAirport()
@@ -157,7 +157,7 @@ onMounted(() => {
     const feature = map.forEachFeatureAtPixel(event.pixel, feature =>
       props.picking && ['nominal_turns', 'wind_spirals'].includes(feature.get('dataset')) ? undefined : feature,
     { hitTolerance: 6 })
-    if (feature) emit('select', { dataset: feature.get('dataset'), id: feature.get('id'), reference: feature.get('reference') })
+    if (feature) emit('select', { dataset: feature.get('dataset'), id: feature.get('id'), reference: feature.get('reference'), procedureId: feature.get('procedureId') })
   })
   map.on('pointermove', event => { cursor.value = `E ${event.coordinate[0].toFixed(1)}  N ${event.coordinate[1].toFixed(1)} m` })
   map.on('moveend', () => { resolution.value = map.getView().getResolution() })

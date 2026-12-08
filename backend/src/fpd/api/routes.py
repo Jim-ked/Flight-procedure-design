@@ -66,7 +66,7 @@ def create_router(workspace: Workspace) -> APIRouter:
     @router.put("/project/map-views")
     async def set_map_views(views: dict[str, MapViewSettings]) -> dict[str, MapViewSettings]:
         for view_id in views:
-            if view_id != "project":
+            if view_id != "project" and not any(chart.id == view_id for chart in workspace.project.charts):
                 workspace.procedure(view_id)
         workspace.project.map_views = views
         return views
