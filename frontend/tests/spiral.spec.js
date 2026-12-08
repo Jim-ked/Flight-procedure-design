@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test'
+import { api, openWind } from './workspace'
 import { readFile } from 'node:fs/promises'
 
 const nav = page => page.getByRole('navigation', { name: '工程目录' })
 const editor = page => page.getByRole('region', { name: '单风螺旋工具' })
-const api = 'http://127.0.0.1:8000/api'
 
 test('单风螺旋生成、从图形编辑、替换辅助输出及保存重开', async ({ page, request }, testInfo) => {
   const before = await (await request.get(`${api}/project`)).json()
@@ -12,7 +12,7 @@ test('单风螺旋生成、从图形编辑、替换辅助输出及保存重开',
   let createdId
   try {
     await page.goto('/')
-    await nav(page).getByRole('button', { name: '单风螺旋', exact: true }).click()
+    await openWind(page, '单螺旋')
     const form = editor(page)
     await form.getByLabel('名称', { exact: true }).fill('TN804 螺旋构造')
     await form.getByLabel('基准起点', { exact: true }).selectOption({ label: 'TN804' })
@@ -33,7 +33,7 @@ test('单风螺旋生成、从图形编辑、替换辅助输出及保存重开',
     await expect(form.getByText('3353.92 m', { exact: true })).toBeVisible()
     await form.getByLabel('终止参数角 (°)').fill('120')
     await nav(page).getByRole('button', { name: /定位点/ }).click()
-    await page.getByRole('button', { name: '图面', exact: true }).click()
+    await page.getByRole('button', { name: '定位所选', exact: true }).click()
     const map = page.locator('.map-canvas')
     const allPoints = [state.map_spiral.coordinates, state.map_spiral.base_circle, state.map_spiral.start_edge, state.map_spiral.end_edge].flat()
     const center = [0, 1].map(axis => (Math.min(...allPoints.map(p => p[axis])) + Math.max(...allPoints.map(p => p[axis]))) / 2)
@@ -66,8 +66,8 @@ test('单风螺旋生成、从图形编辑、替换辅助输出及保存重开',
     const calls = []
     page.on('request', request => { if (request.url().includes('/api/')) calls.push(request.url()) })
     await page.getByRole('button', { name: '图层', exact: true }).click()
-    await page.getByRole('checkbox', { name: '风螺旋构造', exact: true }).uncheck()
-    await page.getByRole('checkbox', { name: '风螺旋构造', exact: true }).check()
+    await page.getByRole('checkbox', { name: '辅助构造图层', exact: true }).uncheck()
+    await page.getByRole('checkbox', { name: '辅助构造图层', exact: true }).check()
     await page.getByRole('button', { name: '图层', exact: true }).click()
     await page.locator('.ol-zoom-in').click()
     expect(calls).toEqual([])
@@ -99,10 +99,10 @@ test('单风螺旋生成、从图形编辑、替换辅助输出及保存重开',
 test('拾取锁定螺旋输入槽，跨工具保留独立草稿', async ({ page, request }) => {
   const before = await (await request.get(`${api}/project`)).json()
   await page.goto('/')
-  await page.getByRole('searchbox').fill('TN800')
+  await page.getByRole('searchbox', { name: '搜索定位点' }).fill('TN800')
   await page.getByRole('radio', { name: '选择 TN800', exact: true }).check()
   await page.getByRole('button', { name: '图面定位', exact: true }).click()
-  await nav(page).getByRole('button', { name: '单风螺旋', exact: true }).click()
+  await openWind(page, '单螺旋')
   const form = editor(page)
   await form.getByLabel('风速 (kt)', { exact: true }).fill('60')
   await form.getByRole('button', { name: '图面选取基准起点', exact: true }).click()
@@ -110,9 +110,9 @@ test('拾取锁定螺旋输入槽，跨工具保留独立草稿', async ({ page,
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect(form.getByLabel('基准起点', { exact: true }).locator('option:checked')).toHaveText('TN800')
   await form.getByRole('button', { name: '图面选取方向点', exact: true }).click()
-  await nav(page).getByRole('button', { name: '标称局部转弯', exact: true }).click()
+  await openWind(page, '标称航迹')
   await page.getByRole('region', { name: '标称局部转弯工具' }).getByLabel('指示空速 IAS (kt)').fill('180')
-  await nav(page).getByRole('button', { name: '单风螺旋', exact: true }).click()
+  await openWind(page, '单螺旋')
   await expect(form.getByRole('button', { name: '取消', exact: true })).toHaveCount(0)
   await expect(form.getByLabel('风速 (kt)', { exact: true })).toHaveValue('60')
   await expect(form.getByLabel('指示空速 IAS (kt)')).toHaveValue('')

@@ -6,7 +6,7 @@ import DataTable from './DataTable.vue'
 import AddOccurrenceDialog from './AddOccurrenceDialog.vue'
 
 const props = defineProps({ project: Object, procedure: Object, path: Object, busy: Boolean })
-const emit = defineEmits(['updated', 'busy'])
+const emit = defineEmits(['updated', 'busy', 'select'])
 const selectedId = ref(null)
 const adding = ref(false)
 const error = ref('')
@@ -50,6 +50,12 @@ function move(offset) {
   edit('PATCH', '', { occurrence_ids: ids })
 }
 
+function select(id) {
+  selectedId.value = id
+  const occurrence = props.path.occurrences.find(item => item.id === id)
+  if (occurrence.anchor.kind === 'point_use') emit('select', occurrence.anchor.point_use_id)
+}
+
 async function remove() {
   const index = selectedIndex.value
   const state = await edit('DELETE', `/occurrences/${encodeURIComponent(selectedId.value)}`)
@@ -70,7 +76,7 @@ async function remove() {
       <span class="toolbar-end muted">{{ rows.length }} 项</span>
     </div>
     <p v-if="error && !adding" class="error-message" role="alert">{{ error }}</p>
-    <DataTable :columns="columns" :rows="rows" :selected="selectedId" @select="selectedId = $event" />
+    <DataTable :columns="columns" :rows="rows" :selected="selectedId" @select="select" />
     <footer class="view-footer">{{ selected ? `已选：第 ${selected.order} 项 ${selected.name}` : '未选择' }}</footer>
     <AddOccurrenceDialog v-if="adding" :project="project" :procedure="procedure" :selected="selected"
       :busy="busy" :error="error" @close="adding = false; error = ''" @add="add" />

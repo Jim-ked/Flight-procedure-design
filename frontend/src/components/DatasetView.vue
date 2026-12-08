@@ -9,7 +9,7 @@ defineEmits(['select', 'locate'])
 const query = ref('')
 const sortKey = ref({ obstacles: 'ident', fixes: 'label', runways: 'name', navaids: 'ident' }[props.kind])
 const descending = ref(false)
-const detailsOpen = ref(true)
+const detailsOpen = ref(false)
 const coordinates = [
   { key: 'latitude', label: '纬度 (°)', numeric: true },
   { key: 'longitude', label: '经度 (°)', numeric: true },
@@ -63,14 +63,11 @@ function runwayLocations(runway, direction) {
 
 <template>
   <section class="workspace-view">
-    <header class="view-heading">
-      <div><p class="eyebrow">基础数据</p><h1>{{ datasetNames[kind] }} <span class="tag">只读</span></h1></div>
-      <div class="view-actions"><button :disabled="!record" @click="$emit('locate', record.id)">图面定位</button>
-        <button :aria-pressed="detailsOpen" @click="detailsOpen = !detailsOpen">属性</button></div>
-    </header>
     <div class="toolbar">
       <input v-model="query" class="search" type="search" :aria-label="`搜索${datasetNames[kind]}`" placeholder="搜索当前表" />
       <span class="muted">{{ rows.length }} / {{ records.length }} 条</span>
+      <button :disabled="!record" @click="$emit('locate', record.id)">图面定位</button>
+      <button :aria-pressed="detailsOpen" @click="detailsOpen = !detailsOpen">属性</button>
     </div>
     <div class="data-body" :class="{ 'with-details': detailsOpen }">
       <DataTable :columns="columns" :rows="rows" :selected="selected" :sort-key="sortKey"

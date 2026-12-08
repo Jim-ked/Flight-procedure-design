@@ -1,6 +1,6 @@
 # 数据与路径后端
 
-当前实现 ZWTN 数据接入、工程读写、路径引用编辑、基础数据展示几何，以及风标恢复模型的真空速和转弯性能标量计算。对应的[Vue 工作区](../frontend/README.md)已接入。基础数据暂为只读；程序新建、数据修改、专业航迹与保护区方法随后按需要实现。
+当前实现 ZWTN 数据接入、工程读写、路径引用编辑、基础数据展示几何，局部标称转弯与单风螺旋，以及风标恢复模型的真空速和转弯性能标量计算。对应的[Vue 工作区](../frontend/README.md)已接入。基础数据暂为只读；程序新建、数据修改、完整程序航迹与保护区方法随后按需要实现。
 
 采用 Python 3.12、Pydantic 数据模型和 FastAPI 接口。一个进程持有一个工程，按操作直接调用函数。没有兼容旧文件的迁移器、通用仓储、任务队列、插件注册或异常兜底。载入文件时 ID 必须已经存在，只有新建对象时分配 ID。
 
@@ -134,3 +134,11 @@ radius_m = 1000 × TAS_kmh / (20 × π × rate)
 已接入 `wind_spiral.single` 的指定起止参数角动作，包含可选基圆、起始边和终止边。`POST /api/wind-spirals` 新建、`PUT /api/wind-spirals/{id}` 更新、`DELETE /api/wind-spirals/{id}` 删除；成功创建/更新返回 `{object, map_spiral}`。图面与工程各自的 `wind_spirals` 保存展示载荷及实际对象，结果按 `construction` 处理，不作为整段保护区。
 
 共享直线、圆和圆弧归入 `model/geometry.py`。本方法的类型、构造、执行和显示分别位于各层的 `wind_spiral.py` 及 `spatial/spiral_display.py`；复用当前性能模型、位置解析和工程保存。曲线参数及辅助结果随工程保存，更新失败保留旧对象。字段、角度范围、采样精度与恢复依据见[单风螺旋说明](../docs/software/single-wind-spiral.md)。指定连接点、双/三螺旋尚未实现。
+
+## 工程与程序图面的接口
+
+`Project.map_views` 按 `project` 或程序 ID 保存图层显隐、标注、颜色与相机的米制中心/分辨率。`PUT /api/project/map-views` 更新内存设置，既有保存接口统一落盘；显示配置不调用专业计算、不修改基础数据。
+
+`POST /api/nominal-turns` 与 `POST /api/wind-spirals` 可传查询参数 `procedure_id`，省略表示工程构造。归属由后端校验并保存，更新对象时保留，前端仅按该归属组织图层。现有对象默认为工程构造。
+
+`GET /api/map` 的 `procedure_points` 按程序 ID 返回用点位置及原始位置引用；路径编辑响应同时返回该程序用点几何。前端可以直接取点，无须把程序用点另复制为基础定位点。

@@ -54,6 +54,7 @@ class SpiralResult(Model):
 
 
 class SingleSpiral(Entity):
+    procedure_id: str | None = None
     method_id: Literal["wind_spiral.single"] = "wind_spiral.single"
     inputs: SingleSpiralInput
     result: SpiralResult

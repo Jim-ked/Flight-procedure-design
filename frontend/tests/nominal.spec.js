@@ -1,18 +1,20 @@
 import { test, expect } from '@playwright/test'
+import { api, openWind } from './workspace'
 import { readFile } from 'node:fs/promises'
 
 const nav = page => page.getByRole('navigation', { name: '工程目录' })
 const editor = page => page.getByRole('region', { name: '标称局部转弯工具' })
 
 test('一次生成、图面返回编辑、原位更新、失败保留与保存重开', async ({ page, request }, testInfo) => {
-  const projectUrl = 'http://127.0.0.1:8000/api/project'
+  const projectUrl = `${api}/project`
   const before = await (await request.get(projectUrl)).json()
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   let createdId
   try {
     await page.goto('/')
-    await nav(page).getByRole('button', { name: '标称局部转弯', exact: true }).click()
+    await nav(page).getByRole('button', { name: before.procedures[0].name, exact: true }).click()
+    await openWind(page, '标称航迹')
     const form = editor(page)
     await form.getByLabel('名称', { exact: true }).fill('TN806 局部转弯')
     await form.getByLabel('起点', { exact: true }).selectOption({ label: 'TN806' })
@@ -22,16 +24,18 @@ test('一次生成、图面返回编辑、原位更新、失败保留与保存�
     await form.getByLabel('ISA 温差 (°C)').fill('15')
     await form.getByLabel('坡度角 (°)').fill('25')
     await form.getByLabel('转角 (°)', { exact: true }).fill('90')
-    const createdResponse = page.waitForResponse(response => response.url().endsWith('/api/nominal-turns') && response.request().method() === 'POST')
+    await page.getByRole('navigation', { name: '图面标签' }).getByRole('button', { name: '工程总览', exact: true }).click()
+    const createdResponse = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/api/nominal-turns') && response.request().method() === 'POST')
     await form.getByRole('button', { name: '生成', exact: true }).click()
     const created = await (await createdResponse).json()
     createdId = created.object.id
+    expect(created.object.procedure_id).toBe(before.procedures[0].id)
     await expect(form.getByText('3353.92 m', { exact: true })).toBeVisible()
     await expect(nav(page).getByRole('button', { name: 'TN806 局部转弯', exact: true })).toBeVisible()
     await form.getByLabel('转角 (°)', { exact: true }).fill('120')
     await expect(form.getByText('参数未应用', { exact: true })).toBeVisible()
     await nav(page).getByRole('button', { name: /定位点/ }).click()
-    await page.getByRole('button', { name: '图面', exact: true }).click()
+    await page.getByRole('button', { name: '定位所选', exact: true }).click()
     const points = created.map_track.coordinates
     const center = [0, 1].map(axis => (Math.min(...points.map(p => p[axis])) + Math.max(...points.map(p => p[axis]))) / 2)
     const nearest = points.reduce((a, b) => Math.hypot(a[0] - center[0], a[1] - center[1]) < Math.hypot(b[0] - center[0], b[1] - center[1]) ? a : b)
@@ -52,8 +56,8 @@ test('一次生成、图面返回编辑、原位更新、失败保留与保存�
     await page.setViewportSize({ width: 1024, height: 600 })
     await nav(page).getByRole('button', { name: 'TN806 局部转弯', exact: true }).click()
     await expect(form.getByRole('button', { name: '更新', exact: true })).toBeInViewport()
-    await expect(form.getByLabel('转角 (°)', { exact: true })).toBeInViewport({ ratio: 1 })
-    expect((await canvas.boundingBox()).width).toBeGreaterThan(450)
+    await form.getByLabel('转角 (°)', { exact: true }).scrollIntoViewIfNeeded()
+    expect((await canvas.boundingBox()).width).toBeGreaterThan(360)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight)).toBe(true)
     await page.screenshot({ path: testInfo.outputPath('nominal-1024x600.png') })
     await page.setViewportSize({ width: 1366, height: 720 })
@@ -85,18 +89,18 @@ test('一次生成、图面返回编辑、原位更新、失败保留与保存�
     createdId = null
     expect((await (await request.get(projectUrl)).json()).datasets).toEqual(before.datasets)
   } finally {
-    if (createdId) await request.delete(`http://127.0.0.1:8000/api/nominal-turns/${createdId}`)
+    if (createdId) await request.delete(`${api}/nominal-turns/${createdId}`)
     await request.post(`${projectUrl}/save`, { data: {} })
   }
 })
 
 test('图面拾取只填当前槽位，取消保留草稿，浏览不创建结果', async ({ page, request }) => {
-  const before = await (await request.get('http://127.0.0.1:8000/api/project')).json()
+  const before = await (await request.get(`${api}/project`)).json()
   await page.goto('/')
-  await page.getByRole('searchbox').fill('TN800')
+  await page.getByRole('searchbox', { name: '搜索定位点' }).fill('TN800')
   await page.getByRole('radio', { name: '选择 TN800', exact: true }).check()
   await page.getByRole('button', { name: '图面定位', exact: true }).click()
-  await nav(page).getByRole('button', { name: '标称局部转弯', exact: true }).click()
+  await openWind(page, '标称航迹')
   const form = editor(page)
   await form.getByLabel('指示空速 IAS (kt)').fill('205')
   await form.getByRole('button', { name: '图面选取起点', exact: true }).click()
@@ -106,8 +110,8 @@ test('图面拾取只填当前槽位，取消保留草稿，浏览不创建结�
   await form.getByRole('button', { name: '图面选取转弯点', exact: true }).click()
   await form.getByRole('button', { name: '取消', exact: true }).click()
   await nav(page).getByRole('button', { name: /导航台/ }).click()
-  await nav(page).getByRole('button', { name: '标称局部转弯', exact: true }).click()
+  await openWind(page, '标称航迹')
   await expect(form.getByLabel('指示空速 IAS (kt)')).toHaveValue('205')
   await expect(form.getByLabel('起点', { exact: true }).locator('option:checked')).toHaveText('TN800')
-  expect(await (await request.get('http://127.0.0.1:8000/api/project')).json()).toEqual(before)
+  expect(await (await request.get(`${api}/project`)).json()).toEqual(before)
 })

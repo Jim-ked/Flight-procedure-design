@@ -4,7 +4,7 @@ import { request } from '../api'
 import PositionPicker from './PositionPicker.vue'
 import { useObjectDrafts } from '../useObjectDrafts'
 
-const props = defineProps({ project: Object, objectId: String, busy: Boolean })
+const props = defineProps({ project: Object, objectId: String, busy: Boolean, procedureId: String })
 const emit = defineEmits(['applied', 'removed', 'busy', 'draft-change'])
 const error = ref('')
 const pickSlot = ref(null)
@@ -28,6 +28,12 @@ function setPosition(slot, value) {
 }
 function selectOnMap(selection) {
   if (!pickSlot.value) return false
+  if (selection.reference) {
+    setPosition(pickSlot.value, selection.reference)
+    pickSlot.value = null
+    error.value = ''
+    return true
+  }
   const kind = { fixes: 'fix', navaids: 'navaid', obstacles: 'obstacle', airport: 'airport' }[selection.dataset]
   if (!kind) {
     error.value = selection.dataset === 'runways' ? '跑道位置请在下拉框中选择方向与位置。' : '请选择基础数据点。'
@@ -48,11 +54,13 @@ async function submit() {
   emit('busy', true)
   try {
     const existing = object.value
-    const state = await request(existing ? `/nominal-turns/${existing.id}` : '/nominal-turns', existing ? 'PUT' : 'POST', draft.value)
+    const draftKey = props.objectId
+    const createUrl = '/nominal-turns' + (props.procedureId ? '?procedure_id=' + encodeURIComponent(props.procedureId) : '')
+    const state = await request(existing ? `/nominal-turns/${existing.id}` : createUrl, existing ? 'PUT' : 'POST', draft.value)
     remember(state.object.id, state.object.inputs)
     pickSlot.value = null
     emit('applied', state)
-    if (!existing) remember('new', emptyDraft())
+    if (!existing) remember(draftKey, emptyDraft())
   } catch (failure) { error.value = failure.message }
   finally { emit('busy', false) }
 }

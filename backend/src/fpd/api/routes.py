@@ -1,10 +1,11 @@
 from fastapi import APIRouter
 
 from fpd.api.requests import AddEvent, AddPoint, OpenProject, ReorderPath, SaveProject
-from fpd.execution.map_scene import map_scene
+from fpd.execution.map_scene import map_scene, procedure_points
 from fpd.execution.workspace import Workspace
 from fpd.model.base import Model
-from fpd.model.map import MapScene
+from fpd.model.map import MapScene, MapUsePoint
+from fpd.model.map_view import MapViewSettings
 from fpd.model.procedure import PointUse, ProcedurePath, SegmentRef, UseAnchor
 from fpd.model.project import Project
 from fpd.procedures.paths import segments
@@ -13,6 +14,7 @@ from fpd.procedures.paths import segments
 class PathState(Model):
     path: ProcedurePath
     point_uses: list[PointUse]
+    map_points: list[MapUsePoint]
 
 
 def create_router(workspace: Workspace) -> APIRouter:
@@ -27,6 +29,7 @@ def create_router(workspace: Workspace) -> APIRouter:
         }
         return PathState(
             path=path,
+            map_points=procedure_points(workspace.project, workspace.procedure(procedure_id)),
             point_uses=[
                 use for use in workspace.procedure(procedure_id).point_uses if use.id in used_ids
             ],
@@ -47,6 +50,14 @@ def create_router(workspace: Workspace) -> APIRouter:
     @router.post("/project/save")
     async def save_project(request: SaveProject) -> dict[str, str]:
         return {"path": str(workspace.save(request.path))}
+
+    @router.put("/project/map-views")
+    async def set_map_views(views: dict[str, MapViewSettings]) -> dict[str, MapViewSettings]:
+        for view_id in views:
+            if view_id != "project":
+                workspace.procedure(view_id)
+        workspace.project.map_views = views
+        return views
 
     @router.get("/procedures/{procedure_id}/paths/{path_id}")
     async def get_path(procedure_id: str, path_id: str) -> PathState:

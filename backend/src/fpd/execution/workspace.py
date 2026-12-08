@@ -35,10 +35,16 @@ class Workspace:
         self.file_path = target
         return target
 
-    def apply_nominal(self, inputs: NominalInput, object_id: str | None = None) -> NominalState:
+    def apply_nominal(
+        self, inputs: NominalInput, object_id: str | None = None, procedure_id: str | None = None
+    ) -> NominalState:
         turns = self.project.nominal_turns
         previous = find_by_id(turns, object_id) if object_id is not None else None
+        owner = previous.procedure_id if previous else procedure_id
+        if owner is not None:
+            self.procedure(owner)
         turn = calculate_nominal(self.project, object_id if previous else new_id(), inputs)
+        turn.procedure_id = owner
         frame = LocalFrame(self.project.airport.arp)
         state = NominalState(object=turn, map_track=display_track(turn, frame.description))
         if previous is None:
@@ -51,10 +57,16 @@ class Workspace:
         turns = self.project.nominal_turns
         turns.remove(find_by_id(turns, object_id))
 
-    def apply_spiral(self, inputs: SingleSpiralInput, object_id: str | None = None) -> SpiralState:
+    def apply_spiral(
+        self, inputs: SingleSpiralInput, object_id: str | None = None, procedure_id: str | None = None
+    ) -> SpiralState:
         spirals = self.project.wind_spirals
         previous = find_by_id(spirals, object_id) if object_id is not None else None
+        owner = previous.procedure_id if previous else procedure_id
+        if owner is not None:
+            self.procedure(owner)
         spiral = calculate_spiral(self.project, object_id if previous else new_id(), inputs)
+        spiral.procedure_id = owner
         frame = LocalFrame(self.project.airport.arp)
         state = SpiralState(object=spiral, map_spiral=display_spiral(spiral, frame.description))
         if previous is None:

@@ -8,8 +8,8 @@ def create_spiral_router(workspace: Workspace) -> APIRouter:
     router = APIRouter(prefix="/api/wind-spirals")
 
     @router.post("")
-    async def create(inputs: SingleSpiralInput) -> SpiralState:
-        return workspace.apply_spiral(inputs)
+    async def create(inputs: SingleSpiralInput, procedure_id: str | None = None) -> SpiralState:
+        return workspace.apply_spiral(inputs, procedure_id=procedure_id)
 
     @router.put("/{object_id}")
     async def update(object_id: str, inputs: SingleSpiralInput) -> SpiralState:

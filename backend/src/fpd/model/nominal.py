@@ -42,6 +42,7 @@ class NominalResult(Model):
 
 
 class NominalTurn(Entity):
+    procedure_id: str | None = None
     method_id: Literal["turn.nominal"] = "turn.nominal"
     inputs: NominalInput
     result: NominalResult
