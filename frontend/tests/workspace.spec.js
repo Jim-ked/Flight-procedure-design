@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { api, openData, openProcedure, showContents } from './workspace'
+import { api, openData, openProcedure, showContents, pointCheckbox } from './workspace'
 import { readFile } from 'node:fs/promises'
 
 const projectUrl = `${api}/project`
@@ -17,13 +17,13 @@ test('四类数据浏览保留筛选，窗口内独立滚动且不修改数据',
   await expect(page.getByRole('columnheader', { name: '定位依据' })).toHaveCount(0)
   await page.getByRole('searchbox', { name: '搜索定位点' }).fill('TN80')
   await page.getByRole('radio', { name: '选择 TN800', exact: true }).check()
-  await page.getByRole('button', { name: '属性', exact: true }).click()
+  await page.getByRole('main').getByRole('button', { name: '属性', exact: true }).click()
   const position = before.datasets.fixes.find(row => row.label === 'TN800').position
   await expect(page.getByRole('complementary', { name: '记录属性' })).toContainText(String(position.latitude_deg))
   for (const name of ['障碍物', '跑道', '导航台']) {
     await openData(page, name)
     await expect(page.getByRole('searchbox', { name: `搜索${name}` })).toBeVisible()
-    await page.getByRole('button', { name: '属性', exact: true }).click()
+    await page.getByRole('main').getByRole('button', { name: '属性', exact: true }).click()
     await page.getByRole('radio').first().check()
     await expect(page.getByRole('complementary', { name: '记录属性' })).toContainText('纬度')
     await expect(page.getByRole('complementary', { name: '记录属性' })).not.toContainText(/来源|定位依据|原始纬度|原始经度|第 .* 页/)
@@ -52,7 +52,7 @@ test('重复点引用、事件、重排、移除和保存使用真实后端', as
   await openProcedure(page, '经 TN806')
   await page.getByRole('radio', { name: '选择 TN806', exact: true }).check()
   await page.getByRole('button', { name: '查看用点', exact: true }).click()
-  await expect(page.getByRole('region', { name: '程序用点表' }).getByRole('radio', { name: '选择 TN806', exact: true })).toBeChecked()
+  await expect(pointCheckbox(page, 'TN806')).toBeChecked()
   await openProcedure(page, '经 TN806')
   await page.getByRole('button', { name: '添加路径项' }).click()
   const dialog = page.getByRole('dialog')
@@ -129,22 +129,23 @@ test('程序用点修改通过方式和报告要求，保留基础坐标及路�
   try {
     await page.goto('/')
     await openProcedure(page, '程序用点')
-    await page.getByRole('radio', { name: '选择 TN806', exact: true }).check()
-    await page.getByRole('button', { name: '修改', exact: true }).click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog).toContainText('引用路径：经 TN806')
-    await dialog.getByLabel('通过方式').selectOption('fly_over')
-    await dialog.getByLabel('报告要求').selectOption('on_request')
-    await dialog.getByLabel('注记', { exact: true }).fill('试验注记')
+    await pointCheckbox(page, 'TN806').check()
+    const table = page.getByRole('region', { name: '程序用点表' })
+    await table.getByRole('button', { name: '属性', exact: true }).click()
+    const properties = page.getByRole('region', { name: '程序用点属性' })
+    await expect(properties).toContainText('经 TN806')
+    await properties.getByLabel('通过方式').selectOption('fly_over')
+    await properties.getByLabel('报告要求').selectOption('on_request')
+    await properties.getByLabel('注记', { exact: true }).fill('试验注记')
     await page.setViewportSize({ width: 1024, height: 600 })
-    await expect(dialog.getByRole('button', { name: '确定', exact: true })).toBeInViewport()
+    await expect(properties.getByRole('button', { name: '应用', exact: true })).toBeInViewport()
     await page.screenshot({ path: testInfo.outputPath('point-use-edit-1024x600.png') })
-    await dialog.getByRole('button', { name: '确定', exact: true }).click()
-    await expect(dialog).not.toBeVisible()
-    const row = page.getByRole('row').filter({ has: page.getByRole('radio', { name: '选择 TN806', exact: true }) })
+    await properties.getByRole('button', { name: '应用', exact: true }).click()
+    await expect(properties.getByRole('button', { name: '应用', exact: true })).toBeDisabled()
+    const row = table.getByRole('row').filter({ has: page.getByRole('gridcell', { name: 'TN806', exact: true }) })
     await expect(row).toContainText('飞越')
     await expect(row).toContainText('按要求报告')
-    await page.getByRole('region', { name: '程序用点表' }).getByRole('button', { name: '图面定位' }).click()
+    await table.getByRole('button', { name: '定位', exact: true }).click()
     await page.screenshot({ path: testInfo.outputPath('point-use-symbol-1024x600.png') })
     const after = await (await request.get(projectUrl)).json()
     expect(after.datasets).toEqual(before.datasets)
@@ -155,7 +156,9 @@ test('程序用点修改通过方式和报告要求，保留基础坐标及路�
     await expect(page.getByRole('status')).toHaveText('已保存')
     await page.reload()
     await openProcedure(page, '程序用点')
-    await expect(page.getByRole('cell', { name: '试验注记', exact: true })).toBeVisible()
+    await pointCheckbox(page, 'TN806').check()
+    await page.getByRole('region', { name: '程序用点表' }).getByRole('button', { name: '属性', exact: true }).click()
+    await expect(page.getByRole('region', { name: '程序用点属性' }).getByLabel('注记', { exact: true })).toHaveValue('试验注记')
   } finally {
     await request.put(url, { data: original })
     await request.post(`${api}/project/save`, { data: {} })

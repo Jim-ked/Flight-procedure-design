@@ -1,5 +1,9 @@
 export const api = (process.env.FPD_API_TARGET || 'http://127.0.0.1:8000') + '/api'
 
+export function pointCheckbox(page, name) {
+  return page.getByRole('region', { name: '程序用点表' }).getByRole('row').filter({ has: page.getByRole('gridcell', { name, exact: true }) }).getByRole('checkbox')
+}
+
 export async function showContents(page, name) {
   await page.getByRole('navigation', { name: '内容分类' }).getByRole('button', { name, exact: true }).click()
 }
