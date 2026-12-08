@@ -19,6 +19,9 @@
 .attribute-tools input[type=search] { width: 165px; height: 25px; }
 .tool-divider { height: 19px; width: 1px; background: var(--line); margin: 0 4px; }
 .attribute-grid { flex: 1; min-height: 0; width: 100%; }
+.attribute-grid ::-webkit-scrollbar { width: 12px; height: 12px; }
+.attribute-grid ::-webkit-scrollbar-track { background: #f0f3f6; }
+.attribute-grid ::-webkit-scrollbar-thumb { background: #a7b3bf; border: 3px solid #f0f3f6; border-radius: 6px; }
 .attribute-grid .numeric { text-align: right; font-variant-numeric: tabular-nums; }
 .attribute-grid .ag-cell { border-right: 1px solid #e0e5eb; }
 .attribute-grid .ag-header-cell-text { font-weight: 400; }

@@ -33,6 +33,13 @@ const candidates = computed(() => {
       items = project.datasets.navaids.map(row => ({ id: row.id,
         label: `${row.ident ?? row.name} · ${row.facility_type}`, reference: { kind: 'navaid', id: row.id } }))
       break
+    case 'results':
+      items = project.nominal_turns.filter(turn => turn.procedure_id === null || turn.procedure_id === props.procedure.id)
+        .map(turn => {
+          const reference = { kind: 'result', object_id: turn.id, part_key: 'turn_exit' }
+          return { id: turn.id, label: positionLabel(project, reference), reference }
+        })
+      break
     case 'runways':
       items = project.datasets.runways.flatMap(runway => runway.directions.flatMap(direction =>
         Object.entries(runwayRoles).map(([role, label]) => ({
@@ -88,6 +95,7 @@ onMounted(() => dialog.value.showModal())
                   <option value="fixes">定位点</option><option value="navaids">导航台</option>
                   <option value="runways">跑道位置</option><option value="airport">机场 ARP</option>
                 </optgroup>
+                <option value="results">构造结果</option>
               </select></label>
               <label>搜索<input v-model="query" type="search" placeholder="点名或识别码" /></label>
             </div>

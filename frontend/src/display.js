@@ -28,6 +28,7 @@ export function positionLabel(project, reference) {
   switch (reference.kind) {
     case 'airport': return `${project.airport.icao} ARP`
     case 'fix': return project.datasets.fixes.find(row => row.id === reference.id).label
+    case 'result': return `${project.nominal_turns.find(row => row.id === reference.object_id).inputs.name} · 转弯出口`
     case 'obstacle': return project.datasets.obstacles.find(row => row.id === reference.id).ident
     case 'navaid': {
       const row = project.datasets.navaids.find(row => row.id === reference.id)

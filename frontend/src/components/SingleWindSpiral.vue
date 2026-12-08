@@ -23,6 +23,10 @@ watch(() => props.objectId, () => { error.value = ''; pickSlot.value = null })
 const slots = computed(() => ({ start: '基准起点', direction_point: draft.value.direction_mode === 'inbound' ? '入航参考点' : '起始边方向点' }))
 function selectOnMap(selection) {
   if (!pickSlot.value) return false
+  if (selection.reference?.kind === 'result') {
+    error.value = '此工具请选择基础位置。'
+    return true
+  }
   if (selection.reference) {
     draft.value[pickSlot.value] = selection.reference
     pickSlot.value = null

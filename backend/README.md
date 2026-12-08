@@ -4,6 +4,10 @@
 
 程序用点的角色、通过方式、报告要求、注记与约束可通过 `PUT /api/procedures/{procedure_id}/point-uses/{point_use_id}` 修改。`PointUseProperties` 是新增引用和修改用点共用的业务输入；基础位置与路径出现 ID 不变。响应包含更新用点与程序展示点，passing、reporting、annotation 随展示载荷传给前端。未指定的属性保留空值，不从坐标整理记录推断。
 
+程序用点还可引用标称转弯出口：`{"kind":"result","object_id":"…","part_key":"turn_exit"}`。在路径添加请求的 `position_ref` 中提交即可；来源限于工程构造或当前程序的构造，点位从已存解析结果及其框架取得。转弯更新返回 `procedure_points`，Vue 同时更新相关程序图面。工具的 `PositionRef` 仍只接基础位置，不接结果点。
+
+`DELETE /api/procedures/{procedure_id}/point-uses/{point_use_id}` 删除没有路径引用的用点，成功返回 204。用点仍被路径引用、或转弯仍被程序用点引用时返回 409，并说明实际引用范围；先从路径移除引用、再删除用点，即可解除与来源构造的关系。保存工程同时保存这些引用，不复制结果坐标。
+
 采用 Python 3.12、Pydantic 数据模型和 FastAPI 接口。一个进程持有一个工程，按操作直接调用函数。没有兼容旧文件的迁移器、通用仓储、任务队列、插件注册或异常兜底。载入文件时 ID 必须已经存在，只有新建对象时分配 ID。
 
 ## 后端工具箱
@@ -23,7 +27,7 @@
 
 工具详情中的 `openapi_ref` 指向 `/openapi.json` 的真实操作定义，包括 body、query、path 和响应模型，不复制另一份字段 schema。旧计算和创建/更新路径继续使用，不增加一套通用执行端点。目录可用状态是后端范围，坐标面板尚未接入 Vue，因此其页面入口仍禁用。
 
-坐标输入可用基础位置引用或 `{"kind":"coordinate","latitude_deg":…, "longitude_deg":…}`。`local-forward` 的槽名是 `position`；`local-inverse` 输入 `east_m`、`north_m`；`geodesic-direct` 输入 `origin`、`true_bearing_deg`、`distance_m`；`geodesic-inverse` 输入 `start`、`end`。位置引用可直接来自程序用点的 `position_ref`。结果只返回坐标/距离，不登记基础记录；不自动转换磁方位、斜距或来源基准，保留当前 WGS84 开发假设。
+坐标输入可用基础位置引用或 `{"kind":"coordinate","latitude_deg":…, "longitude_deg":…}`。`local-forward` 的槽名是 `position`；`local-inverse` 输入 `east_m`、`north_m`；`geodesic-direct` 输入 `origin`、`true_bearing_deg`、`distance_m`；`geodesic-inverse` 输入 `start`、`end`。程序用点引用基础对象时可以直接采用其 `position_ref`；当前坐标工具尚不接结果点引用。结果只返回坐标/距离，不登记基础记录；不自动转换磁方位、斜距或来源基准，保留当前 WGS84 开发假设。
 
 预览与创建接收相同输入，返回 `result` 及 ARP 平面的 `map_track`/`map_spiral`，不返回已登记对象，不分配业务 ID 或写文件。显示 ID `preview:…` 仅用于临时覆盖层。正式创建不依赖预览，更新继续使用已有对象 ID；正式结果保存仍由“保存工程”触发。
 
