@@ -1,6 +1,6 @@
 # 数据与路径后端
 
-当前实现读取已整理 ZWTN 数据、保存和重开工程、向现有路径加入基础点引用或高度事件、重排及删除一次出现。对应的[Vue 工作区](../frontend/README.md)已接入。基础数据暂为只读；程序新建、数据修改、坐标重算和专业算法随后按需要实现。
+当前实现 ZWTN 数据接入、工程读写、路径引用编辑、基础数据展示几何，以及风标恢复模型的真空速和转弯性能标量计算。对应的[Vue 工作区](../frontend/README.md)已接入。基础数据暂为只读；程序新建、数据修改、专业航迹与保护区方法随后按需要实现。
 
 采用 Python 3.12、Pydantic 数据模型和 FastAPI 接口。一个进程持有一个工程，按操作直接调用函数。没有兼容旧文件的迁移器、通用仓储、任务队列、插件注册或异常兜底。载入文件时 ID 必须已经存在，只有新建对象时分配 ID。
 
@@ -33,6 +33,7 @@ python -m venv .venv
 | --- | --- |
 | 读取当前工程及四类数据 | `GET /api/project` |
 | 取得基础数据的米制展示几何 | `GET /api/map` |
+| 真空速与转弯性能计算 | `POST /api/performance/tas`、`POST /api/performance/turn` |
 | 打开、保存或另存 | `POST /api/project/open`、`POST /api/project/save` |
 | 查看路径及其使用的点定义 | `GET /api/procedures/{procedure_id}/paths/{path_id}` |
 | 查看相邻出现组成的航段引用 | 上述路径下 `GET /segments` |
@@ -69,7 +70,9 @@ python -m venv .venv
 | `api/`、`app.py` | 请求类型、路由和服务组装 |
 | `spatial/local_frame.py` | ARP 局部展示坐标转换 |
 | `execution/map_scene.py` | 基础点、跑道轮廓与记录身份的图面装配 |
-| `tests/` | 独立的小型算例和 12 项行为检查 |
+| `methods/performance.py` | 真空速、转弯及可选风参数的输入输出与纯计算 |
+| `api/performance.py` | 两个不依赖工程状态的标量接口 |
+| `tests/` | 独立的小型算例和 15 项行为检查 |
 
 当前 Project 只保存已经实现的字段，不给设计对象、图层和计算结果建立空实现。[总体规格](../docs/software/data-contracts.md)描述后续接口范围；当前可调用内容以本页及生成的 OpenAPI 为准。
 
@@ -82,6 +85,32 @@ python -m venv .venv
 本机 ZWTN 的 163 个原始位置核对结果：最远约 396.76 km；采样位置的最大局部尺度偏差约 646.42 ppm（0.646 m/km）；正反算最大数值差约 2.14×10⁻¹⁴ 度。正反算数值差不代表源资料精度，也不表示两点间平面距离没有投影变形。因此该框架当前用于展示；专业计算接入时另按方法范围确定计算框架与距离含义，不直接将展示距离作为大地距离。
 
 图面请求不会创建工程对象或修改文件；缩放、平移、选择、显隐和标注均由前端处理，不重复请求展示几何。程序路径没有连线冒充标称航迹，高度事件仍无计算位置。
+
+## 真空速与转弯性能
+
+本次按[风标 P793 恢复证据](../recovered/GeometryPrimitives/turn-parameter.md)实现，响应以 `model_id: "windmark.p793"` 标识。它是恢复模型的可对照实现，未把恢复报告中尚未确认的规章适用依据当作已确认结论；3°/s 上限属于这一模型，具体程序的坡度、温度和风规则由后续方法确定。
+
+| 接口 | 输入 | 输出 |
+| --- | --- | --- |
+| `/api/performance/tas` | `ias_kt`、`altitude_m`、`isa_deviation_c` | `k`、`tas_kt`、`model_id` |
+| `/api/performance/turn` | 上述三项、`bank_deg`、可选 `wind_kt` | 上述结果及 `rate_deg_s`、`uncapped_rate_deg_s`、`rate_limited`、`radius_m`、可选 `wind` |
+
+输入均需明确填写；API 统一使用 kt、m、deg、°C。内部进入恢复转弯公式时以 `1 kt = 1.852 km/h` 换算。计算保持双精度，接口不进行显示舍入：
+
+```text
+K = 171233 × sqrt(288 + ISA温差 − 0.006496h) / (288 − 0.006496h)^2.628
+TAS_kt = IAS_kt × K
+rate = min(6355 × tan(bank_deg × π/180) / (π × TAS_kmh), 3)
+radius_m = 1000 × TAS_kmh / (20 × π × rate)
+```
+
+提供风速时，`wind` 返回 `drift_deg`、`wind_radius_m`、`displacement_per_deg_m`、`displacement_90_deg_m`、`c6_distance_m`。分别对应 `asin(w/TAS)` 的角度值、`1000w/(20πrate)`、每转一度的风位移、90° 风位移和 `(TAS+w)×6/3.6`；这两式的速度使用 km/h。未提供风速时返回 `wind: null`，不构造无风默认结果。
+
+只检查本次公式需要的条件：IAS 为正、坡度在 0° 与 90° 之间、温度底数和根号项为正；启用风参数时风速非负且不大于 TAS。非法输入返回带字段位置的 422，不截断、不改填默认值。数学定义域检查不等于程序规则或适用飞行包线判定。`tas` 不消费坡度与风；后续几何方法可直接调用这里的函数，不要求先从前端计算一次。
+
+请求不修改当前工程，不登记设计对象，不生成几何。前端保留参数与结果的本次会话，工程保存不包含这个独立计算器。
+
+恢复对照算例使用 IAS 300 km/h、高度 305 m、ISA +15°C、坡度 15°、风 60 km/h，TAS 显示 312.32 km/h、半径 2864.20 m、偏流 11.08°。预期来自既有恢复日志，检查容差对应其显示精度；另检查 3°/s 限幅、无风/零风、相关输入错误及接口不改变工程。
 
 ## 检查
 
