@@ -16,11 +16,16 @@ class Constraints(Model):
     max_ias_kt: float | None = None
 
 
-class PointUse(Entity):
-    position_ref: PositionRef
+class PointUseProperties(Model):
     role: str
     passing: Literal["fly_by", "fly_over"] | None = None
+    reporting: Literal["compulsory", "on_request"] | None = None
+    annotation: str = ""
     constraints: Constraints = Field(default_factory=Constraints)
+
+
+class PointUse(PointUseProperties, Entity):
+    position_ref: PositionRef
     published: dict[str, JsonValue] = Field(default_factory=dict)
 
 

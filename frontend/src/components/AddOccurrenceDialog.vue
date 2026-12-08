@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { altitudeText, positionLabel, roles, runwayRoles } from '../display'
+import { pointUseDraft, pointUseInput } from '../pointUse'
+import PointUseFields from './PointUseFields.vue'
 
 const props = defineProps({ project: Object, procedure: Object, selected: Object, busy: Boolean, error: String })
 const emit = defineEmits(['add', 'close'])
@@ -9,11 +11,7 @@ const kind = ref('point')
 const source = ref('uses')
 const query = ref('')
 const chosen = ref(null)
-const role = ref('waypoint')
-const passing = ref('')
-const altitude = ref('')
-const relation = ref('at')
-const speed = ref('')
+const draft = ref(pointUseDraft())
 const eventAltitude = ref('')
 const insertion = ref(props.selected ? 'after' : 'end')
 
@@ -51,11 +49,7 @@ const candidates = computed(() => {
 
 function choose(candidate) {
   chosen.value = candidate
-  role.value = candidate.use?.role ?? 'waypoint'
-  passing.value = candidate.use?.passing ?? ''
-  altitude.value = candidate.use?.constraints.altitude?.value_m ?? ''
-  relation.value = candidate.use?.constraints.altitude?.relation ?? 'at'
-  speed.value = candidate.use?.constraints.max_ias_kt ?? ''
+  draft.value = pointUseDraft(candidate.use)
 }
 
 function changeSource() {
@@ -67,11 +61,7 @@ function submit() {
   const after = insertion.value === 'after' ? props.selected.id : null
   const body = kind.value === 'event'
     ? { event: { kind: 'altitude_event', altitude_m: Number(eventAltitude.value), relation: 'at_or_above' } }
-    : { position_ref: chosen.value.reference, use: {
-      role: role.value, passing: passing.value || null,
-      constraints: { altitude: altitude.value === '' ? null : { value_m: Number(altitude.value), relation: relation.value },
-        max_ias_kt: speed.value === '' ? null : Number(speed.value) },
-    } }
+    : { position_ref: chosen.value.reference, use: pointUseInput(draft.value) }
   emit('add', { ...body, after_occurrence_id: after })
 }
 
@@ -105,15 +95,7 @@ onMounted(() => dialog.value.showModal())
               <p v-if="!candidates.length" class="empty">无匹配点位</p>
             </div>
             <p class="chosen-point">{{ chosen ? `已选：${chosen.label}` : '未选择点位' }}</p>
-            <div class="form-row">
-              <label>角色<select v-model="role"><option v-for="(label, code) in roles" :key="code" :value="code">{{ label }}</option></select></label>
-              <label>通过方式<select v-model="passing"><option value="">未指定</option><option value="fly_by">旁切</option><option value="fly_over">飞越</option></select></label>
-            </div>
-            <div class="form-row constraints">
-              <label>高度 (m)<input v-model="altitude" type="number" step="any" /></label>
-              <label>高度关系<select v-model="relation" :disabled="altitude === ''"><option value="at">等于</option><option value="at_or_above">不低于</option><option value="at_or_below">不高于</option><option value="unknown">未确定</option></select></label>
-              <label>最大 IAS (kt)<input v-model="speed" type="number" min="1" step="any" /></label>
-            </div>
+            <PointUseFields :draft="draft" />
           </template>
           <label v-else class="event-field">到达高度 (m)<input v-model="eventAltitude" type="number" step="any" required autofocus /><span class="muted">不低于</span></label>
           <label class="insertion-field">插入位置<select v-model="insertion">

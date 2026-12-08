@@ -14,6 +14,7 @@ test('四类数据浏览保留筛选，窗口内独立滚动且不修改数据',
   page.on('pageerror', error => browserErrors.push(error.message))
   await page.goto('/')
   await expect(page.getByRole('searchbox', { name: '搜索定位点' })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: '定位依据' })).toHaveCount(0)
   await page.getByRole('searchbox', { name: '搜索定位点' }).fill('TN80')
   await page.getByRole('radio', { name: '选择 TN800', exact: true }).check()
   await page.getByRole('button', { name: '属性', exact: true }).click()
@@ -25,7 +26,7 @@ test('四类数据浏览保留筛选，窗口内独立滚动且不修改数据',
     await page.getByRole('button', { name: '属性', exact: true }).click()
     await page.getByRole('radio').first().check()
     await expect(page.getByRole('complementary', { name: '记录属性' })).toContainText('纬度')
-    await expect(page.getByRole('complementary', { name: '记录属性' })).not.toContainText(/来源|原始纬度|原始经度|第 .* 页/)
+    await expect(page.getByRole('complementary', { name: '记录属性' })).not.toContainText(/来源|定位依据|原始纬度|原始经度|第 .* 页/)
   }
   await openData(page, '定位点')
   await expect(page.getByRole('searchbox', { name: '搜索定位点' })).toHaveValue('TN80')
@@ -112,4 +113,46 @@ test('接口失败显示原始错误且不提前改变路径或保存状态', as
   await page.getByRole('button', { name: '保存工程' }).click()
   await expect(page.getByRole('status')).toHaveText('保存失败')
   await expect(page.getByRole('alert').first()).toContainText('500 · 测试：写入失败')
+})
+
+test('程序用点修改通过方式和报告要求，保留基础坐标及路径身份', async ({ page, request }, testInfo) => {
+  const before = await (await request.get(projectUrl)).json()
+  const procedure = before.procedures[0]
+  const use = procedure.point_uses.find(item => item.position_ref.id === 'TN806')
+  const url = `${api}/procedures/${encodeURIComponent(procedure.id)}/point-uses/${encodeURIComponent(use.id)}`
+  const original = { role: use.role, passing: use.passing, reporting: use.reporting, annotation: use.annotation, constraints: use.constraints }
+  try {
+    await page.goto('/')
+    await openProcedure(page, '程序用点')
+    await page.getByRole('radio', { name: '选择 TN806', exact: true }).check()
+    await page.getByRole('button', { name: '修改', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('引用路径：经 TN806')
+    await dialog.getByLabel('通过方式').selectOption('fly_over')
+    await dialog.getByLabel('报告要求').selectOption('on_request')
+    await dialog.getByLabel('注记', { exact: true }).fill('试验注记')
+    await page.setViewportSize({ width: 1024, height: 600 })
+    await expect(dialog.getByRole('button', { name: '确定', exact: true })).toBeInViewport()
+    await page.screenshot({ path: testInfo.outputPath('point-use-edit-1024x600.png') })
+    await dialog.getByRole('button', { name: '确定', exact: true }).click()
+    await expect(dialog).not.toBeVisible()
+    const row = page.getByRole('row').filter({ has: page.getByRole('radio', { name: '选择 TN806', exact: true }) })
+    await expect(row).toContainText('飞越')
+    await expect(row).toContainText('按要求报告')
+    await page.getByRole('region', { name: '程序用点表' }).getByRole('button', { name: '图面定位' }).click()
+    await page.screenshot({ path: testInfo.outputPath('point-use-symbol-1024x600.png') })
+    const after = await (await request.get(projectUrl)).json()
+    expect(after.datasets).toEqual(before.datasets)
+    expect(after.procedures[0].paths).toEqual(procedure.paths)
+    const scene = await (await request.get(`${api}/map`)).json()
+    expect(scene.procedure_points[procedure.id].find(point => point.id === use.id)).toMatchObject({ passing: 'fly_over', reporting: 'on_request', annotation: '试验注记' })
+    await page.getByRole('button', { name: '保存工程' }).click()
+    await expect(page.getByRole('status')).toHaveText('已保存')
+    await page.reload()
+    await openProcedure(page, '程序用点')
+    await expect(page.getByRole('cell', { name: '试验注记', exact: true })).toBeVisible()
+  } finally {
+    await request.put(url, { data: original })
+    await request.post(`${api}/project/save`, { data: {} })
+  }
 })

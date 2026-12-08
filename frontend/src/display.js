@@ -6,10 +6,7 @@ export const roles = {
   missed_target: '复飞终点',
 }
 export const passingNames = { fly_by: '旁切', fly_over: '飞越' }
-export const positionKinds = {
-  coordinate: '坐标', polar: '极坐标反算', relative: '相对位置',
-  bearing_distance_intersection: '方位 / 距离交会',
-}
+export const reportingNames = { compulsory: '强制报告', on_request: '按要求报告' }
 export const runwayRoles = { threshold: '入口', der: 'DER', physical_end: '物理端' }
 
 export function valueText(value) {
@@ -47,12 +44,13 @@ export function positionLabel(project, reference) {
 export function occurrenceRow(project, procedure, occurrence, index) {
   if (occurrence.anchor.kind === 'altitude_event') {
     return { id: occurrence.id, order: index + 1, name: '高度事件', role: '条件',
-      altitude: `≥ ${occurrence.anchor.altitude_m}`, speed: '—', passing: '—' }
+      altitude: `≥ ${occurrence.anchor.altitude_m}`, speed: '—', passing: '—', reporting: '—' }
   }
   const use = procedure.point_uses.find(item => item.id === occurrence.anchor.point_use_id)
   return {
     id: occurrence.id, order: index + 1, name: positionLabel(project, use.position_ref),
     role: roles[use.role] ?? use.role, altitude: altitudeText(use.constraints.altitude),
     speed: valueText(use.constraints.max_ias_kt), passing: passingNames[use.passing] ?? '—',
+    reporting: reportingNames[use.reporting] ?? '—',
   }
 }

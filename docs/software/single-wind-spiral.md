@@ -6,7 +6,14 @@
 
 构造依据是风标 [A1 单螺旋事件](../../recovered/A1-WindSpiral/evidence/_0089_0094.source.txt)原源码行 36313–36435，以及 [P7A5 曲线模型](../../recovered/GeometryPrimitives/WindSpiral.Recovered.cs)。本次重新实现纯 Python 计算，不加载原 DLL 或 CAD。
 
-基准起点 `S` 与方向点 `D` 确定起始边：`h = atan2(S.y-D.y, S.x-D.x)`，基圆圆心 `C = S - R(cos h, sin h)`。因此圆心位于 S 指向 D 的方向；这个方向不是入航切线方向。S 是零参数角、无外扩时的基圆起点；设置外扩、起角或偏流后，实际曲线首点可能不在 S。
+基准起点 `S` 与参考点 `D` 按明确的 `direction_mode` 确定构造方向，左转 s=+1、右转 s=−1：
+
+- `start_edge`：沿用风标起始边语义，`h = atan2(S.y-D.y, S.x-D.x)`，圆心在 S 指向 D 的方向。接口缺省采用此值，以保留此前已存对象的含义。
+- `inbound`：D→S 为入航方向，`h = atan2(S.y-D.y, S.x-D.x) − sπ/2`，圆心位于入航方向的转弯侧。界面新建默认采用此方式，字段显示“入航参考点”。
+
+两种方式均使用 `C = S − R(cos h, sin h)`。S 是零参数角、无外扩时的基圆起点；设置外扩、起角或偏流后，实际曲线首点可能不在 S。入航方式用于布置基圆，不把有风曲线当成标称航迹的切线延续。
+
+原本机 TN804 示例把 TN806 作为起始边方向点，却与 TN806→TN804 的标称入航航迹放在一起展示，导致基圆方向错开 90°。已将该示例明确改为 inbound；相同性能与转向下，两者基圆圆心重合。P7A5 曲线模型没有修改，也未据此宣称已完成保护区衔接。
 
 IAS、计算高度、ISA 温差、坡度与风速调用现有 `windmark.p793` 模型，得到半径 R、风半径 E 和偏流 δ。恢复模型及其 3°/s 上限的边界沿用[性能计算说明](../../backend/README.md#真空速与转弯性能)。风速必须明确填写，0 表示无风；本次没有自动估算风或向量时步模拟。
 
@@ -19,6 +26,14 @@ P(θ) = C + R(cos a, sin a) + q(cos(a−sδ), sin(a−sδ))
 ```
 
 本动作的 q≥0、0≤δ≤90°，向量形式与恢复公式等价，不需要截断 asin 输入。无风且无外扩时为半径 R 的圆；无风、有外扩时主曲线半径为 R+o，辅助基圆仍为 R。
+
+## 曲线形状的独立核对
+
+按 [ICAO 风效应培训资料](https://www.icao.int/sites/default/files/APAC/APAC-FPP/FPP%20Training/FPP%20Training%20in%202024/Pans-Ops%20Procedure%20Design%20Initial%20Course/Courseware/Day2-Wind-Effect.pdf)的风位移时间关系，并目视核对法国民航程序设计准则[3.3.2 与图 1.2.3.4](https://www2.ecologie.gouv.fr/sites/default/files/Recueil_criteres_procedures_vol_instruments.pdf#page=80)，独立检查曲线外包络，不仅比较恢复代码。
+
+对零外扩算例，静风圆上各参数角 θ 对应的风位移圆半径为 `wind_kt × 1852 / 3600 × θ / rate_deg_s`。检查软件曲线点到该圆心的距离等于这个半径，并用有限差分核对曲线切向与风位移半径垂直。左右转均覆盖 30°、60°、90°、120°、180°、270°；还核对 `120° + δ` 处切向确为入航方向转过 120°。本次样例未发现 P7A5 形状公式错误。
+
+在这一定义下，零参数角的曲线切向相对入航方向偏离 δ，不能强行把曲线起始切向旋转到入航方向后仍声称保留同一个基圆。当前示例用于核对单曲线；实际保护区起点还涉及定位容差、飞行技术容差及边界宽度，不把同基圆的示例当作完成的转弯保护区。风标帮助截图的风速单位为 km/h，工作区默认 kt，比较图形前须统一数值、单位和终角。
 
 ## 范围和辅助输出
 
@@ -49,7 +64,7 @@ P(θ) = C + R(cos a, sin a) + q(cos(a−sδ), sin(a−sδ))
 | 查询 | `GET /api/project`、`GET /api/map` | 工程对象、图面 `wind_spirals` |
 | 保存/重开 | 现有工程接口 | 保留输入与参数曲线，不隐式重算 |
 
-输入包含 `name`、`start`、`direction_point`、`ias_kt`、`altitude_m`、`isa_deviation_c`、`bank_deg`、`wind_kt`、`turn_direction`、`offset_m`、`start_angle_deg`、`end_angle_deg`、`start_add_drift`、`end_add_drift` 和 `output_options`。单位为 kt、m、deg、°C。后端完成计算和展示转换后才登记/替换；失败保留旧结果。
+输入包含 `name`、`start`、`direction_point`、`direction_mode`、`ias_kt`、`altitude_m`、`isa_deviation_c`、`bank_deg`、`wind_kt`、`turn_direction`、`offset_m`、`start_angle_deg`、`end_angle_deg`、`start_add_drift`、`end_add_drift` 和 `output_options`。单位为 kt、m、deg、°C。后端完成计算和展示转换后才登记/替换；失败保留旧结果。
 
 公共线、圆、圆弧放在 `model/geometry.py`；本方法类型、公式装配、引用装配、展示转换分别放在 `model/`、`methods/`、`execution/`、`spatial/`。前端复用 `PositionPicker.vue` 与 `useObjectDrafts.js`，各工具仍保留自己的具体表单和 API 调用，没有通用表单生成器或插件注册框架。
 
@@ -59,4 +74,4 @@ P(θ) = C + R(cos a, sin a) + q(cos(a−sδ), sin(a−sδ))
 
 参数正文与结果摘要在同一区域滚动，底部生成/更新、还原及删除按钮固定；单位、辅助图形可展开。方向点和基准起点的含义通过字段提示提供。修改显示“参数未应用”，原图与数值保留；地图拾取只填写当前槽位。切换绘制内容取消拾取、沿用共用条件并保留各自位置草稿；打开已有对象恢复该对象的输入。组件按专业方法分开，界面不要求每个组件有独立页面。
 
-四项后端检查覆盖独立几何期望、无风/外扩、左右镜像、短与反向采样、辅助输出、错误保留及保存重开；两项前端检查覆盖图面返回编辑、原位更新、辅助输出移除、显隐/缩放不重算、共用条件与独立位置草稿，以及三种客户区尺寸。测试分别在 `backend/tests/test_wind_spiral.py` 与 `frontend/tests/spiral.spec.js`，不启动 AutoCAD。
+六项后端检查覆盖独立几何期望、无风/外扩、左右镜像、入航基圆与标称转弯一致、风位移圆包络及出口切向、短与反向采样、辅助输出、错误保留及保存重开；两项前端检查覆盖入航输入、图面返回编辑、原位更新、辅助输出移除、显隐/缩放不重算、共用条件与独立位置草稿，以及三种客户区尺寸。测试分别在 `backend/tests/test_wind_spiral.py` 与 `frontend/tests/spiral.spec.js`，不启动 AutoCAD。

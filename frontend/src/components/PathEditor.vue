@@ -17,6 +17,7 @@ const columns = [
   { key: 'order', label: '序号', numeric: true }, { key: 'name', label: '点位 / 条件' },
   { key: 'role', label: '角色' }, { key: 'altitude', label: '高度 (m)' },
   { key: 'speed', label: '最大 IAS (kt)', numeric: true }, { key: 'passing', label: '通过方式' },
+  { key: 'reporting', label: '报告要求' },
 ]
 
 async function edit(method, suffix, body) {

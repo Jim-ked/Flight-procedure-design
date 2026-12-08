@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import DataTable from './DataTable.vue'
 import PositionDetails from './PositionDetails.vue'
-import { datasetNames, positionKinds, valueText } from '../display'
+import { datasetNames, valueText } from '../display'
 
 const props = defineProps({ kind: String, records: Array, selected: String })
 defineEmits(['select', 'locate'])
@@ -19,7 +19,7 @@ const columns = {
     { key: 'ident', label: '编号' }, { key: 'name', label: '名称' },
     { key: 'top_elevation_m', label: '顶标高 (m)', numeric: true }, ...coordinates,
   ],
-  fixes: [{ key: 'label', label: '点名' }, ...coordinates, { key: 'basis', label: '定位依据' }],
+  fixes: [{ key: 'label', label: '点名' }, ...coordinates],
   runways: [
     { key: 'name', label: '跑道' }, { key: 'length_m', label: '长度 (m)', numeric: true },
     { key: 'width_m', label: '宽度 (m)', numeric: true }, { key: 'directionsText', label: '方向' },
@@ -34,7 +34,6 @@ const rows = computed(() => props.records.map(record => ({
   ...record,
   latitude: record.position?.latitude_deg,
   longitude: record.position?.longitude_deg,
-  basis: record.position && positionKinds[record.position.definition.kind],
   directionsText: record.directions?.map(direction => direction.designator).join(' / '),
   frequencyText: record.frequency && `${record.frequency.value} ${record.frequency.unit}`,
 })).filter(row => columns.some(column => String(row[column.key] ?? '').toLowerCase().includes(query.value.trim().toLowerCase())))

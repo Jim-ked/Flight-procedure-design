@@ -1,11 +1,8 @@
 from pathlib import Path
-from typing import Literal
-
-from pydantic import Field
 
 from fpd.model.base import Model
 from fpd.model.data import PositionRef
-from fpd.model.procedure import AltitudeEvent, Constraints
+from fpd.model.procedure import AltitudeEvent, PointUseProperties
 
 
 class OpenProject(Model):
@@ -16,15 +13,9 @@ class SaveProject(Model):
     path: Path | None = None
 
 
-class PointUseInput(Model):
-    role: str
-    passing: Literal["fly_by", "fly_over"] | None = None
-    constraints: Constraints = Field(default_factory=Constraints)
-
-
 class AddPoint(Model):
     position_ref: PositionRef
-    use: PointUseInput
+    use: PointUseProperties
     after_occurrence_id: str | None = None
 
 

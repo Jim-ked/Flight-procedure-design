@@ -26,25 +26,38 @@ const resolution = ref(1)
 let map, observer, highlight
 let drawingLayers = []
 
+function pointMarkers(feature, stroke, color) {
+  const white = new Fill({ color: '#ffffff' })
+  const circle = radius => new Circle({ radius, fill: white, stroke, declutterMode: 'none' })
+  const dataset = feature.get('dataset')
+  if (dataset === 'procedure_points' && feature.get('reference').kind === 'fix') {
+    const passing = feature.get('passing'), reporting = feature.get('reporting')
+    if (!reporting) return [circle(3)]
+    const fill = reporting === 'compulsory' ? new Fill({ color }) : white
+    if (!passing) return [new RegularShape({ points: 3, radius: 7, fill, stroke, declutterMode: 'none' })]
+    const star = new RegularShape({ points: 4, radius: 8, radius2: 4.7, fill, stroke, declutterMode: 'none' })
+    return [...(passing === 'fly_over' ? [circle(10)] : []), star, circle(4.2)]
+  }
+  if (dataset === 'obstacles') return [new RegularShape({ points: 3, radius: 5, fill: white, stroke, declutterMode: 'none' })]
+  return [circle(dataset === 'navaids' || dataset === 'airport' ? 5 : 3)]
+}
+
 function style(feature, selected = false) {
   const config = props.settings.layers[feature.get('layerId')]
   const color = selected ? '#d88119' : config.color
   const stroke = new Stroke({ color, width: selected ? 2.5 : 1.4 })
-  const fill = new Fill({ color: '#ffffff' })
-  const dataset = feature.get('dataset')
-  const marker = dataset === 'obstacles'
-    ? new RegularShape({ points: 3, radius: 5, fill, stroke, declutterMode: 'none' })
-    : dataset === 'navaids' || dataset === 'airport'
-      ? new Circle({ radius: 5, fill, stroke, declutterMode: 'none' })
-      : new RegularShape({ points: 4, radius: 5, fill, stroke, declutterMode: 'none' })
-  const label = config.labels && resolution.value < 100 ? feature.get('label') : ''
-  const main = new Style({ image: marker, stroke, fill: new Fill({ color: color + '40' }),
-    text: new Text({ text: label, font: '12px "Microsoft YaHei", sans-serif', offsetY: -14,
+  const markers = pointMarkers(feature, stroke, color)
+  const label = config.labels && resolution.value < 100 ? [feature.get('label'), feature.get('annotation')].filter(Boolean).join('\n') : ''
+  const main = new Style({ image: markers.at(-1), stroke, fill: new Fill({ color: color + '40' }),
+    text: new Text({ text: label, font: '12px "Microsoft YaHei", sans-serif', offsetY: feature.get('annotation') ? -28 : -18,
       fill: new Fill({ color: '#344956' }), stroke: new Stroke({ color: '#fff', width: 3 }) }),
     geometry: feature.get('mainGeometry') || feature.getGeometry(),
   })
   const auxiliary = feature.get('auxGeometry')
-  return auxiliary ? [new Style({ geometry: auxiliary, stroke: new Stroke({ color, width: 1, lineDash: [5, 4] }) }), main] : main
+  return [
+    ...(auxiliary ? [new Style({ geometry: auxiliary, stroke: new Stroke({ color, width: 1, lineDash: [5, 4] }) })] : []),
+    ...markers.slice(0, -1).map(image => new Style({ image })), main,
+  ]
 }
 function rebuild() {
   if (!map) return
@@ -62,6 +75,7 @@ function rebuild() {
         geometry = new MultiLineString([item.coordinates, ...lines])
       } else geometry = new Point(item.xy)
       return new Feature({ geometry, mainGeometry, auxGeometry, id: item.id, label: item.label,
+        passing: item.passing, reporting: item.reporting, annotation: item.annotation,
         reference: item.reference, dataset: definition.dataset, layerId: definition.id })
     })
     const layer = new VectorLayer({ source: new VectorSource({ features, wrapX: false }), declutter: true,

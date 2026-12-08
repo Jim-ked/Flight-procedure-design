@@ -6,7 +6,7 @@ from fpd.execution.workspace import Workspace
 from fpd.model.base import Model
 from fpd.model.map import MapScene, MapUsePoint
 from fpd.model.map_view import MapViewSettings
-from fpd.model.procedure import PointUse, ProcedurePath, SegmentRef, UseAnchor
+from fpd.model.procedure import PointUse, PointUseProperties, ProcedurePath, SegmentRef, UseAnchor
 from fpd.model.project import Project
 from fpd.procedures.paths import segments
 
@@ -14,6 +14,11 @@ from fpd.procedures.paths import segments
 class PathState(Model):
     path: ProcedurePath
     point_uses: list[PointUse]
+    map_points: list[MapUsePoint]
+
+
+class PointUseState(Model):
+    point_use: PointUse
     map_points: list[MapUsePoint]
 
 
@@ -63,6 +68,16 @@ def create_router(workspace: Workspace) -> APIRouter:
     async def get_path(procedure_id: str, path_id: str) -> PathState:
         return path_state(procedure_id, path_id)
 
+    @router.put("/procedures/{procedure_id}/point-uses/{point_use_id}")
+    async def update_point_use(
+        procedure_id: str, point_use_id: str, request: PointUseProperties
+    ) -> PointUseState:
+        use = workspace.update_point_use(procedure_id, point_use_id, request)
+        return PointUseState(
+            point_use=use,
+            map_points=procedure_points(workspace.project, workspace.procedure(procedure_id)),
+        )
+
     @router.get("/procedures/{procedure_id}/paths/{path_id}/segments")
     async def get_segments(procedure_id: str, path_id: str) -> list[SegmentRef]:
         return segments(workspace.path(procedure_id, path_id))
@@ -78,6 +93,8 @@ def create_router(workspace: Workspace) -> APIRouter:
                 request.use.constraints,
                 request.use.passing,
                 request.after_occurrence_id,
+                request.use.reporting,
+                request.use.annotation,
             )
         else:
             workspace.add_event(procedure_id, path_id, request.event, request.after_occurrence_id)

@@ -29,6 +29,9 @@ class MapRunway(Model):
 
 class MapUsePoint(MapPoint):
     reference: PositionRef
+    passing: Literal["fly_by", "fly_over"] | None = None
+    reporting: Literal["compulsory", "on_request"] | None = None
+    annotation: str = ""
 
 
 class MapCurve(Model):
