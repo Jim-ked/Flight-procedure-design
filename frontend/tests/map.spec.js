@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { api, openWind, openProcedure, showContents } from './workspace'
+import { api, openWind, openProcedure, showContents, pointCheckbox } from './workspace'
 
 const canvas = page => page.locator('.map-canvas')
 const resolution = async page => Number(await canvas(page).getAttribute('data-resolution'))
@@ -76,7 +76,7 @@ test('工程与程序独立保存图层和视域，程序用点能直接送入�
     await openWind(page, '标称航迹')
     const form = page.getByRole('region', { name: '风螺旋工具', exact: true })
     await form.getByRole('button', { name: '图面选取起点', exact: true }).click()
-    await page.getByRole('region', { name: '程序用点表' }).getByRole('radio', { name: '选择 TN806', exact: true }).check()
+    await pointCheckbox(page, 'TN806').check()
     await expect(form.getByLabel('起点', { exact: true }).locator('option:checked')).toHaveText('TN806')
     await showContents(page, '图层')
     const fixes = page.getByRole('checkbox', { name: '定位点图层', exact: true })

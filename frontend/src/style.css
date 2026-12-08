@@ -21,12 +21,6 @@ h2 { font-size: 13px; } h3,h4 { font-size: 12px; }
 .titlebar strong { font-weight: 500; }
 .titlebar button { padding: 2px 6px; border: 0; background: transparent; }
 .save-status { margin-left: auto; font-size: 11px; color: #536679; }
-.workspace-toolbar { display: flex; height: 42px; flex-shrink: 0; align-items: center; gap: 12px; padding: 5px 10px; border-bottom: 1px solid var(--line); background: linear-gradient(#fff,#f4f6f9); }
-.command-group { display: flex; gap: 4px; }
-.command-group + .command-group { border-left: 1px solid var(--line); padding-left: 12px; }
-.command-group button { display: flex; align-items: center; gap: 6px; border-color: transparent; background: transparent; font-size: 12px; }
-.command-group button[aria-pressed=true] { background: #e5f0fd; border-color: #b7cde6; }
-.command-group .ui-icon { color: #1868bd; }
 .desktop-panes { flex: 1; min-height: 0; }
 .desktop-panes.left-closed > .splitpanes__splitter:nth-child(2),
 .desktop-panes.right-closed > .splitpanes__splitter:nth-last-child(2) { display: none; }

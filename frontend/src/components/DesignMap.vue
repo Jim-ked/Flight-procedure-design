@@ -90,7 +90,7 @@ function rebuild() {
 }
 function selectedFeatures(selection) {
   return drawingLayers.flatMap(layer => layer.getVisible() ? layer.getSource().getFeatures().filter(feature =>
-    feature.get('dataset') === selection?.dataset && feature.get('id') === selection?.id) : [])
+    feature.get('dataset') === selection?.dataset && (selection.ids ? selection.ids.includes(feature.get('id')) : feature.get('id') === selection.id)) : [])
 }
 function selectFeature() {
   if (!highlight) return
@@ -138,8 +138,11 @@ watch(() => props.settings.layers, () => {
 }, { deep: true })
 watch(() => props.focusRequest, request => {
   if (!map || !request) return
-  const feature = selectedFeatures(request)[0]
-  if (feature) map.getView().fit(buffer(feature.getGeometry().getExtent(), 600), { padding: [35, 40, 35, 40] })
+  const features = selectedFeatures(request)
+  if (!features.length) return
+  const extent = createEmpty()
+  for (const feature of features) extend(extent, feature.getGeometry().getExtent())
+  map.getView().fit(buffer(extent, 600), { padding: [35, 40, 35, 40] })
 })
 onMounted(() => {
   const projection = new Projection({ code: props.scene.frame.id, units: 'm', getPointResolution: value => value })
@@ -168,7 +171,7 @@ defineExpose({ fitAll, fitAirport, fitLayer, getCamera })
 <template>
   <section class="design-map" aria-label="设计图面">
     <div class="map-container">
-      <div ref="target" class="map-canvas" tabindex="0" aria-label="地图，可拖动平移和滚轮缩放" :data-resolution="resolution" />
+      <div ref="target" class="map-canvas" tabindex="0" aria-label="地图，可拖动平移和滚轮缩放" :data-resolution="resolution" :data-selected-count="selection?.ids?.length ?? (selection ? 1 : 0)" />
       <div class="north-arrow" aria-hidden="true">N<span>↑</span></div>
     </div>
     <footer class="map-footer"><span>ARP 局部平面 · m</span><span>{{ cursor }}</span></footer>
