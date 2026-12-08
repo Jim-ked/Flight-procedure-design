@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 
 from fpd.api.catalog import create_catalog_router
 from fpd.api.coordinates import create_coordinate_router
+from fpd.api.legs import create_leg_router
 from fpd.api.nominal import create_nominal_router
 from fpd.api.performance import router as performance_router
 from fpd.api.project_files import create_project_file_router
@@ -17,6 +18,7 @@ from fpd.methods.performance import PerformanceInputError
 from fpd.methods.wind_spiral import SpiralInputError
 from fpd.model.base import MissingObject
 from fpd.model.project import Project
+from fpd.procedures.legs import InvalidLegEdit
 from fpd.procedures.paths import InvalidPathEdit
 from fpd.projects.references import ResultReferenceError
 
@@ -26,6 +28,7 @@ def create_app(project: Project | None = None, file_path: Path | None = None) ->
     workspace = Workspace(project, file_path)
     app.include_router(create_router(workspace))
     app.include_router(create_catalog_router(workspace))
+    app.include_router(create_leg_router(workspace))
     app.include_router(create_project_file_router(workspace))
     app.include_router(create_nominal_router(workspace))
     app.include_router(create_spiral_router(workspace))
@@ -46,13 +49,14 @@ def create_app(project: Project | None = None, file_path: Path | None = None) ->
     async def missing_object(request: Request, error: MissingObject) -> JSONResponse:
         return JSONResponse(status_code=404, content={"detail": str(error)})
 
+    @app.exception_handler(InvalidLegEdit)
     @app.exception_handler(InvalidPathEdit)
     @app.exception_handler(ResultReferenceError)
     @app.exception_handler(NominalInputError)
     @app.exception_handler(SpiralInputError)
     async def invalid_edit(
         request: Request,
-        error: InvalidPathEdit | ResultReferenceError | NominalInputError | SpiralInputError,
+        error: InvalidLegEdit | InvalidPathEdit | ResultReferenceError | NominalInputError | SpiralInputError,
     ) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": str(error)})
 
