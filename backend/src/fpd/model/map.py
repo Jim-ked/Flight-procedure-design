@@ -1,0 +1,33 @@
+from typing import Literal
+
+from fpd.model.base import Model
+
+XY = tuple[float, float]
+
+
+class DisplayFrame(Model):
+    id: str = "arp-aeqd"
+    proj_definition: str
+    unit: Literal["m"] = "m"
+    datum_assumption: str = "WGS84 for development; source datum not confirmed"
+
+
+class MapPoint(Model):
+    id: str
+    label: str
+    xy: XY
+
+
+class MapRunway(Model):
+    id: str
+    label: str
+    ring: list[XY]
+
+
+class MapScene(Model):
+    frame: DisplayFrame
+    arp: MapPoint
+    obstacles: list[MapPoint]
+    fixes: list[MapPoint]
+    navaids: list[MapPoint]
+    runways: list[MapRunway]

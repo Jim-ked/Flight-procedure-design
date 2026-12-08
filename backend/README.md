@@ -32,6 +32,7 @@ python -m venv .venv
 | 操作 | 路由 |
 | --- | --- |
 | 读取当前工程及四类数据 | `GET /api/project` |
+| 取得基础数据的米制展示几何 | `GET /api/map` |
 | 打开、保存或另存 | `POST /api/project/open`、`POST /api/project/save` |
 | 查看路径及其使用的点定义 | `GET /api/procedures/{procedure_id}/paths/{path_id}` |
 | 查看相邻出现组成的航段引用 | 上述路径下 `GET /segments` |
@@ -66,9 +67,21 @@ python -m venv .venv
 | `procedures/paths.py` | 点出现、复用、重排与删除 |
 | `execution/workspace.py` | 一个工程的操作入口 |
 | `api/`、`app.py` | 请求类型、路由和服务组装 |
-| `tests/` | 独立的小型算例和 9 项行为检查 |
+| `spatial/local_frame.py` | ARP 局部展示坐标转换 |
+| `execution/map_scene.py` | 基础点、跑道轮廓与记录身份的图面装配 |
+| `tests/` | 独立的小型算例和 12 项行为检查 |
 
 当前 Project 只保存已经实现的字段，不给设计对象、图层和计算结果建立空实现。[总体规格](../docs/software/data-contracts.md)描述后续接口范围；当前可调用内容以本页及生成的 OpenAPI 为准。
+
+## 图面与坐标
+
+`GET /api/map` 返回一个 `MapScene`：`frame` 明确投影定义与米单位；`arp`、`obstacles`、`fixes`、`navaids` 返回 `id + label + xy`；`runways` 返回 `id + label + ring`。响应内所有几何共用该 frame，ID 对应原始基础记录。它是本机展示接口，不作为经纬度 GeoJSON 导出。
+
+本轮采用 ARP 为中心的椭球方位等距投影（AEQD）。pyproj 使用 `always_xy=True`，输入经度、纬度，输出东、北坐标，未改写源位置。WGS84 是本次 ZWTN 开发展示的明确假定，资料中的原始大地基准仍保持未确认。跑道轮廓使用已保存物理端位置及宽度；像素描边只是显示样式。[pyproj 轴序](https://pyproj4.github.io/pyproj/stable/api/transformer.html)、[PROJ AEQD](https://proj.org/en/stable/operations/projections/aeqd.html)
+
+本机 ZWTN 的 163 个原始位置核对结果：最远约 396.76 km；采样位置的最大局部尺度偏差约 646.42 ppm（0.646 m/km）；正反算最大数值差约 2.14×10⁻¹⁴ 度。正反算数值差不代表源资料精度，也不表示两点间平面距离没有投影变形。因此该框架当前用于展示；专业计算接入时另按方法范围确定计算框架与距离含义，不直接将展示距离作为大地距离。
+
+图面请求不会创建工程对象或修改文件；缩放、平移、选择、显隐和标注均由前端处理，不重复请求展示几何。程序路径没有连线冒充标称航迹，高度事件仍无计算位置。
 
 ## 检查
 

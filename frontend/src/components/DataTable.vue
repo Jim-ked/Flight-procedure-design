@@ -1,12 +1,19 @@
 <script setup>
+import { nextTick, ref, watch } from 'vue'
 import { valueText } from '../display'
 
-defineProps({ columns: Array, rows: Array, selected: String, sortKey: String, descending: Boolean })
+const props = defineProps({ columns: Array, rows: Array, selected: String, sortKey: String, descending: Boolean })
 defineEmits(['select', 'sort'])
+const container = ref(null)
+watch([() => props.selected, () => props.rows], async () => {
+  await nextTick()
+  const row = container.value.querySelector('tr.selected')
+  if (row) container.value.scrollTop = Math.max(0, row.offsetTop - 38)
+}, { immediate: true })
 </script>
 
 <template>
-  <div class="table-scroll">
+  <div ref="container" class="table-scroll">
     <table>
       <thead><tr>
         <th class="select-cell"><span class="sr-only">选择</span></th>

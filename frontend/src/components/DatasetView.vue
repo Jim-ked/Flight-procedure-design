@@ -4,9 +4,9 @@ import DataTable from './DataTable.vue'
 import PositionDetails from './PositionDetails.vue'
 import { datasetNames, positionKinds, valueText } from '../display'
 
-const props = defineProps({ kind: String, records: Array })
+const props = defineProps({ kind: String, records: Array, selected: String })
+defineEmits(['select', 'locate'])
 const query = ref('')
-const selected = ref(null)
 const sortKey = ref({ obstacles: 'ident', fixes: 'label', runways: 'name', navaids: 'ident' }[props.kind])
 const descending = ref(false)
 const detailsOpen = ref(true)
@@ -44,7 +44,8 @@ const rows = computed(() => props.records.map(record => ({
       ? first - second : String(first ?? '').localeCompare(String(second ?? ''), 'zh-CN', { numeric: true })
     return descending.value ? -order : order
   }))
-const record = computed(() => rows.value.find(row => row.id === selected.value))
+const record = computed(() => props.records.find(row => row.id === props.selected))
+const selectedVisible = computed(() => rows.value.some(row => row.id === props.selected))
 
 function sort(key) {
   descending.value = sortKey.value === key && !descending.value
@@ -64,7 +65,8 @@ function runwayLocations(runway, direction) {
   <section class="workspace-view">
     <header class="view-heading">
       <div><p class="eyebrow">基础数据</p><h1>{{ datasetNames[kind] }} <span class="tag">只读</span></h1></div>
-      <button :aria-pressed="detailsOpen" @click="detailsOpen = !detailsOpen">属性</button>
+      <div class="view-actions"><button :disabled="!record" @click="$emit('locate', record.id)">图面定位</button>
+        <button :aria-pressed="detailsOpen" @click="detailsOpen = !detailsOpen">属性</button></div>
     </header>
     <div class="toolbar">
       <input v-model="query" class="search" type="search" :aria-label="`搜索${datasetNames[kind]}`" placeholder="搜索当前表" />
@@ -72,7 +74,7 @@ function runwayLocations(runway, direction) {
     </div>
     <div class="data-body" :class="{ 'with-details': detailsOpen }">
       <DataTable :columns="columns" :rows="rows" :selected="selected" :sort-key="sortKey"
-        :descending="descending" @select="selected = $event" @sort="sort" />
+        :descending="descending" @select="$emit('select', $event)" @sort="sort" />
       <aside v-if="detailsOpen" class="details" aria-label="记录属性">
         <template v-if="record">
           <h2>{{ record.label ?? record.name }}</h2>
@@ -109,6 +111,6 @@ function runwayLocations(runway, direction) {
         <p v-else class="muted empty-selection">未选中记录</p>
       </aside>
     </div>
-    <footer class="view-footer">{{ record ? `已选：${record.label ?? record.ident ?? record.name}` : '未选择' }}</footer>
+    <footer class="view-footer">{{ record ? `已选：${record.label ?? record.ident ?? record.name}` : '未选择' }}<span v-if="record && !selectedVisible"> · 不在筛选结果中</span></footer>
   </section>
 </template>
