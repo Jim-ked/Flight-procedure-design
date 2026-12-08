@@ -220,6 +220,7 @@ def import_zwtn(path: Path) -> Project:
                     published=_published(row, "id", "display_label", "position", "sources"),
                 )
                 for row in data["fixes"]
+                if any(source["file"] == "zwtn-01w.pdf" for source in row["sources"])
             ],
             obstacles=[
                 Obstacle(
