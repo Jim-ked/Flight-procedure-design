@@ -6,7 +6,7 @@ import ConstructionList from './ConstructionList.vue'
 import CatalogEditor from './CatalogEditor.vue'
 
 const props = defineProps({ project: Object, activeId: String, section: String, selection: Object, busy: Boolean })
-defineEmits(['dataset', 'view', 'path', 'object', 'catalog-updated', 'busy'])
+defineEmits(['dataset', 'view', 'path', 'legs', 'object', 'catalog-updated', 'busy'])
 const editor = ref(null)
 const projectTarget = computed(() => ({ kind: 'project', id: props.project.id, name: props.project.name }))
 const groups = computed(() => [
@@ -39,6 +39,7 @@ const target = procedure => ({ ...procedure, kind: 'procedure' })
           <button class="node-menu" :aria-label="group.name + ' 操作'" :disabled="busy" @click.stop.prevent="editor.openMenu($event, group)">…</button>
         </summary>
         <summary v-else>{{ group.name }}</summary>
+        <button v-if="group.id" class="tree-row" @click="$emit('legs', group.id)"><UiIcon name="table" />航图航段</button>
         <details v-for="procedure in group.procedures" :key="procedure.id" :open="procedure.paths.length > 0 || activeId === procedure.id" class="tree-nested">
           <summary @contextmenu="editor.openMenu($event, target(procedure))">
             <button class="node-label" :title="procedure.name" :aria-current="activeId === procedure.id ? 'page' : undefined"
@@ -46,6 +47,7 @@ const target = procedure => ({ ...procedure, kind: 'procedure' })
               @keydown.shift.f10.prevent="editor.openMenu($event, target(procedure))">{{ procedure.name }}</button>
             <button class="node-menu" :aria-label="procedure.name + ' 操作'" :disabled="busy" @click.stop.prevent="editor.openMenu($event, target(procedure))">…</button>
           </summary>
+          <button v-if="procedure.chart_id" class="tree-row" @click="$emit('legs', procedure.chart_id, procedure.id)"><UiIcon name="table" />程序航段</button>
           <button class="tree-row" @click="$emit('dataset', 'procedure_points', procedure.id)"><UiIcon name="point" />程序用点</button>
           <details v-if="procedure.paths.length" class="tree-section" open><summary>点序</summary>
             <button v-for="path in procedure.paths" :key="path.id" class="tree-row" @click="$emit('path', procedure.id, path.id)"><UiIcon name="curve" />{{ pathName(path) }}</button>

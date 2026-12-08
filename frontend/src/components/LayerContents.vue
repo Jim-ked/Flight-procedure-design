@@ -7,7 +7,7 @@ const emit = defineEmits(['changed', 'table', 'locate'])
 const groups = computed(() => [...new Set(props.layers.map(layer => layer.group))])
 const selectedId = ref(props.layers[0].id)
 const selected = computed(() => props.layers.find(layer => layer.id === selectedId.value))
-const hasTable = computed(() => selected.value.dataset in datasetNames || selected.value.dataset === 'procedure_points')
+const hasTable = computed(() => selected.value.dataset in datasetNames || ['procedure_points', 'leg_tracks'].includes(selected.value.dataset))
 watch(() => props.layers, layers => {
   if (!layers.some(layer => layer.id === selectedId.value)) selectedId.value = layers[0].id
 }, { flush: 'sync' })
@@ -28,7 +28,7 @@ const symbols = {
 <template>
   <section class="layer-contents" aria-label="图层目录">
     <div class="layer-toolbar">
-      <button :disabled="!hasTable" @click="emit('table', selected.dataset, selected.procedureId)"><UiIcon name="table" />属性表</button>
+      <button :disabled="!hasTable" @click="emit('table', selected.dataset, selected.procedureId, selected.chartId)"><UiIcon name="table" />属性表</button>
       <button :disabled="!selected.items.length" @click="emit('locate', selected.id)"><UiIcon name="locate" />图层定位</button>
     </div>
     <div class="layer-list">
