@@ -72,3 +72,5 @@ Git 提交记录保存开发过程；Release 面向用户说明可用功能与�
 数据与路径实现已有独立虚拟环境和必要测试；依赖版本随配置记录，按实际修改运行相关检查。当前开发包版本为 0.1.0.dev0，尚未创建发布标签或软件 Release。
 
 航段组织使用 `codex/shared-leg-references`，临时依赖 `codex/project-file-workflow`。本轮仅增加后端航段草稿、程序有序使用、独用复制及保存关系；不转换旧点序，不加入计算或前端入口。
+
+首个航段定义使用 `codex/geodesic-leg-definition`，临时依赖 `codex/shared-leg-references`，接入两位置间大地线的定义接口、数值与地图显示；尚不加入完整航段编辑表或转弯保护区。

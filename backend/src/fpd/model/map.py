@@ -47,7 +47,14 @@ class MapSpiral(MapCurve):
     end_edge: list[XY] | None
 
 
+class LegGeometry(MapCurve):
+    chart_id: str
+    distance_m: float
+    initial_true_bearing_deg: float
+
+
 class MapScene(Model):
+    leg_tracks: list[LegGeometry] = Field(default_factory=list)
     frame: DisplayFrame
     arp: MapPoint
     obstacles: list[MapPoint]

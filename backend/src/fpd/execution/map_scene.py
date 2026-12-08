@@ -2,6 +2,7 @@ from math import hypot
 
 from pyproj import Transformer
 
+from fpd.execution.legs import leg_geometry
 from fpd.model.base import find_by_id
 from fpd.model.data import Position, ResultPointRef, Runway
 from fpd.model.map import MapPoint, MapRunway, MapScene, MapUsePoint
@@ -64,6 +65,8 @@ def map_scene(project: Project) -> MapScene:
     data = project.datasets
     return MapScene(
         frame=frame.description,
+        leg_tracks=[leg_geometry(project, chart.id, leg.id, leg.name, leg.definition)
+                    for chart in project.charts for leg in chart.legs if leg.definition is not None],
         procedure_points={item.id: procedure_points(project, item) for item in project.procedures},
         wind_spirals=[display_spiral(spiral, frame.description) for spiral in project.wind_spirals],
         nominal_tracks=[display_track(turn, frame.description) for turn in project.nominal_turns],

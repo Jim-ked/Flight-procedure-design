@@ -13,6 +13,18 @@ export function workspaceLayers(project, scene, viewId) {
     if (turns.size) add(prefix + 'nominal_turns', '局部标称航迹', group, 'nominal_turns', scene.nominal_tracks.filter(item => turns.has(item.id)), '#007acc', visible)
     if (spirals.size) add(prefix + 'wind_spirals', '风螺旋构造', group, 'wind_spirals', scene.wind_spirals.filter(item => spirals.has(item.id)), '#8861b7', visible)
   }
+  const legTracks = scene.leg_tracks
+  if (chart) {
+    add('leg_tracks', '航段大地线', '航图绘图', 'leg_tracks', legTracks.filter(item => item.chart_id === chart.id), '#007acc')
+  } else if (procedures.length) {
+    const used = new Set(procedures[0].leg_uses.map(use => use.leg_id))
+    add('leg_tracks', '航段大地线', '程序绘图', 'leg_tracks', legTracks.filter(item => item.chart_id === procedures[0].chart_id && used.has(item.id)), '#007acc')
+  } else if (!viewId) {
+    for (const owner of project.charts) {
+      const tracks = legTracks.filter(item => item.chart_id === owner.id)
+      if (tracks.length) add(owner.id + ':leg_tracks', '航段大地线', owner.name, 'leg_tracks', tracks, '#007acc', false)
+    }
+  }
   for (const procedure of procedures) {
     const prefix = chart ? procedure.id + ':' : ''
     const group = chart ? procedure.name : '程序绘图'
