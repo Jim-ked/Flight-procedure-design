@@ -1,13 +1,21 @@
 from fastapi import APIRouter
 
 from fpd.api.catalog import Rename
-from fpd.execution.legs import leg_geometry
+from fpd.execution.legs import create_leg, edit_leg, leg_geometry
 from fpd.execution.workspace import ObjectInUseError, Workspace
 from fpd.model.base import Model, find_by_id
 from fpd.model.leg import GeodesicLegDefinition
 from fpd.model.map import LegGeometry
 from fpd.model.procedure import FlightLeg, LegUse
 from fpd.procedures import legs
+
+
+class CreateLeg(Rename):
+    definition: GeodesicLegDefinition | None = None
+
+
+class EditLeg(Rename):
+    definition: GeodesicLegDefinition
 
 
 class ReferenceLeg(Model):
@@ -29,6 +37,10 @@ class LegState(Model):
     geometry: LegGeometry | None = None
 
 
+class CreatedLegState(LegState):
+    use: LegUse
+
+
 def create_leg_router(workspace: Workspace) -> APIRouter:
     router = APIRouter(prefix="/api")
 
@@ -48,9 +60,23 @@ def create_leg_router(workspace: Workspace) -> APIRouter:
         return [state(chart_id, leg.id) for leg in workspace.chart(chart_id).legs]
 
     @router.post("/charts/{chart_id}/legs", status_code=201)
-    async def add_leg(chart_id: str, request: Rename) -> LegState:
-        leg = legs.add_leg(workspace.chart(chart_id), request.name)
+    async def add_leg(chart_id: str, request: CreateLeg) -> LegState:
+        leg = create_leg(workspace.project, workspace.chart(chart_id), request.name, request.definition)
         return state(chart_id, leg.id)
+
+    @router.post("/procedures/{procedure_id}/legs", status_code=201)
+    async def create_for_procedure(procedure_id: str, request: CreateLeg) -> CreatedLegState:
+        procedure = workspace.procedure(procedure_id)
+        chart = legs.chart_for(workspace.project, procedure)
+        leg = create_leg(workspace.project, chart, request.name, request.definition)
+        use = legs.append_use(workspace.project, procedure, leg.id)
+        return CreatedLegState(**state(chart.id, leg.id).model_dump(), use=use)
+
+    @router.put("/charts/{chart_id}/legs/{leg_id}")
+    async def update_leg(chart_id: str, leg_id: str, request: EditLeg) -> LegState:
+        leg = find_by_id(workspace.chart(chart_id).legs, leg_id)
+        edit_leg(workspace.project, chart_id, leg, request.name, request.definition)
+        return state(chart_id, leg_id)
 
     @router.patch("/charts/{chart_id}/legs/{leg_id}")
     async def rename_leg(chart_id: str, leg_id: str, request: Rename) -> LegState:

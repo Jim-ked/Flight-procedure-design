@@ -43,7 +43,7 @@ test('手工命名、航图程序管理、右键与保存重开', async ({ page,
     await page.keyboard.press('F2')
     await dialog.getByLabel('名称', { exact: true }).fill('重命名的程序')
     await dialog.getByRole('button', { name: '确定', exact: true }).click()
-    await expect(page.getByRole('navigation', { name: '表格标签' }).getByRole('button', { name: '重命名的程序 · 用点', exact: true })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: '表格标签' }).getByRole('button', { name: '重命名的程序 · 航段', exact: true })).toBeVisible()
     await page.setViewportSize({ width: 1024, height: 600 })
     await expect(page.getByRole('navigation', { name: '图面标签' }).getByRole('button', { name: '重命名的程序', exact: true })).toBeInViewport()
     await tree.getByTitle(chartName, { exact: true }).click({ button: 'right' })

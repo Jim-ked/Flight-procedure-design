@@ -6,7 +6,7 @@ import ConstructionList from './ConstructionList.vue'
 import CatalogEditor from './CatalogEditor.vue'
 
 const props = defineProps({ project: Object, activeId: String, section: String, selection: Object, busy: Boolean })
-defineEmits(['dataset', 'view', 'path', 'legs', 'object', 'catalog-updated', 'busy'])
+defineEmits(['dataset', 'view', 'path', 'object', 'catalog-updated', 'busy'])
 const editor = ref(null)
 const projectTarget = computed(() => ({ kind: 'project', id: props.project.id, name: props.project.name }))
 const groups = computed(() => [
@@ -14,7 +14,6 @@ const groups = computed(() => [
   ...(props.project.procedures.some(p => !p.chart_id) ? [{ id: null, name: '未归入航图', procedures: props.project.procedures.filter(p => !p.chart_id) }] : []),
 ])
 const activeProcedure = computed(() => props.project.procedures.find(p => p.id === props.activeId))
-const activeChart = computed(() => props.project.charts.find(c => c.id === (activeProcedure.value?.chart_id ?? props.activeId)))
 const target = procedure => ({ ...procedure, kind: 'procedure' })
 </script>
 <template>
@@ -34,7 +33,6 @@ const target = procedure => ({ ...procedure, kind: 'procedure' })
     <template v-if="section === 'procedure'">
       <div class="catalog-toolbar" aria-label="当前对象操作">
         <button :disabled="busy" @click="editor.edit('addChart', projectTarget)">＋ 航图</button>
-        <button :disabled="!activeChart" @click="$emit('legs', activeChart.id, activeProcedure?.id)">航段</button>
         <button :disabled="!activeProcedure" @click="$emit('dataset', 'procedure_points', activeProcedure.id)">用点</button>
         <select v-if="activeProcedure?.paths.length" aria-label="点序" value=""
           @change="$emit('path', activeProcedure.id, $event.target.value); $event.target.value = ''">

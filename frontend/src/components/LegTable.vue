@@ -12,7 +12,7 @@ const chart = computed(() => props.project.charts.find(c => c.id === (owner.valu
 const grid = shallowRef(null)
 const selectedId = ref(null), mode = ref(null), dialog = ref(null), menu = ref(null), menuElement = ref(null)
 const name = ref(''), referenceId = ref(''), start = ref(''), end = ref(''), error = ref('')
-const titles = { add: '新建航段', reference: '引用已有航段', rename: '重命名航段', define: '大地线定义', independent: '复制为独用', remove: '删除航段', detach: '移除本次使用', clear: '清除航段定义' }
+const titles = { add: '新建航段', reference: '引用已有航段', rename: '重命名航段', define: '编辑航段', independent: '复制为独用', remove: '删除航段', detach: '移除本次使用', clear: '清除航段定义' }
 const users = legId => props.project.procedures.filter(p => p.chart_id === chart.value.id && p.leg_uses.some(u => u.leg_id === legId)).map(p => p.name)
 const rows = computed(() => {
   if (!chart.value) return []
@@ -20,7 +20,7 @@ const rows = computed(() => {
   return items.map(({ id, leg, order }) => {
     const geometry = props.scene.leg_tracks.find(t => t.chart_id === chart.value.id && t.id === leg.id)
     return { id, leg, order, name: leg.name, start: leg.definition ? positionLabel(props.project, leg.definition.start) : '—',
-      end: leg.definition ? positionLabel(props.project, leg.definition.end) : '—', type: leg.definition ? '大地线' : '未定义',
+      end: leg.definition ? positionLabel(props.project, leg.definition.end) : '—',
       distance: geometry?.distance_m, bearing: geometry?.initial_true_bearing_deg, users: users(leg.id).join('、') || '未引用' }
   })
 })
@@ -31,10 +31,10 @@ watch(() => props.selection, selection => {
 }, { immediate: true })
 const selectedIndex = computed(() => rows.value.findIndex(r => r.id === selectedId.value))
 const columns = computed(() => [
-  ...(owner.value ? [{ field: 'order', headerName: '顺序', width: 58, pinned: 'left' }] : []),
-  { field: 'name', headerName: '名称', width: 150, pinned: 'left' },
-  { field: 'type', headerName: '定义', width: 82 }, { field: 'start', headerName: '起点', width: 130 },
-  { field: 'end', headerName: '终点', width: 130 },
+  ...(owner.value ? [{ field: 'order', headerName: '顺序', width: 50, pinned: 'left' }] : []),
+  { field: 'name', headerName: '名称', width: 130, pinned: 'left', valueFormatter: p => p.data.leg.definition ? p.value : p.value + '（未定义）' },
+  { field: 'start', headerName: '起点', width: 100 },
+  { field: 'end', headerName: '终点', width: 100 },
   { field: 'distance', headerName: '距离 (m)', width: 110, cellClass: 'numeric', valueFormatter: p => p.value == null ? '—' : p.value.toFixed(2) },
   { field: 'bearing', headerName: '起始真航向 (°)', width: 130, cellClass: 'numeric', valueFormatter: p => p.value == null ? '—' : p.value.toFixed(3) },
   { field: 'users', headerName: '使用程序', width: 180 },
@@ -51,7 +51,7 @@ const endpoints = computed(() => {
     group('跑道位置', data.runways.flatMap(r => r.directions.flatMap(d => Object.keys(runwayRoles).map(role => ({ kind: 'runway', id: r.id, direction_id: d.id, role }))))) ]
 })
 const actions = computed(() => [
-  { id: 'define', label: '编辑大地线…' }, { id: 'rename', label: '重命名…' },
+  { id: 'define', label: '编辑航段…' },
   ...(owner.value ? [{ id: 'independent', label: '复制为独用…' }, { id: 'detach', label: '移除本次使用…' }] : [{ id: 'remove', label: '删除航段…' }]),
   { id: 'clear', label: '清除定义…', disabled: !selected.value?.leg.definition },
 ])
@@ -72,11 +72,13 @@ async function openMenu(event) {
 }
 async function edit(action) {
   if (props.busy) return
-  menu.value = null; error.value = ''; mode.value = action
-  name.value = action === 'rename' ? selected.value.leg.name : ''
+  menu.value = null; error.value = ''
+  if (action === 'detach') return apply(action, 'DELETE', '/procedures/' + encodeURIComponent(owner.value.id) + '/leg-uses/' + encodeURIComponent(selectedId.value))
+  mode.value = action
+  name.value = ['rename', 'define'].includes(action) ? selected.value.leg.name : ''
   referenceId.value = ''
-  start.value = selected.value?.leg.definition ? JSON.stringify(selected.value.leg.definition.start) : ''
-  end.value = selected.value?.leg.definition ? JSON.stringify(selected.value.leg.definition.end) : ''
+  start.value = action === 'define' && selected.value?.leg.definition ? JSON.stringify(selected.value.leg.definition.start) : ''
+  end.value = action === 'define' && selected.value?.leg.definition ? JSON.stringify(selected.value.leg.definition.end) : ''
   await nextTick(); dialog.value.showModal()
 }
 function close() { if (!props.busy) { mode.value = null; error.value = '' } }
@@ -88,7 +90,7 @@ async function apply(action, method, suffix, body) {
     const state = await request(suffix, method, body)
     emit('updated', { ...change, state })
     mode.value = null
-    if (action === 'add') selectedId.value = state.leg.id
+    if (action === 'add') selectedId.value = state.use?.id ?? state.leg.id
     if (action === 'reference') selectedId.value = state.id
     if (['remove', 'detach'].includes(action)) selectedId.value = null
   } catch (failure) { error.value = failure.message }
@@ -99,10 +101,11 @@ function submit() {
   const leg = base + '/' + encodeURIComponent(selected.value?.leg.id)
   const uses = '/procedures/' + encodeURIComponent(owner.value?.id) + '/leg-uses'
   const action = mode.value
-  if (action === 'add') return apply(action, 'POST', base, { name: name.value })
+  if (action === 'add') return apply(action, 'POST', owner.value ? '/procedures/' + encodeURIComponent(owner.value.id) + '/legs' : base,
+    { name: name.value, definition: { kind: 'geodesic', start: JSON.parse(start.value), end: JSON.parse(end.value) } })
   if (action === 'reference') return apply(action, 'POST', uses, { leg_id: referenceId.value })
   if (action === 'rename') return apply(action, 'PATCH', leg, { name: name.value })
-  if (action === 'define') return apply(action, 'PUT', leg + '/definition', { kind: 'geodesic', start: JSON.parse(start.value), end: JSON.parse(end.value) })
+  if (action === 'define') return apply(action, 'PUT', leg, { name: name.value, definition: { kind: 'geodesic', start: JSON.parse(start.value), end: JSON.parse(end.value) } })
   if (action === 'independent') return apply(action, 'POST', uses + '/' + encodeURIComponent(selectedId.value) + '/independent', { name: name.value })
   return apply(action, 'DELETE', action === 'detach' ? uses + '/' + encodeURIComponent(selectedId.value) : leg + (action === 'clear' ? '/definition' : ''))
 }
@@ -117,8 +120,9 @@ function move(offset) {
 <template>
   <section class="workspace-view leg-table" :aria-label="owner ? '程序航段表' : '航图航段表'">
     <div class="attribute-tools">
-      <button :disabled="busy" @click="edit(owner ? 'reference' : 'add')">{{ owner ? '引用航段' : '新建航段' }}</button>
-      <button :disabled="busy || !selected" @click="edit('define')">定义</button>
+      <button :disabled="busy" @click="edit('add')">新建</button>
+      <button v-if="owner" :disabled="busy" @click="edit('reference')">引用已有</button>
+      <button :disabled="busy || !selected" @click="edit('define')">编辑</button>
       <button :disabled="!selected?.leg.definition" @click="$emit('locate', selected.leg.id)">定位</button>
       <template v-if="owner"><span class="tool-divider" />
         <button :disabled="busy || selectedIndex <= 0" @click="move(-1)">上移</button>
@@ -145,11 +149,11 @@ function move(offset) {
         <form @submit.prevent="submit">
           <header class="dialog-header"><h2>{{ titles[mode] }}</h2></header>
           <div class="dialog-body">
-            <label v-if="['add', 'rename', 'independent'].includes(mode)">名称<input v-model="name" required :disabled="busy" /></label>
-            <label v-else-if="mode === 'reference'">航段<select aria-label="航段" v-model="referenceId" required :disabled="busy">
+            <label v-if="['add', 'define', 'rename', 'independent'].includes(mode)">名称<input v-model="name" required :disabled="busy" /></label>
+            <label v-if="mode === 'reference'">航段<select aria-label="航段" v-model="referenceId" required :disabled="busy">
               <option value="" disabled>选择航段</option><option v-for="leg in chart.legs" :key="leg.id" :value="leg.id">{{ leg.name }}</option>
             </select></label>
-            <template v-else-if="mode === 'define'">
+            <template v-if="['add', 'define'].includes(mode)">
               <label>起点<select aria-label="起点" v-model="start" required :disabled="busy"><option value="" disabled>选择起点</option>
                 <optgroup v-for="group in endpoints" :key="group.name" :label="group.name"><option v-for="p in group.options" :key="p.value" :value="p.value">{{ p.label }}</option></optgroup>
               </select></label>
@@ -157,11 +161,11 @@ function move(offset) {
                 <optgroup v-for="group in endpoints" :key="group.name" :label="group.name"><option v-for="p in group.options" :key="p.value" :value="p.value">{{ p.label }}</option></optgroup>
               </select></label>
             </template>
-            <p v-else>{{ titles[mode] }}“{{ selected.name }}”？</p>
+            <p v-if="['remove', 'clear'].includes(mode)">{{ titles[mode] }}“{{ selected.name }}”？</p>
             <p v-if="['define', 'rename', 'clear', 'remove'].includes(mode)">使用程序：{{ selected.users }}</p>
             <p v-if="error" role="alert" class="error-message">{{ error }}</p>
           </div>
-          <footer class="dialog-footer"><button type="button" :disabled="busy" @click="close">取消</button><button type="submit" class="primary" :disabled="busy || (['add', 'rename', 'independent'].includes(mode) && !name.trim())">确定</button></footer>
+          <footer class="dialog-footer"><button type="button" :disabled="busy" @click="close">取消</button><button type="submit" class="primary" :disabled="busy || (['add', 'define', 'rename', 'independent'].includes(mode) && !name.trim())">确定</button></footer>
         </form>
       </dialog>
     </Teleport>

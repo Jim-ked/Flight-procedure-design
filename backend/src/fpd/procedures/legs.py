@@ -13,12 +13,6 @@ def chart_for(project: Project, procedure: Procedure) -> Chart:
     return find_by_id(project.charts, procedure.chart_id)
 
 
-def add_leg(chart: Chart, name: str) -> FlightLeg:
-    leg = FlightLeg(id=new_id(), name=name)
-    chart.legs.append(leg)
-    return leg
-
-
 def users(project: Project, chart: Chart, leg_id: str) -> list[Procedure]:
     find_by_id(chart.legs, leg_id)
     return [procedure for procedure in project.procedures
