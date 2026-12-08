@@ -13,6 +13,8 @@ const groups = computed(() => [
   ...props.project.charts.map(chart => ({ ...chart, kind: 'chart', procedures: props.project.procedures.filter(p => p.chart_id === chart.id) })),
   ...(props.project.procedures.some(p => !p.chart_id) ? [{ id: null, name: '未归入航图', procedures: props.project.procedures.filter(p => !p.chart_id) }] : []),
 ])
+const activeProcedure = computed(() => props.project.procedures.find(p => p.id === props.activeId))
+const activeChart = computed(() => props.project.charts.find(c => c.id === (activeProcedure.value?.chart_id ?? props.activeId)))
 const target = procedure => ({ ...procedure, kind: 'procedure' })
 </script>
 <template>
@@ -30,7 +32,15 @@ const target = procedure => ({ ...procedure, kind: 'procedure' })
       <ConstructionList :project="project" :owner="null" :selection="selection" :busy="busy" @open="(kind, id) => $emit('object', kind, id)" />
     </template>
     <template v-if="section === 'procedure'">
-      <div class="catalog-toolbar"><button :disabled="busy" @click="editor.edit('addChart', projectTarget)">＋ 航图</button></div>
+      <div class="catalog-toolbar" aria-label="当前对象操作">
+        <button :disabled="busy" @click="editor.edit('addChart', projectTarget)">＋ 航图</button>
+        <button :disabled="!activeChart" @click="$emit('legs', activeChart.id, activeProcedure?.id)">航段</button>
+        <button :disabled="!activeProcedure" @click="$emit('dataset', 'procedure_points', activeProcedure.id)">用点</button>
+        <select v-if="activeProcedure?.paths.length" aria-label="点序" value=""
+          @change="$emit('path', activeProcedure.id, $event.target.value); $event.target.value = ''">
+          <option value="" disabled>点序…</option><option v-for="path in activeProcedure.paths" :key="path.id" :value="path.id">{{ pathName(path) }}</option>
+        </select>
+      </div>
       <details v-for="group in groups" :key="group.id ?? 'unassigned'" open class="chart-node">
         <summary v-if="group.id" @contextmenu="editor.openMenu($event, group)">
           <button class="node-label" :title="group.name" :aria-current="activeId === group.id ? 'page' : undefined"
@@ -39,23 +49,17 @@ const target = procedure => ({ ...procedure, kind: 'procedure' })
           <button class="node-menu" :aria-label="group.name + ' 操作'" :disabled="busy" @click.stop.prevent="editor.openMenu($event, group)">…</button>
         </summary>
         <summary v-else>{{ group.name }}</summary>
-        <button v-if="group.id" class="tree-row" @click="$emit('legs', group.id)"><UiIcon name="table" />航图航段</button>
-        <details v-for="procedure in group.procedures" :key="procedure.id" :open="procedure.paths.length > 0 || activeId === procedure.id" class="tree-nested">
-          <summary @contextmenu="editor.openMenu($event, target(procedure))">
-            <button class="node-label" :title="procedure.name" :aria-current="activeId === procedure.id ? 'page' : undefined"
-              @click.stop.prevent="$emit('view', procedure.id)" @keydown.f2.prevent="editor.edit('rename', target(procedure))"
-              @keydown.shift.f10.prevent="editor.openMenu($event, target(procedure))">{{ procedure.name }}</button>
-            <button class="node-menu" :aria-label="procedure.name + ' 操作'" :disabled="busy" @click.stop.prevent="editor.openMenu($event, target(procedure))">…</button>
-          </summary>
-          <button v-if="procedure.chart_id" class="tree-row" @click="$emit('legs', procedure.chart_id, procedure.id)"><UiIcon name="table" />程序航段</button>
-          <button class="tree-row" @click="$emit('dataset', 'procedure_points', procedure.id)"><UiIcon name="point" />程序用点</button>
-          <details v-if="procedure.paths.length" class="tree-section" open><summary>点序</summary>
-            <button v-for="path in procedure.paths" :key="path.id" class="tree-row" @click="$emit('path', procedure.id, path.id)"><UiIcon name="curve" />{{ pathName(path) }}</button>
-          </details>
-          <ConstructionList v-if="project.nominal_turns.some(item => item.procedure_id === procedure.id) || project.wind_spirals.some(item => item.procedure_id === procedure.id)"
-            :project="project" :owner="procedure.id" :selection="selection" :busy="busy" @open="(kind, id) => $emit('object', kind, id)" />
-        </details>
+        <div v-for="procedure in group.procedures" :key="procedure.id" class="procedure-row"
+          @contextmenu="editor.openMenu($event, target(procedure))">
+          <button class="node-label" :title="procedure.name" :aria-current="activeId === procedure.id ? 'page' : undefined"
+            @click="$emit('view', procedure.id)" @keydown.f2.prevent="editor.edit('rename', target(procedure))"
+            @keydown.shift.f10.prevent="editor.openMenu($event, target(procedure))">{{ procedure.name }}</button>
+          <button class="node-menu" :aria-label="procedure.name + ' 操作'" :disabled="busy" @click="editor.openMenu($event, target(procedure))">…</button>
+        </div>
       </details>
+      <ConstructionList v-if="activeProcedure && (project.nominal_turns.some(item => item.procedure_id === activeProcedure.id) || project.wind_spirals.some(item => item.procedure_id === activeProcedure.id))"
+        class="current-constructions" :project="project" :owner="activeProcedure.id" :selection="selection" :busy="busy"
+        @open="(kind, id) => $emit('object', kind, id)" />
     </template>
     <CatalogEditor ref="editor" :project="project" :busy="busy" @updated="$emit('catalog-updated', $event)" @busy="$emit('busy', $event)" />
   </nav>
@@ -65,8 +69,13 @@ const target = procedure => ({ ...procedure, kind: 'procedure' })
 .catalog-heading { display: flex; align-items: center; }
 .catalog-heading .tree-row { padding-left: 4px; flex: 1; min-width: 0; }
 .catalog-heading span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.catalog-toolbar { padding: 3px 0 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.catalog-toolbar { display: flex; flex-wrap: wrap; gap: 4px; position: sticky; top: -8px; z-index: 1; background: white; padding: 3px 0 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .catalog-toolbar button { padding: 3px 7px; font-size: 12px; }
+.catalog-toolbar select { width: 100%; min-width: 0; font-size: 12px; padding: 3px; }
+.procedure-row { display: flex; align-items: center; padding-left: 18px; min-height: 28px; }
+.procedure-row .node-label { flex: 1; min-width: 0; padding: 5px 3px; border: 0; background: transparent; text-align: left; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.procedure-row .node-label[aria-current="page"] { color: #0067b9; background: #e2effd; }
+.current-constructions { margin-top: 10px; padding-top: 4px; border-top: 1px solid var(--line); }
 .chart-node { padding-left: 2px; }
 .chart-node summary { position: relative; padding-right: 25px; }
 .chart-node summary .node-label { max-width: calc(100% - 18px); text-align: left; }

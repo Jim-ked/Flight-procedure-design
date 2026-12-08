@@ -103,7 +103,8 @@ test('重复点引用、事件、重排、移除和保存使用真实后端', as
   expect(JSON.parse(await readFile(process.env.FPD_REVIEW_PROJECT, 'utf8'))).toEqual(project)
   await page.reload()
   await showContents(page, '程序')
-  await expect(nav(page).getByRole('button', { name: '经 TN806' })).toBeVisible()
+  await openProcedure(page, '经 TN806')
+  await expect(page.getByRole('navigation', { name: '表格标签' }).getByRole('button', { name: '经 TN806', exact: true })).toBeVisible()
 })
 
 test('接口失败显示原始错误且不提前改变路径或保存状态', async ({ page }) => {

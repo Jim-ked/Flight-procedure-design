@@ -13,13 +13,16 @@ test('航段表定义、共用、独用复制、重排与删除范围', async ({
   async function chartTable() {
     await showContents(page, '程序')
     const group = page.locator('.chart-node').filter({ has: page.getByTitle('航段交互算例', { exact: true }) })
-    await group.getByRole('button', { name: '航图航段', exact: true }).click()
+    await group.getByTitle('航段交互算例', { exact: true }).click()
+    await page.getByRole('navigation', { name: '程序目录' }).getByRole('button', { name: '航段', exact: true }).click()
   }
   async function programTable(name) {
     await showContents(page, '程序')
-    const node = page.locator('.tree-nested').filter({ has: page.getByTitle(name, { exact: true }) })
+    const node = page.locator('.procedure-row').filter({ has: page.getByTitle(name, { exact: true }) })
     await node.getByTitle(name, { exact: true }).click()
-    await node.getByRole('button', { name: '程序航段', exact: true }).click()
+    await page.getByRole('navigation', { name: '程序目录' }).getByRole('button', { name: '航段', exact: true }).click()
+    await expect(page.getByRole('navigation', { name: '表格标签' }).getByRole('button', { name: /^(?!关闭).* · 航段$/ })).toHaveCount(1)
+    await expect(page.locator('.chart-node details')).toHaveCount(0)
   }
   async function row(name, right = false) { await table().getByRole('gridcell', { name, exact: true }).first().click(right ? { button: 'right' } : {}) }
   async function confirm() { await dialog.getByRole('button', { name: '确定', exact: true }).click(); await expect(dialog).toHaveCount(0) }
