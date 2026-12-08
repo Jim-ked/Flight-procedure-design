@@ -3,7 +3,7 @@ from typing import Literal
 from pydantic import Field
 
 from fpd.model.base import Model
-from fpd.model.data import PositionRef
+from fpd.model.data import PointUseRef
 
 XY = tuple[float, float]
 
@@ -28,7 +28,7 @@ class MapRunway(Model):
 
 
 class MapUsePoint(MapPoint):
-    reference: PositionRef
+    reference: PointUseRef
     passing: Literal["fly_by", "fly_over"] | None = None
     reporting: Literal["compulsory", "on_request"] | None = None
     annotation: str = ""

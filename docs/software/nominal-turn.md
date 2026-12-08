@@ -31,13 +31,15 @@
 | --- | --- | --- |
 | 新建 | `POST /api/nominal-turns` | 成功才登记对象 |
 | 更新 | `PUT /api/nominal-turns/{id}` | 保留 ID，整体替换输入和结果 |
-| 删除 | `DELETE /api/nominal-turns/{id}` | 删除该对象，返回 204；不删除源数据 |
+| 删除 | `DELETE /api/nominal-turns/{id}` | 无用点引用时返回 204；仍被引用时返回 409 并指出程序 |
 | 读取 | `GET /api/project`、`GET /api/map` | 工程返回对象，图面返回 `nominal_tracks` |
 | 保存 | `POST /api/project/save` | 与基础数据、路径一起保存；重开直接使用已存结果 |
 
-创建和更新提交 `NominalInput`：`name`、`start`、`turn_point`、`ias_kt`、`altitude_m`、`isa_deviation_c`、`bank_deg`、`turn_direction`、`end`。`end` 为 `{kind:"turn_angle", angle_deg:…}` 或 `{kind:"exit_point", exit_point:位置引用}`。单位固定为 kt、m、deg、°C。成功返回 `{object, map_track}`，图面直接应用该结果；计算和显示转换均完成后执行层才替换工程对象。失败不插入空对象，也不替换上次结果。
+创建和更新提交 `NominalInput`：`name`、`start`、`turn_point`、`ias_kt`、`altitude_m`、`isa_deviation_c`、`bank_deg`、`turn_direction`、`end`。`end` 为 `{kind:"turn_angle", angle_deg:…}` 或 `{kind:"exit_point", exit_point:位置引用}`。单位固定为 kt、m、deg、°C。成功返回 `{object, map_track, procedure_points}`，其中 `procedure_points` 只包含引用该出口的程序及其最新展示点；没有引用时为空字典。计算失败不插入空对象，也不替换上次结果。
 
-通用设计对象/结果注册、依赖图、程序目标绑定、自由坐标输入、结果点再引用、保护区和 CAD 输出仍按后续方法接入；本次不建立空框架。[公共契约](data-contracts.md)是后续范围，以上为当前可调用接口。
+程序用点可引用 `{"kind":"result","object_id":"…","part_key":"turn_exit"}`，直接读取解析几何中的圆弧出口，不使用显示采样下标，也不把出航目标点误当出口。由结果计算框架转换到 ARP 展示框架，原始结果不舍入、不复制进定位点库。来源可以是工程构造或当前程序构造；属性页可以返回编辑构造。更新后保留用点及路径身份，保存重开继续解析同一来源。完整使用和解除步骤见[数据契约](data-contracts.md#默认点集与程序设计位置)。
+
+通用设计对象/结果注册、依赖图、程序目标绑定、自由坐标输入、工具间结果输入、保护区和 CAD 输出仍按后续方法接入；本次不建立空框架。[公共契约](data-contracts.md)是后续范围，以上为当前可调用接口。
 
 ## 界面和核对
 

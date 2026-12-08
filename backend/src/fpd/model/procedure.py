@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from pydantic import Field, JsonValue
 
 from fpd.model.base import Entity, Model
-from fpd.model.data import PositionRef, RunwayRef
+from fpd.model.data import PointUseRef, RunwayRef
 
 
 class AltitudeConstraint(Model):
@@ -25,7 +25,7 @@ class PointUseProperties(Model):
 
 
 class PointUse(PointUseProperties, Entity):
-    position_ref: PositionRef
+    position_ref: PointUseRef
     published: dict[str, JsonValue] = Field(default_factory=dict)
 
 

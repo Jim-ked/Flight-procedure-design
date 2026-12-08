@@ -5,7 +5,7 @@ from pydantic import Field
 from fpd.model.base import Entity, Model
 from fpd.model.data import PositionRef
 from fpd.model.geometry import Arc, Line
-from fpd.model.map import XY, DisplayFrame, MapCurve
+from fpd.model.map import XY, DisplayFrame, MapCurve, MapUsePoint
 from fpd.model.performance import TasInput, TurnResult
 
 
@@ -51,6 +51,7 @@ class NominalTurn(Entity):
 class NominalState(Model):
     object: NominalTurn
     map_track: MapCurve
+    procedure_points: dict[str, list[MapUsePoint]] = Field(default_factory=dict)
 
 
 class NominalPreview(Model):

@@ -85,6 +85,10 @@ def create_router(workspace: Workspace) -> APIRouter:
             map_points=procedure_points(workspace.project, workspace.procedure(procedure_id)),
         )
 
+    @router.delete("/procedures/{procedure_id}/point-uses/{point_use_id}", status_code=204)
+    async def remove_point_use(procedure_id: str, point_use_id: str) -> None:
+        workspace.remove_point_use(procedure_id, point_use_id)
+
     @router.get("/procedures/{procedure_id}/paths/{path_id}/segments")
     async def get_segments(procedure_id: str, path_id: str) -> list[SegmentRef]:
         return segments(workspace.path(procedure_id, path_id))

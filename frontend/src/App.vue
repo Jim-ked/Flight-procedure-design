@@ -212,6 +212,7 @@ function applyDesign(kind, state) {
   if (index < 0) records.push(state.object)
   else records[index] = state.object
   scene.value[method.geometry] = [...scene.value[method.geometry].filter(item => item.id !== state.object.id), state[method.response]]
+  if (kind === 'nominal') Object.assign(scene.value.procedure_points, state.procedure_points)
   markDirty()
   openObject(kind, state.object.id)
 }
@@ -238,6 +239,13 @@ function applyPointUse(owner, state) {
   const uses = procedure(owner).point_uses
   uses[uses.findIndex(use => use.id === state.point_use.id)] = state.point_use
   scene.value.procedure_points[owner] = state.map_points
+  markDirty()
+}
+function removePointUse(owner, id) {
+  procedure(owner).point_uses = procedure(owner).point_uses.filter(use => use.id !== id)
+  scene.value.procedure_points[owner] = scene.value.procedure_points[owner].filter(point => point.id !== id)
+  pointSelections[owner] = (pointSelections[owner] ?? []).filter(selected => selected !== id)
+  mapSelection.value = null
   markDirty()
 }
 async function save() {
@@ -342,7 +350,8 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
           <header class="pane-heading"><strong>{{ rightMode === 'properties' ? '属性' : panel === 'catalog' ? '工具箱' : '风螺旋' }}</strong>
             <button aria-label="收起工具窗格" @click="rightOpen = false; cancelPick()"><UiIcon name="close" /></button></header>
           <PointUseProperties v-if="propertiesOwner" v-show="rightMode === 'properties'" :project="project" :procedure="procedure(propertiesOwner)"
-            :selected="pointSelections[propertiesOwner] ?? []" :busy="busy" @updated="applyPointUse" @busy="busy = $event" @draft-change="propertiesDirty = $event" />
+            :selected="pointSelections[propertiesOwner] ?? []" :busy="busy" @updated="applyPointUse" @removed="removePointUse"
+            @source="openObject('nominal', $event)" @busy="busy = $event" @draft-change="propertiesDirty = $event" />
           <ToolCatalog v-show="rightMode === 'tools' && panel === 'catalog'" :groups="toolGroups" @open="openTool" />
           <section v-show="rightMode === 'tools' && panel === 'wind'" class="wind-workspace" aria-label="风螺旋工具">
             <div class="task-context"><button aria-label="返回工具目录" @click="panel = 'catalog'; cancelPick()"><UiIcon name="back" /></button><span>{{ taskOwner }}</span>

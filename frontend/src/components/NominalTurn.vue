@@ -24,6 +24,10 @@ function setPosition(slot, value) {
 }
 function selectOnMap(selection) {
   if (!pickSlot.value) return false
+  if (selection.reference?.kind === 'result') {
+    error.value = '此工具请选择基础位置。'
+    return true
+  }
   if (selection.reference) {
     setPosition(pickSlot.value, selection.reference)
     pickSlot.value = null

@@ -83,6 +83,7 @@ defineExpose({ command })
       </div>
     </div>
     <AgGridVue class="attribute-grid" :modules="[AllCommunityModule]" :theme="theme" :column-defs="columns" :row-data="rows"
+      :scrollbar-width="12"
       :default-col-def="{ resizable: true, sortable: true, minWidth: 60, suppressHeaderMenuButton: true, valueFormatter: p => p.value ?? '—', tooltipValueGetter: p => p.valueFormatted ?? p.value }"
       :get-row-id="p => p.data.id" :animate-rows="false" :row-selection="{ mode: 'multiRow', enableClickSelection: false }"
       :selection-column-def="{ pinned: 'left', width: 34, minWidth: 34, resizable: false, suppressMovable: true }"

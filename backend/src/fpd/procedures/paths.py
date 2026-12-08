@@ -1,7 +1,7 @@
 from typing import Literal
 
 from fpd.model.base import find_by_id, new_id
-from fpd.model.data import PositionRef
+from fpd.model.data import PointUseRef
 from fpd.model.procedure import (
     AltitudeEvent,
     Constraints,
@@ -21,7 +21,7 @@ class InvalidPathEdit(ValueError):
 def add_point(
     procedure: Procedure,
     path: ProcedurePath,
-    position_ref: PositionRef,
+    position_ref: PointUseRef,
     role: str,
     constraints: Constraints,
     passing: Literal["fly_by", "fly_over"] | None = None,

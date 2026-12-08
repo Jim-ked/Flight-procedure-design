@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from fpd.model.base import Model
-from fpd.model.data import PositionRef
+from fpd.model.data import PointUseRef
 from fpd.model.procedure import AltitudeEvent, PointUseProperties
 
 
@@ -14,7 +14,7 @@ class SaveProject(Model):
 
 
 class AddPoint(Model):
-    position_ref: PositionRef
+    position_ref: PointUseRef
     use: PointUseProperties
     after_occurrence_id: str | None = None
 
