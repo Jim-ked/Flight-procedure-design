@@ -1,0 +1,180 @@
+<script setup>
+import { computed, nextTick, onDeactivated, ref, shallowRef, watch } from 'vue'
+import { AgGridVue } from 'ag-grid-vue3'
+import { AllCommunityModule, themeQuartz } from 'ag-grid-community'
+import { request } from '../api'
+import { positionLabel, runwayRoles } from '../display'
+
+const props = defineProps({ project: Object, scene: Object, chartId: String, procedureId: String, selection: Object, busy: Boolean })
+const emit = defineEmits(['updated', 'busy', 'select', 'locate'])
+const owner = computed(() => props.project.procedures.find(p => p.id === props.procedureId))
+const chart = computed(() => props.project.charts.find(c => c.id === (owner.value?.chart_id ?? props.chartId)))
+const grid = shallowRef(null)
+const selectedId = ref(null), mode = ref(null), dialog = ref(null), menu = ref(null), menuElement = ref(null)
+const name = ref(''), referenceId = ref(''), start = ref(''), end = ref(''), error = ref('')
+const titles = { add: '新建航段', reference: '引用已有航段', rename: '重命名航段', define: '大地线定义', independent: '复制为独用', remove: '删除航段', detach: '移除本次使用', clear: '清除航段定义' }
+const users = legId => props.project.procedures.filter(p => p.chart_id === chart.value.id && p.leg_uses.some(u => u.leg_id === legId)).map(p => p.name)
+const rows = computed(() => {
+  if (!chart.value) return []
+  const items = owner.value ? owner.value.leg_uses.map((use, i) => ({ id: use.id, leg: chart.value.legs.find(l => l.id === use.leg_id), order: i + 1 })) : chart.value.legs.map(leg => ({ id: leg.id, leg }))
+  return items.map(({ id, leg, order }) => {
+    const geometry = props.scene.leg_tracks.find(t => t.chart_id === chart.value.id && t.id === leg.id)
+    return { id, leg, order, name: leg.name, start: leg.definition ? positionLabel(props.project, leg.definition.start) : '—',
+      end: leg.definition ? positionLabel(props.project, leg.definition.end) : '—', type: leg.definition ? '大地线' : '未定义',
+      distance: geometry?.distance_m, bearing: geometry?.initial_true_bearing_deg, users: users(leg.id).join('、') || '未引用' }
+  })
+})
+const selected = computed(() => rows.value.find(r => r.id === selectedId.value))
+watch(selectedId, () => grid.value?.redrawRows())
+watch(() => props.selection, selection => {
+  if (selection?.dataset === 'leg_tracks' && selected.value?.leg.id !== selection.id) selectedId.value = rows.value.find(r => r.leg.id === selection.id)?.id ?? null
+}, { immediate: true })
+const selectedIndex = computed(() => rows.value.findIndex(r => r.id === selectedId.value))
+const columns = computed(() => [
+  ...(owner.value ? [{ field: 'order', headerName: '顺序', width: 58, pinned: 'left' }] : []),
+  { field: 'name', headerName: '名称', width: 150, pinned: 'left' },
+  { field: 'type', headerName: '定义', width: 82 }, { field: 'start', headerName: '起点', width: 130 },
+  { field: 'end', headerName: '终点', width: 130 },
+  { field: 'distance', headerName: '距离 (m)', width: 110, cellClass: 'numeric', valueFormatter: p => p.value == null ? '—' : p.value.toFixed(2) },
+  { field: 'bearing', headerName: '起始真航向 (°)', width: 130, cellClass: 'numeric', valueFormatter: p => p.value == null ? '—' : p.value.toFixed(3) },
+  { field: 'users', headerName: '使用程序', width: 180 },
+])
+const theme = themeQuartz.withParams({ fontFamily: '"Segoe UI", "Microsoft YaHei", sans-serif', fontSize: 13, headerFontSize: 13,
+  rowHeight: 25, headerHeight: 28, spacing: 4, cellHorizontalPadding: 8, borderRadius: 0, wrapperBorderRadius: 0,
+  borderColor: '#cbd1d9', headerBackgroundColor: '#eef1f5', selectedRowBackgroundColor: '#deedfc', rowHoverColor: '#f0f6fc',
+  accentColor: '#0078d4', columnBorder: true, rowBorder: true, wrapperBorder: false })
+const endpoints = computed(() => {
+  const data = props.project.datasets
+  const group = (name, refs) => ({ name, options: refs.map(value => ({ value: JSON.stringify(value), label: positionLabel(props.project, value) })) })
+  return [group('定位点', data.fixes.map(f => ({ kind: 'fix', id: f.id }))),
+    group('导航台', data.navaids.map(n => ({ kind: 'navaid', id: n.id }))),
+    group('跑道位置', data.runways.flatMap(r => r.directions.flatMap(d => Object.keys(runwayRoles).map(role => ({ kind: 'runway', id: r.id, direction_id: d.id, role }))))) ]
+})
+const actions = computed(() => [
+  { id: 'define', label: '编辑大地线…' }, { id: 'rename', label: '重命名…' },
+  ...(owner.value ? [{ id: 'independent', label: '复制为独用…' }, { id: 'detach', label: '移除本次使用…' }] : [{ id: 'remove', label: '删除航段…' }]),
+  { id: 'clear', label: '清除定义…', disabled: !selected.value?.leg.definition },
+])
+function choose(id) {
+  if (props.busy) return
+  selectedId.value = id
+  if (selected.value) emit('select', selected.value.leg.id)
+}
+async function openMenu(event) {
+  event.event.preventDefault()
+  if (props.busy) return
+  choose(event.data.id)
+  menu.value = { x: event.event.clientX, y: event.event.clientY }
+  await nextTick()
+  const box = menuElement.value.getBoundingClientRect()
+  menu.value = { x: Math.max(4, Math.min(menu.value.x, innerWidth - box.width - 4)), y: Math.max(4, Math.min(menu.value.y, innerHeight - box.height - 4)) }
+  menuElement.value.querySelector('button').focus()
+}
+async function edit(action) {
+  if (props.busy) return
+  menu.value = null; error.value = ''; mode.value = action
+  name.value = action === 'rename' ? selected.value.leg.name : ''
+  referenceId.value = ''
+  start.value = selected.value?.leg.definition ? JSON.stringify(selected.value.leg.definition.start) : ''
+  end.value = selected.value?.leg.definition ? JSON.stringify(selected.value.leg.definition.end) : ''
+  await nextTick(); dialog.value.showModal()
+}
+function close() { if (!props.busy) { mode.value = null; error.value = '' } }
+onDeactivated(() => { menu.value = null })
+async function apply(action, method, suffix, body) {
+  const change = { action, chartId: chart.value.id, procedureId: owner.value?.id, id: selectedId.value, legId: selected.value?.leg.id }
+  emit('busy', true); error.value = ''
+  try {
+    const state = await request(suffix, method, body)
+    emit('updated', { ...change, state })
+    mode.value = null
+    if (action === 'add') selectedId.value = state.leg.id
+    if (action === 'reference') selectedId.value = state.id
+    if (['remove', 'detach'].includes(action)) selectedId.value = null
+  } catch (failure) { error.value = failure.message }
+  finally { emit('busy', false) }
+}
+function submit() {
+  const base = '/charts/' + encodeURIComponent(chart.value.id) + '/legs'
+  const leg = base + '/' + encodeURIComponent(selected.value?.leg.id)
+  const uses = '/procedures/' + encodeURIComponent(owner.value?.id) + '/leg-uses'
+  const action = mode.value
+  if (action === 'add') return apply(action, 'POST', base, { name: name.value })
+  if (action === 'reference') return apply(action, 'POST', uses, { leg_id: referenceId.value })
+  if (action === 'rename') return apply(action, 'PATCH', leg, { name: name.value })
+  if (action === 'define') return apply(action, 'PUT', leg + '/definition', { kind: 'geodesic', start: JSON.parse(start.value), end: JSON.parse(end.value) })
+  if (action === 'independent') return apply(action, 'POST', uses + '/' + encodeURIComponent(selectedId.value) + '/independent', { name: name.value })
+  return apply(action, 'DELETE', action === 'detach' ? uses + '/' + encodeURIComponent(selectedId.value) : leg + (action === 'clear' ? '/definition' : ''))
+}
+function move(offset) {
+  const ids = owner.value.leg_uses.map(use => use.id)
+  const i = selectedIndex.value
+  ;[ids[i], ids[i + offset]] = [ids[i + offset], ids[i]]
+  apply('order', 'PUT', '/procedures/' + encodeURIComponent(owner.value.id) + '/leg-uses/order', { use_ids: ids })
+}
+</script>
+
+<template>
+  <section class="workspace-view leg-table" :aria-label="owner ? '程序航段表' : '航图航段表'">
+    <div class="attribute-tools">
+      <button :disabled="busy" @click="edit(owner ? 'reference' : 'add')">{{ owner ? '引用航段' : '新建航段' }}</button>
+      <button :disabled="busy || !selected" @click="edit('define')">定义</button>
+      <button :disabled="!selected?.leg.definition" @click="$emit('locate', selected.leg.id)">定位</button>
+      <template v-if="owner"><span class="tool-divider" />
+        <button :disabled="busy || selectedIndex <= 0" @click="move(-1)">上移</button>
+        <button :disabled="busy || selectedIndex < 0 || selectedIndex === rows.length - 1" @click="move(1)">下移</button>
+      </template>
+      <span class="toolbar-end" />
+      <button :disabled="busy || !selected" @click="edit(owner ? 'detach' : 'remove')">{{ owner ? '移除使用' : '删除' }}</button>
+    </div>
+    <p v-if="error && !mode" role="alert" class="error-message">{{ error }}</p>
+    <AgGridVue class="attribute-grid" :modules="[AllCommunityModule]" :theme="theme" :column-defs="columns" :row-data="rows"
+      :default-col-def="{ resizable: true, sortable: false, minWidth: 55, suppressHeaderMenuButton: true, tooltipValueGetter: p => p.value }"
+      :scrollbar-width="12" :get-row-id="p => p.data.id" :animate-rows="false" :suppress-context-menu="true" :prevent-default-on-context-menu="true"
+      :row-class-rules="{ 'leg-selected': p => p.data.id === selectedId }" @grid-ready="grid = $event.api"
+      :locale-text="{ noRowsToShow: '无航段' }" @cell-clicked="choose($event.data.id)" @cell-context-menu="openMenu"
+      @cell-key-down="if ($event.event.key === 'F2') { $event.event.preventDefault(); choose($event.data.id); edit('rename') }" />
+    <footer class="attribute-status"><span>{{ rows.length }} {{ owner ? '次使用' : '个航段' }}</span><span v-if="selected">{{ selected.name }}</span></footer>
+    <Teleport to="body">
+      <div v-if="menu" class="leg-menu-cover" @pointerdown.self="menu = null" @contextmenu.prevent.self="menu = null" @keydown.esc="menu = null">
+        <div ref="menuElement" class="leg-menu" role="menu" aria-label="航段操作" :style="{ left: menu.x + 'px', top: menu.y + 'px' }">
+          <button v-for="item in actions" :key="item.id" role="menuitem" :disabled="item.disabled" @click="edit(item.id)">{{ item.label }}</button>
+        </div>
+      </div>
+      <dialog v-if="mode" ref="dialog" class="leg-dialog" :aria-label="titles[mode]" @cancel.prevent="close">
+        <form @submit.prevent="submit">
+          <header class="dialog-header"><h2>{{ titles[mode] }}</h2></header>
+          <div class="dialog-body">
+            <label v-if="['add', 'rename', 'independent'].includes(mode)">名称<input v-model="name" required :disabled="busy" /></label>
+            <label v-else-if="mode === 'reference'">航段<select aria-label="航段" v-model="referenceId" required :disabled="busy">
+              <option value="" disabled>选择航段</option><option v-for="leg in chart.legs" :key="leg.id" :value="leg.id">{{ leg.name }}</option>
+            </select></label>
+            <template v-else-if="mode === 'define'">
+              <label>起点<select aria-label="起点" v-model="start" required :disabled="busy"><option value="" disabled>选择起点</option>
+                <optgroup v-for="group in endpoints" :key="group.name" :label="group.name"><option v-for="p in group.options" :key="p.value" :value="p.value">{{ p.label }}</option></optgroup>
+              </select></label>
+              <label>终点<select aria-label="终点" v-model="end" required :disabled="busy"><option value="" disabled>选择终点</option>
+                <optgroup v-for="group in endpoints" :key="group.name" :label="group.name"><option v-for="p in group.options" :key="p.value" :value="p.value">{{ p.label }}</option></optgroup>
+              </select></label>
+            </template>
+            <p v-else>{{ titles[mode] }}“{{ selected.name }}”？</p>
+            <p v-if="['define', 'rename', 'clear', 'remove'].includes(mode)">使用程序：{{ selected.users }}</p>
+            <p v-if="error" role="alert" class="error-message">{{ error }}</p>
+          </div>
+          <footer class="dialog-footer"><button type="button" :disabled="busy" @click="close">取消</button><button type="submit" class="primary" :disabled="busy || (['add', 'rename', 'independent'].includes(mode) && !name.trim())">确定</button></footer>
+        </form>
+      </dialog>
+    </Teleport>
+  </section>
+</template>
+<style scoped>
+.leg-table :deep(.leg-selected) { background: #deedfc; }
+.leg-menu-cover { position: fixed; inset: 0; z-index: 100; }
+.leg-menu { position: fixed; width: 178px; padding: 4px; background: white; border: 1px solid #aebaca; box-shadow: 2px 3px 8px #0003; }
+.leg-menu button { display: block; width: 100%; padding: 7px 10px; text-align: left; border: 0; background: white; font-size: 12px; }
+.leg-menu button:hover, .leg-menu button:focus-visible { background: #e2effd; }
+.leg-dialog { width: min(420px, calc(100vw - 32px)); }
+.leg-dialog .dialog-body, .leg-dialog label { display: grid; gap: 8px; }
+.leg-dialog .dialog-body { gap: 12px; }
+.leg-dialog p { margin: 0; overflow-wrap: anywhere; }
+</style>

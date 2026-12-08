@@ -1,0 +1,87 @@
+import { test, expect } from '@playwright/test'
+import { api, showContents } from './workspace'
+
+test('航段表定义、共用、独用复制、重排与删除范围', async ({ page, request }, testInfo) => {
+  page.setDefaultTimeout(5000)
+  const errors = []; page.on('pageerror', e => errors.push(e.message))
+  const project = await (await request.get(api + '/project')).json()
+  const chart = await (await request.post(api + '/charts', { data: { name: '航段交互算例' } })).json()
+  const programs = []
+  for (const name of ['甲程序', '乙程序']) programs.push(await (await request.post(api + '/charts/' + chart.id + '/procedures', { data: { name, kind: 'departure' } })).json())
+  const dialog = page.getByRole('dialog')
+  const table = () => page.getByRole('region', { name: /^(航图|程序)航段表$/ })
+  async function chartTable() {
+    await showContents(page, '程序')
+    const group = page.locator('.chart-node').filter({ has: page.getByTitle('航段交互算例', { exact: true }) })
+    await group.getByRole('button', { name: '航图航段', exact: true }).click()
+  }
+  async function programTable(name) {
+    await showContents(page, '程序')
+    const node = page.locator('.tree-nested').filter({ has: page.getByTitle(name, { exact: true }) })
+    await node.getByTitle(name, { exact: true }).click()
+    await node.getByRole('button', { name: '程序航段', exact: true }).click()
+  }
+  async function row(name, right = false) { await table().getByRole('gridcell', { name, exact: true }).first().click(right ? { button: 'right' } : {}) }
+  async function confirm() { await dialog.getByRole('button', { name: '确定', exact: true }).click(); await expect(dialog).toHaveCount(0) }
+  async function reference(id) {
+    await table().getByRole('button', { name: '引用航段', exact: true }).click()
+    await dialog.getByLabel('航段', { exact: true }).selectOption(id); await confirm()
+  }
+  try {
+    await page.goto('/'); await chartTable()
+    await table().getByRole('button', { name: '新建航段', exact: true }).click()
+    await expect(dialog.getByLabel('名称')).toHaveValue('')
+    await dialog.getByLabel('名称').fill('共用直线'); await confirm()
+    await row('共用直线'); await table().getByRole('button', { name: '定义', exact: true }).click()
+    const start = JSON.stringify({ kind: 'fix', id: project.datasets.fixes[0].id })
+    const end = JSON.stringify({ kind: 'fix', id: project.datasets.fixes[1].id })
+    await dialog.getByLabel('起点', { exact: true }).selectOption(start)
+    await dialog.getByLabel('终点', { exact: true }).selectOption(start)
+    await dialog.getByRole('button', { name: '确定', exact: true }).click()
+    await expect(dialog.getByRole('alert')).toContainText('重合')
+    await dialog.getByLabel('终点', { exact: true }).selectOption(end); await confirm()
+    await expect(table().getByRole('gridcell', { name: '大地线', exact: true })).toBeVisible()
+    const leg = (await (await request.get(api + '/charts/' + chart.id + '/legs')).json())[0].leg
+    await programTable('甲程序'); await reference(leg.id)
+    await programTable('乙程序'); await reference(leg.id)
+    await row('共用直线', true)
+    await page.getByRole('menuitem', { name: '重命名…', exact: true }).click()
+    await expect(dialog).toContainText('甲程序、乙程序')
+    await dialog.getByLabel('名称').fill('共用段改名'); await confirm()
+    await programTable('甲程序'); await expect(table().getByRole('gridcell', { name: '共用段改名', exact: true })).toBeVisible()
+    await row('共用段改名', true); await page.getByRole('menuitem', { name: '复制为独用…', exact: true }).click()
+    await expect(dialog.getByLabel('名称')).toHaveValue('')
+    await dialog.getByLabel('名称').fill('甲独用段'); await confirm()
+    await reference(leg.id)
+    await row('共用段改名'); await table().getByRole('button', { name: '上移', exact: true }).click()
+    await expect(table().getByRole('button', { name: '上移', exact: true })).toBeDisabled()
+    const current = await (await request.get(api + '/project')).json()
+    expect(current.procedures.find(p => p.id === programs[0].id).leg_uses[0].leg_id).toBe(leg.id)
+    await page.setViewportSize({ width: 1024, height: 600 })
+    await row('甲独用段', true)
+    await expect(page.getByRole('menuitem', { name: '清除定义…', exact: true })).toBeInViewport()
+    await page.screenshot({ path: testInfo.outputPath('leg-table-1024.png') })
+    await page.keyboard.press('Escape')
+    await chartTable(); await row('共用段改名')
+    await table().getByRole('button', { name: '删除', exact: true }).click()
+    await dialog.getByRole('button', { name: '确定', exact: true }).click()
+    await expect(dialog.getByRole('alert')).toContainText('仍被程序引用')
+    await dialog.getByRole('button', { name: '取消', exact: true }).click()
+    await request.post(api + '/project/save', { data: {} })
+    await page.reload(); await programTable('乙程序')
+    await expect(table().getByRole('gridcell', { name: '共用段改名', exact: true })).toBeVisible()
+    await row('共用段改名'); await table().getByRole('button', { name: '移除使用', exact: true }).click(); await confirm()
+    expect((await (await request.get(api + '/charts/' + chart.id + '/legs')).json()).length).toBe(2)
+    await chartTable(); await row('甲独用段', true)
+    await page.getByRole('menuitem', { name: '清除定义…', exact: true }).click(); await confirm()
+    await expect(table().getByRole('gridcell', { name: '未定义', exact: true })).toBeVisible()
+    const group = page.locator('.chart-node').filter({ has: page.getByTitle('航段交互算例', { exact: true }) })
+    await group.getByTitle('航段交互算例', { exact: true }).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: '删除…', exact: true }).click()
+    await dialog.getByRole('button', { name: '删除', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByRole('navigation', { name: '表格标签' }).getByRole('button', { name: /航段交互算例|甲程序|乙程序/ })).toHaveCount(0)
+    expect((await (await request.get(api + '/map')).json()).leg_tracks.filter(t => t.chart_id === chart.id)).toHaveLength(0)
+    expect(errors).toEqual([])
+  } finally { await request.delete(api + '/charts/' + chart.id) }
+})

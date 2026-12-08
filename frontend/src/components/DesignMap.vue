@@ -76,7 +76,7 @@ function rebuild() {
       } else geometry = new Point(item.xy)
       return new Feature({ geometry, mainGeometry, auxGeometry, id: item.id, label: item.label,
         passing: item.passing, reporting: item.reporting, annotation: item.annotation,
-        reference: item.reference, procedureId: item.procedureId, dataset: definition.dataset, layerId: definition.id })
+        reference: item.reference, chartId: definition.chartId, procedureId: item.procedureId ?? definition.procedureId, dataset: definition.dataset, layerId: definition.id })
     })
     const layer = new VectorLayer({ source: new VectorSource({ features, wrapX: false }), declutter: true,
       visible: props.settings.layers[definition.id].visible, style: feature => style(feature) })
@@ -158,7 +158,7 @@ onMounted(() => {
     const feature = map.forEachFeatureAtPixel(event.pixel, feature =>
       props.picking && ['nominal_turns', 'wind_spirals', 'leg_tracks'].includes(feature.get('dataset')) ? undefined : feature,
     { hitTolerance: 6 })
-    if (feature) emit('select', { dataset: feature.get('dataset'), id: feature.get('id'), reference: feature.get('reference'), procedureId: feature.get('procedureId') })
+    if (feature) emit('select', { dataset: feature.get('dataset'), id: feature.get('id'), reference: feature.get('reference'), chartId: feature.get('chartId'), procedureId: feature.get('procedureId') })
   })
   map.on('pointermove', event => { cursor.value = `E ${event.coordinate[0].toFixed(1)}  N ${event.coordinate[1].toFixed(1)} m` })
   map.on('moveend', () => { resolution.value = map.getView().getResolution() })
