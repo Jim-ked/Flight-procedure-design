@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test'
-import { api, openWind, openData } from './workspace'
+import { api, openWind, openData, openProcedure, showContents } from './workspace'
 import { readFile } from 'node:fs/promises'
 
-const nav = page => page.getByRole('navigation', { name: '工程目录' })
-const editor = page => page.getByRole('region', { name: '标称局部转弯工具' })
+const nav = page => page.getByRole('navigation', { name: '程序目录' })
+const editor = page => page.getByRole('region', { name: '风螺旋工具', exact: true })
 
 test('一次生成、图面返回编辑、原位更新、失败保留与保存重开', async ({ page, request }, testInfo) => {
   const projectUrl = `${api}/project`
@@ -13,10 +13,10 @@ test('一次生成、图面返回编辑、原位更新、失败保留与保存�
   let createdId
   try {
     await page.goto('/')
-    await nav(page).getByRole('button', { name: before.procedures[0].name, exact: true }).click()
+    await openProcedure(page, before.procedures[0].name)
     await openWind(page, '标称航迹')
     const form = editor(page)
-    await form.getByLabel('名称', { exact: true }).fill('TN806 局部转弯')
+    await form.getByRole('textbox', { name: '名称', exact: true }).fill('TN806 局部转弯')
     await form.getByLabel('起点', { exact: true }).selectOption({ label: 'TN806' })
     await form.getByLabel('转弯点', { exact: true }).selectOption({ label: 'TN804' })
     await form.getByLabel('指示空速 IAS (kt)').fill('205')
@@ -31,6 +31,7 @@ test('一次生成、图面返回编辑、原位更新、失败保留与保存�
     createdId = created.object.id
     expect(created.object.procedure_id).toBe(before.procedures[0].id)
     await expect(form.getByText('3353.92 m', { exact: true })).toBeVisible()
+    await showContents(page, '图层')
     await expect(page.getByRole('region', { name: '图层目录' }).getByRole('button', { name: 'TN806 局部转弯', exact: true })).toBeVisible()
     await form.getByLabel('转角 (°)', { exact: true }).fill('120')
     await expect(form.getByText('参数未应用', { exact: true })).toBeVisible()
@@ -54,6 +55,7 @@ test('一次生成、图面返回编辑、原位更新、失败保留与保存�
     await expect(form.getByText('已生成', { exact: true })).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('nominal-1280x640.png') })
     await page.setViewportSize({ width: 1024, height: 600 })
+    await showContents(page, '图层')
     await page.getByRole('region', { name: '图层目录' }).getByRole('button', { name: 'TN806 局部转弯', exact: true }).click()
     await expect(form.getByRole('button', { name: '更新', exact: true })).toBeInViewport()
     await form.getByLabel('转角 (°)', { exact: true }).scrollIntoViewIfNeeded()
@@ -80,11 +82,13 @@ test('一次生成、图面返回编辑、原位更新、失败保留与保存�
     const disk = JSON.parse(await readFile(process.env.FPD_REVIEW_PROJECT, 'utf8'))
     expect(disk.nominal_turns).toEqual(afterFailure.nominal_turns)
     await page.reload()
+    await showContents(page, '图层')
     await page.getByRole('region', { name: '图层目录' }).getByRole('button', { name: 'TN806 局部转弯', exact: true }).click()
     await expect(form.getByLabel('终止方式')).toHaveValue('exit_point')
     await expect(form.getByLabel('出口点', { exact: true }).locator('option:checked')).toHaveText('TN802')
     expect(errors).toEqual([])
     await form.getByRole('button', { name: '删除', exact: true }).click()
+    await showContents(page, '图层')
     await expect(page.getByRole('region', { name: '图层目录' }).getByRole('button', { name: 'TN806 局部转弯', exact: true })).toHaveCount(0)
     createdId = null
     expect((await (await request.get(projectUrl)).json()).datasets).toEqual(before.datasets)

@@ -21,7 +21,7 @@ import SingleWindSpiral from './components/SingleWindSpiral.vue'
 const project = ref(null), scene = ref(null)
 const busy = ref(false), dirty = ref(false), error = ref(''), savedState = ref('正在载入…')
 const activeId = ref('project'), openViews = ref(['project'])
-const projectOpen = ref(window.innerWidth >= 1100), layersOpen = ref(true), rightOpen = ref(true)
+const leftOpen = ref(true), contentTab = ref('data'), rightOpen = ref(true)
 const tableOpen = ref(true), tableMaximized = ref(false), mapPanel = ref(null)
 const panel = ref('catalog'), windAction = ref('spiral')
 const turnEditor = ref(null), spiralEditor = ref(null)
@@ -36,7 +36,19 @@ const procedure = id => project.value.procedures.find(item => item.id === id)
 const viewName = id => id === 'project' ? '工程总览' : procedure(id).name
 const layers = computed(() => project.value && scene.value ? workspaceLayers(project.value, scene.value, procedureId.value) : [])
 const settings = computed(() => project.value?.map_views[activeId.value])
-const editor = computed(() => panel.value === 'wind' ? (windAction.value === 'nominal' ? turnEditor.value : windAction.value === 'spiral' ? spiralEditor.value : null) : null)
+const activeEditor = computed(() => windAction.value === 'nominal' ? turnEditor.value : spiralEditor.value)
+const editor = computed(() => panel.value === 'wind' ? activeEditor.value : null)
+const windParameter = ref(null)
+const toolParameters = computed(() => {
+  const inputs = activeEditor.value?.inputs
+  return { ias_kt: inputs?.ias_kt ?? null, altitude_m: inputs?.altitude_m ?? null,
+    isa_deviation_c: inputs?.isa_deviation_c ?? null, bank_deg: inputs?.bank_deg ?? null,
+    wind_kt: windAction.value === 'spiral' ? inputs?.wind_kt ?? null : windParameter.value }
+})
+function editParameter(key, value) {
+  if (key === 'wind_kt') windParameter.value = value
+  activeEditor.value.setParameters({ [key]: value })
+}
 const picking = computed(() => Boolean(editor.value?.picking))
 const taskOwner = computed(() => {
   const id = tasks[windAction.value]?.procedureId
@@ -133,18 +145,18 @@ async function locate(selection = mapSelection.value, owner = procedureId.value)
   await nextTick()
   focusRequest.value = { ...selection }
 }
-function newDesign(kind = 'spiral') {
+async function newDesign(kind = windAction.value) {
+  const parameters = { ...toolParameters.value }
+  windParameter.value = parameters.wind_kt
   cancelPick()
   windAction.value = kind
   tasks[kind] = { id: 'new:' + activeId.value, procedureId: procedureId.value }
   panel.value = 'wind'
   rightOpen.value = true
+  await nextTick()
+  activeEditor.value.setParameters(parameters)
 }
-function switchAction(kind) {
-  cancelPick()
-  windAction.value = kind
-  if (kind !== 'performance' && tasks[kind].id.startsWith('new:')) tasks[kind] = { id: 'new:' + activeId.value, procedureId: procedureId.value }
-}
+function switchAction(kind) { if (kind !== windAction.value) newDesign(kind) }
 function openObject(kind, id) {
   const object = project.value[methods[kind].collection].find(item => item.id === id)
   openView(object.procedure_id ?? 'project')
@@ -200,8 +212,7 @@ function command(id) {
   else if (id === 'points') openDataset('procedure_points')
   else if (id === 'new') newDesign()
   else if (id === 'tools') { panel.value = 'catalog'; rightOpen.value = true; cancelPick() }
-  else if (id === 'projectPane') projectOpen.value = !projectOpen.value
-  else if (id === 'layersPane') layersOpen.value = !layersOpen.value
+  else if (id === 'contents') leftOpen.value = !leftOpen.value
   else if (id === 'right') { rightOpen.value = !rightOpen.value; cancelPick() }
   else if (id === 'table') { if (!table.value) openDataset(procedureId.value ? 'procedure_points' : 'fixes'); else tableOpen.value = !tableOpen.value }
   else if (id === 'clear') { mapSelection.value = null; for (const key of Object.keys(selections)) selections[key] = null }
@@ -232,26 +243,22 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
       <span class="save-status" role="status">{{ status }}</span>
     </header>
     <WorkspaceRibbon v-if="project" :busy="busy" :has-selection="!!mapSelection" :editing="panel === 'wind'"
-      :project-open="projectOpen" :layers-open="layersOpen" :right-open="rightOpen" :table-open="tableOpen" @command="command" />
+      :left-open="leftOpen" :right-open="rightOpen" :table-open="tableOpen" @command="command" />
     <div v-if="error" class="app-error" role="alert">{{ error }}<button aria-label="关闭错误提示" @click="error = ''">×</button></div>
     <Splitpanes v-if="project && scene" class="desktop-panes" :maximize-panes="false">
-      <Pane v-if="projectOpen || layersOpen" :size="20" :min-size="16" :max-size="32">
-        <Splitpanes horizontal class="navigation-panes" :maximize-panes="false">
-          <Pane v-if="projectOpen" :size="layersOpen ? 35 : 100" :min-size="25">
-            <aside class="contents-pane" aria-label="工程窗格">
-              <header class="pane-heading"><strong>工程目录</strong><button aria-label="收起工程目录" @click="projectOpen = false"><UiIcon name="close" /></button></header>
-              <ProjectContents :project="project" :active-id="activeId" @dataset="openDataset" @view="openView" @path="openPath" />
-            </aside>
-          </Pane>
-          <Pane v-if="layersOpen" :size="projectOpen ? 65 : 100" :min-size="30">
-            <aside class="contents-pane" aria-label="图层窗格">
-              <header class="pane-heading"><strong>图层</strong><span class="pane-context">{{ viewName(activeId) }}</span>
-                <button aria-label="收起图层" @click="layersOpen = false"><UiIcon name="close" /></button></header>
-              <LayerContents :key="activeId" :layers="layers" :settings="settings" :selection="mapSelection" :busy="busy"
-                @changed="markDirty" @table="openDataset" @object="openObject" @locate="locateLayer" />
-            </aside>
-          </Pane>
-        </Splitpanes>
+      <Pane v-if="leftOpen" :size="20" :min-size="16" :max-size="32">
+        <aside class="contents-pane" aria-label="内容窗格">
+          <header class="pane-heading"><strong>内容</strong><button aria-label="收起内容" @click="leftOpen = false"><UiIcon name="close" /></button></header>
+          <nav class="content-tabs" aria-label="内容分类">
+            <button v-for="(name, key) in { data: '数据', procedure: '程序', layers: '图层' }" :key="key" :aria-pressed="contentTab === key" @click="contentTab = key">{{ name }}</button>
+          </nav>
+          <ProjectContents v-show="contentTab !== 'layers'" :project="project" :active-id="activeId" :section="contentTab" @dataset="openDataset" @view="openView" @path="openPath" />
+          <template v-if="contentTab === 'layers'">
+            <div class="layer-view-name">{{ viewName(activeId) }}</div>
+            <LayerContents :key="activeId" :layers="layers" :settings="settings" :selection="mapSelection" :busy="busy"
+              @changed="markDirty" @table="openDataset" @object="openObject" @locate="locateLayer" />
+          </template>
+        </aside>
       </Pane>
       <Pane :size="55" :min-size="28">
         <main class="document-area">
@@ -292,20 +299,24 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
         <aside class="task-pane">
           <header class="pane-heading"><strong>{{ panel === 'catalog' ? '工具箱' : '风螺旋' }}</strong>
             <button aria-label="收起工具窗格" @click="rightOpen = false; cancelPick()"><UiIcon name="close" /></button></header>
-          <ToolCatalog v-show="panel === 'catalog'" @open="newDesign()" />
-          <div v-show="panel === 'wind'" class="wind-workspace">
+          <ToolCatalog v-show="panel === 'catalog'" @open="panel = 'wind'" />
+          <section v-show="panel === 'wind'" class="wind-workspace" aria-label="风螺旋工具">
             <div class="task-context"><button aria-label="返回工具目录" @click="panel = 'catalog'; cancelPick()"><UiIcon name="back" /></button><span>{{ taskOwner }}</span>
-              <button :disabled="busy || windAction === 'performance'" @click="newDesign(windAction)">新建</button></div>
-            <div class="action-tabs" aria-label="风螺旋动作">
-              <button v-for="(label, kind) in { nominal: '标称航迹', spiral: '单螺旋', performance: '转弯参数' }" :key="kind" :disabled="busy" :aria-pressed="windAction === kind" @click="switchAction(kind)">{{ label }}</button>
-              <button disabled title="尚未接入">双</button><button disabled title="尚未接入">三</button>
-            </div>
+              <button :disabled="busy" @click="newDesign(windAction)">新建</button></div>
+            <div class="wind-body">
+              <TurnPerformance :inputs="toolParameters" :drawing-busy="busy" @edit="editParameter" />
+              <label class="drawing-action">绘制内容<select :value="windAction" :disabled="busy" @change="switchAction($event.target.value)"><option value="nominal">标称航迹</option><option value="spiral">风螺旋</option></select></label>
             <NominalTurn v-show="windAction === 'nominal'" ref="turnEditor" :project="project" :object-id="tasks.nominal.id" :procedure-id="tasks.nominal.procedureId" :busy="busy"
               @busy="busy = $event" @applied="applyDesign('nominal', $event)" @removed="removeDesign('nominal', $event)" @draft-change="drafts.nominal = $event" />
             <SingleWindSpiral v-show="windAction === 'spiral'" ref="spiralEditor" :project="project" :object-id="tasks.spiral.id" :procedure-id="tasks.spiral.procedureId" :busy="busy"
               @busy="busy = $event" @applied="applyDesign('spiral', $event)" @removed="removeDesign('spiral', $event)" @draft-change="drafts.spiral = $event" />
-            <TurnPerformance v-show="windAction === 'performance'" />
-          </div>
+            </div>
+            <footer class="nominal-actions">
+              <button v-if="activeEditor?.object" class="danger-text" :disabled="busy" @click="activeEditor.remove()">删除</button>
+              <button :disabled="busy || !activeEditor?.changed" @click="activeEditor.reset()">还原</button>
+              <button class="primary" :disabled="busy || (activeEditor?.object && !activeEditor.changed)" @click="activeEditor.submit()">{{ busy ? '处理中…' : activeEditor?.object ? '更新' : '生成' }}</button>
+            </footer>
+          </section>
         </aside>
       </Pane>
     </Splitpanes>

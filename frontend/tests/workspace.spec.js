@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test'
-import { api, openData } from './workspace'
+import { api, openData, openProcedure, showContents } from './workspace'
 import { readFile } from 'node:fs/promises'
 
 const projectUrl = `${api}/project`
-const nav = page => page.getByRole('navigation', { name: '工程目录' })
+const nav = page => page.getByRole('navigation', { name: '程序目录' })
 const pathOf = project => project.procedures[0].paths.find(path => path.id === 'via_TN806')
 
 test('四类数据浏览保留筛选，窗口内独立滚动且不修改数据', async ({ page, request }, testInfo) => {
@@ -48,7 +48,7 @@ test('重复点引用、事件、重排、移除和保存使用真实后端', as
   const original = pathOf(before)
   const use = before.procedures[0].point_uses.find(use => use.id === original.occurrences[0].anchor.point_use_id)
   await page.goto('/')
-  await nav(page).getByRole('button', { name: '经 TN806', exact: true }).click()
+  await openProcedure(page, '经 TN806')
   await page.getByRole('radio', { name: '选择 TN806', exact: true }).check()
   await page.getByRole('button', { name: '添加路径项' }).click()
   const dialog = page.getByRole('dialog')
@@ -94,12 +94,13 @@ test('重复点引用、事件、重排、移除和保存使用真实后端', as
   expect(project.procedures).toEqual(before.procedures)
   expect(JSON.parse(await readFile(process.env.FPD_REVIEW_PROJECT, 'utf8'))).toEqual(project)
   await page.reload()
+  await showContents(page, '程序')
   await expect(nav(page).getByRole('button', { name: '经 TN806' })).toBeVisible()
 })
 
 test('接口失败显示原始错误且不提前改变路径或保存状态', async ({ page }) => {
   await page.goto('/')
-  await nav(page).getByRole('button', { name: '经 TN806', exact: true }).click()
+  await openProcedure(page, '经 TN806')
   await page.getByRole('radio', { name: '选择 TN806', exact: true }).check()
   await page.route('**/api/procedures/**/paths/via_TN806', async route => {
     await route.fulfill({ status: 422, json: { detail: '测试：路径顺序未接受' } })
