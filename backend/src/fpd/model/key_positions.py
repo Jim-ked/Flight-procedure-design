@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from fpd.model.base import Model
+from fpd.model.base import Entity, Model
 from fpd.model.coordinates import GeographicPoint
 from fpd.model.data import RunwayRef
 from fpd.model.map import XY, DisplayFrame
@@ -30,3 +30,7 @@ class DepartureTPPreview(Model):
     position: GeographicPoint
     frame: DisplayFrame
     xy: XY
+
+
+class DepartureTP(DepartureTPPreview, Entity):
+    """航图采用的 TP，保存有效输入及未舍入的计算结果。"""

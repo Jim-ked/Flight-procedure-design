@@ -86,3 +86,5 @@ Git 提交记录保存开发过程；Release 面向用户说明可用功能与�
 常规离场 TP 后端使用 `codex/departure-tp-tool`，依赖设计规格 `codex/chart-points-tool-spec`；只接距离、位置和无写入预览，不同步重构航图数据或前端。
 
 常规离场 TP 面板使用 `codex/departure-tp-panel`，依赖 `codex/departure-tp-tool`；接入同栏参数、方法默认值和临时地图标记，不创建基础点或航图用点。
+
+航图用点与 TP 采用后端使用 `codex/chart-points-tp-adoption`，依赖 `codex/departure-tp-panel`；接入图级唯一属性、基础位置批量选入/改属性、TP 采用/更新及项目持久化。旧程序用点不自动转换，前端表格与程序点序分别后续接入。

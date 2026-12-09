@@ -102,6 +102,21 @@ class RunwayRef(Model):
 PositionRef = Annotated[RecordRef | AirportRef | RunwayRef, Field(discriminator="kind")]
 
 
+class ChartRecordRef(RecordRef):
+    kind: Literal["fix", "navaid"]
+
+
+ChartSourceRef = Annotated[ChartRecordRef | AirportRef | RunwayRef, Field(discriminator="kind")]
+
+
+class DepartureTPRef(Model):
+    kind: Literal["departure_tp"] = "departure_tp"
+    object_id: str
+
+
+ChartPointRef = Annotated[ChartSourceRef | DepartureTPRef, Field(discriminator="kind")]
+
+
 class ResultPointRef(Model):
     kind: Literal["result"] = "result"
     object_id: str

@@ -228,6 +228,23 @@ radius_m = 1000 × TAS_kmh / (20 × π × rate)
 
 响应包括实际输入（含默认 PDG）、条款标识、DER 标高、5 m 起算高、真方位、未舍入距离、DER/TP 经纬度、ARP 展示框架及 TP 的 `xy`。距离依照 `(目标标高 - DER标高 - 5) / (PDG / 100)` 计算；TP 在明确 DER 处按所选真方位进行 WGS84 椭球正算，展示坐标另行投影。沿用当前开发坐标基准假定，不改写基础坐标。
 
-预览无写入：不创建基础点、航图用点或程序对象，不保存文件，也不返回保护区或完整标称航迹。Vue 已接入参数面板及临时 TP 标记；航图采用结果和持久化是后续切片。`GET /api/key-positions/departure-tp/defaults` 从本方法输入模型返回 `pdg_percent` 默认值，前端不复制默认常量，没有另建全局默认条件配置。
+预览无写入：不创建基础点、航图用点或程序对象，不保存文件，也不返回保护区或完整标称航迹。Vue 已接入参数面板及临时 TP 标记；航图采用结果及持久化已有下述后端接口，前端采用入口待接。`GET /api/key-positions/departure-tp/defaults` 从本方法输入模型返回 `pdg_percent` 默认值，前端不复制默认常量，没有另建全局默认条件配置。
 
 检查使用独立合成跑道，验证默认及修改梯度、独立 DER/入口/物理端标高、相反方向、真磁方位区分、非法条件及缺引用、预览前后工程/磁盘不变；不载入用户 ZWTN 数据，不运行 CAD。
+
+## 航图用点与 TP 采用（后端）
+
+`Chart.points` 保存本图使用的位置引用及唯一属性，`Chart.departure_tps` 保存本图采用的 TP 有效输入/结果。旧 `Procedure.point_uses` 保持原样，不自动迁移；程序点序与 Vue 用点表接入留待下一步。
+
+| 接口 | 输入与行为 |
+| --- | --- |
+| `GET /api/charts/{chart_id}/points` | 返回用点属性、派生显示名称、经纬度、当前 ARP 平面 `xy` |
+| `POST /api/charts/{chart_id}/points/adopt` | `position_refs` 批量选入定位点、导航台、ARP 或明确角色的跑道位置；重复引用返回已有用点，不覆盖属性 |
+| `PATCH /api/charts/{chart_id}/points` | `point_ids`、`changes`；只改指定属性，`constraints` 中高度与限速分别更新，传 `null` 清空允许为空的字段 |
+| `DELETE /api/charts/{chart_id}/points/{point_id}` | 移除本图用点；若为 TP，同时移除其计算结果，不删除项目基础记录 |
+| `POST /api/charts/{chart_id}/departure-tps` | 与 TP 预览相同的输入，直接计算并采用，返回新用点；不接受客户端提交结果坐标 |
+| `PUT /api/charts/{chart_id}/departure-tps/{point_id}` | 重新计算已采用的 TP，保留用点及结果 ID 和人工属性；不能将基础点替换为 TP |
+
+新增基础用点属性为空；TP 采用时角色为 `TP`，其他属性不推定。显示名称由所引用对象及工具条件派生，不生成强制业务名称。批量选入及批量编辑在整批引用有效后应用，失败不留下半批修改；TP 计算失败保留旧结果。编辑先更新内存，显式保存才落盘，打开文件不重算。现阶段没有程序引用新航图用点，后续接点序时增加实际引用关系和删除限制。
+
+`model/procedure.py` 定义航图用点及返回结构，`execution/chart_points.py` 处理选入、批量编辑、采用与更新，`api/chart_points.py` 只接 HTTP。TP 算法仍由既有方法与执行函数负责，没有另建结果注册器、通用配置或数据库。
