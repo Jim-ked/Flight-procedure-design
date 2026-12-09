@@ -55,7 +55,7 @@
 
 预览与创建接收相同输入，返回 `result` 及 项目投影平面的 `map_track`/`map_spiral`，不返回已登记对象，不分配业务 ID 或写文件。显示 ID `preview:…` 仅用于临时覆盖层。正式创建不依赖预览，更新继续使用已有对象 ID；正式结果保存仍由“保存工程”触发。
 
-导航设施定位容差已增加 `POST /api/navaid-tolerances/vor-angular/preview`：读取 VOR/VOR-DME 导航台与目标位置，根据是否提供航迹引导取 ±5.2°/±4.5°，输出项目投影中的参考轴及两侧角边界。预览无写入；本轮只接后端，Vue 面板待接入。输入、边界长度含义与规则依据见[VOR 角容差说明](../docs/software/navaid-tolerance.md)。
+导航设施定位容差已增加 `POST /api/navaid-tolerances/vor-angular/preview`：读取 VOR/VOR-DME 导航台与目标位置，根据是否提供航迹引导取 ±5.2°/±4.5°，输出项目投影中的参考轴及两侧角边界。预览无写入；Vue 已接同栏参数、图表取点和临时边界，正式构造保存尚未接入。输入、边界长度含义与规则依据见[VOR 角容差说明](../docs/software/navaid-tolerance.md)。
 
 ## 安装和运行
 

@@ -104,3 +104,5 @@ Git 提交记录保存开发过程；Release 面向用户说明可用功能与�
 项目投影修正使用 `codex/project-gauss-kruger`，依赖 `codex/coordinate-tool-panel`；统一基础数据、用点、标称转弯与风螺旋的 CGCS2000 三度带 CM 坐标。ARP 只选带，不作为 XY 原点；删除 AEQD 与旧接口，不做旧工程兼容或转换。
 
 VOR 单台角容差使用 `codex/vor-angular-tolerance`，依赖 `codex/project-gauss-kruger`；首步只接导航台与目标引用、方法规定精度及无写入后端预览。角容差与 DME 距离误差分开，不增加旧实现兜底或提前建立完整保护区。
+
+VOR 角容差界面使用 `codex/vor-tolerance-panel`，依赖 `codex/vor-angular-tolerance`；复用既有停靠窗格、位置选择和预览生命周期，接入明确槽位的图表取点及三条临时边界线，不新增持久化或专业计算。

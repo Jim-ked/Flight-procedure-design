@@ -123,10 +123,12 @@ function showDrawingPreview() {
   source.clear()
   if (!props.drawingPreview) return
   const geometry = props.drawingPreview.geometry
-  const lines = [geometry.coordinates, ...[geometry.base_circle, geometry.start_edge, geometry.end_edge].filter(Boolean)]
+  const vor = props.drawingPreview.kind === 'vor'
+  const lines = vor ? geometry.lines : [geometry.coordinates, ...[geometry.base_circle, geometry.start_edge, geometry.end_edge].filter(Boolean)]
   source.addFeatures(lines.map((line, index) => {
     const feature = new Feature({ geometry: new LineString(line) })
-    feature.setStyle(new Style({ stroke: new Stroke({ color: '#b66b00', width: index ? 1 : 2, lineDash: index ? [3, 5] : [8, 4] }) }))
+    const auxiliary = vor ? index === 0 : index > 0
+    feature.setStyle(new Style({ stroke: new Stroke({ color: vor && auxiliary ? '#637483' : '#b66b00', width: auxiliary ? 1 : 2, lineDash: auxiliary ? [3, 5] : [8, 4] }) }))
     return feature
   }))
 }
@@ -205,7 +207,7 @@ defineExpose({ fitAll, fitAirport, fitLayer, fitPreview, fitDrawingPreview, getC
       <div ref="previewMarker" class="tp-preview-marker" aria-label="TP 图面预览"><span>TP（预览）</span></div>
       <div class="north-arrow" aria-label="格网北">GN<span>↑</span></div>
     </div>
-    <footer class="map-footer"><span>CGCS2000 · CM{{ scene.frame.central_meridian_deg }}E · m</span><span v-if="drawingPreview" role="status">{{ drawingPreview.kind === 'nominal' ? '标称航迹预览' : '风螺旋预览' }}</span><span>{{ cursor }}</span></footer>
+    <footer class="map-footer"><span>CGCS2000 · CM{{ scene.frame.central_meridian_deg }}E · m</span><span v-if="drawingPreview" role="status">{{ { nominal: '标称航迹预览', spiral: '风螺旋预览', vor: 'VOR 角容差预览' }[drawingPreview.kind] }}</span><span>{{ cursor }}</span></footer>
   </section>
 </template>
 
