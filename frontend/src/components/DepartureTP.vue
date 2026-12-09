@@ -1,12 +1,13 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { request } from '../api'
 import UiIcon from './UiIcon.vue'
 
-const props = defineProps({ project: Object, busy: Boolean, chartId: String, adopt: Function })
+const props = defineProps({ project: Object, busy: Boolean, chartId: String, adopt: Function, editing: Object })
 const emit = defineEmits(['busy', 'preview', 'locate', 'back'])
 const runway = ref(''), altitude = ref(null), pdg = ref(null)
 const adopted = ref(false)
+const pointId = ref(props.editing?.pointId ?? null)
 const result = ref(null), error = ref('')
 let mounted = true, calculating = false
 const choices = computed(() => props.project.datasets.runways.flatMap(r => r.directions.map(d => ({
@@ -19,6 +20,13 @@ function clearResult() { adopted.value = false; result.value = null; error.value
 watch([runway, altitude, pdg], clearResult)
 onMounted(async () => {
   try {
+    if (props.editing) {
+      const saved = props.editing.result
+      runway.value = JSON.stringify(saved.inputs.der); altitude.value = saved.inputs.turn_altitude_m; pdg.value = saved.inputs.pdg_percent
+      await nextTick()
+      result.value = saved; adopted.value = true; emit('preview', saved)
+      return
+    }
     const defaults = await request('/key-positions/departure-tp/defaults')
     if (mounted) pdg.value = defaults.pdg_percent
   } catch (failure) { if (mounted) error.value = failure.message }
@@ -34,9 +42,9 @@ async function calculate(event) {
     const inputs = {
       der: JSON.parse(runway.value), turn_altitude_m: altitude.value, pdg_percent: pdg.value,
     }
-    const output = apply ? await props.adopt(inputs) : await request('/key-positions/departure-tp/preview', 'POST', inputs)
+    const output = apply ? await props.adopt(inputs, pointId.value) : await request('/key-positions/departure-tp/preview', 'POST', inputs)
     if (!mounted) return
-    if (apply) { adopted.value = true; return }
+    if (apply) { pointId.value = output.point.id; adopted.value = true; return }
     result.value = output
     emit('preview', output)
   } catch (failure) { if (mounted) error.value = failure.message }
@@ -46,7 +54,7 @@ async function calculate(event) {
 
 <template>
   <section class="tp-tool" aria-label="常规离场 TP 工具">
-    <div class="task-context"><button aria-label="返回工具目录" @click="$emit('back')"><UiIcon name="back" /></button><strong>常规离场 TP</strong><span class="toolbar-end">预览</span></div>
+    <div class="task-context"><button aria-label="返回工具目录" @click="$emit('back')"><UiIcon name="back" /></button><strong>常规离场 TP</strong><span class="toolbar-end">{{ pointId ? '编辑' : '新建' }}</span></div>
     <form @submit.prevent="calculate">
       <div class="tp-body">
         <fieldset :disabled="busy">
@@ -70,7 +78,7 @@ async function calculate(event) {
       </div>
       <footer class="nominal-actions">
         <button type="button" :disabled="!result || busy" @click="$emit('locate')">定位 TP</button>
-        <button v-if="chartId" type="submit" value="adopt" :disabled="busy || adopted || !runway || altitude === null || pdg === null">{{ adopted ? '已采用' : '采用到本图' }}</button>
+        <button v-if="chartId" type="submit" value="adopt" :disabled="busy || adopted || !runway || altitude === null || pdg === null">{{ adopted ? '已采用' : pointId ? '更新本图 TP' : '采用到本图' }}</button>
         <button type="submit" class="primary" :disabled="busy || !runway || altitude === null || pdg === null">{{ busy ? '计算中…' : '计算' }}</button>
       </footer>
     </form>
