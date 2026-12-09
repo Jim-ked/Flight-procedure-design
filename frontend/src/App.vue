@@ -91,6 +91,7 @@ const visibleTP = computed(() => rightOpen.value && rightMode.value === 'tools' 
 const turnEditor = ref(null), spiralEditor = ref(null)
 const coordinateEditor = ref(null)
 const toleranceEditor = ref(null)
+const toleranceMethod = ref('vor')
 const vorObjectId = ref(null), vorDraft = ref(false)
 const coordinateActions = computed(() => toolGroups.value.flatMap(g => g.tools).find(t => t.id === 'coordinates')?.actions || [])
 const drafts = reactive({ nominal: false, spiral: false })
@@ -126,7 +127,8 @@ const editor = computed(() => {
 })
 const previewContext = computed(() => {
   if (!editor.value) return null
-  if (panel.value === 'navaid-tolerance') return { kind: 'vor', task: vorObjectId.value, view: activeId.value, project: project.value.id, inputs: editor.value.inputs }
+  if (panel.value === 'navaid-tolerance') return toleranceMethod.value === 'vor'
+    ? { kind: 'vor', task: vorObjectId.value, view: activeId.value, project: project.value.id, inputs: editor.value.inputs } : null
   return panel.value === 'wind' ? {
     kind: windAction.value, task: tasks[windAction.value].id, view: activeId.value,
     project: project.value.id, inputs: editor.value.inputs,
@@ -202,7 +204,7 @@ async function load() {
 }
 async function activateProject({ project: data, scene: geometry, unsaved = false }) {
   cancelPick()
-  vorObjectId.value = null; vorDraft.value = false
+  vorObjectId.value = null; vorDraft.value = false; toleranceMethod.value = 'vor'
   scene.value = null
   await nextTick()
   activeId.value = 'project'; openViews.value = ['project']
@@ -361,7 +363,7 @@ function openObject(kind, id) {
   if (kind === 'vor') {
     const object = project.value.vor_tolerances.find(item => item.id === id)
     if (object.chart_id !== currentChartId.value) openView(object.chart_id || 'project')
-    cancelPick(); vorObjectId.value = id; panel.value = 'navaid-tolerance'; rightMode.value = 'tools'; rightOpen.value = true
+    cancelPick(); vorObjectId.value = id; toleranceMethod.value = 'vor'; panel.value = 'navaid-tolerance'; rightMode.value = 'tools'; rightOpen.value = true
     mapSelection.value = { dataset: 'vor_tolerances', id }
     return
   }
@@ -551,7 +553,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
             <button aria-label="收起工具窗格" @click="rightOpen = false; cancelPick()"><UiIcon name="close" /></button></header>
           <ToolCatalog v-show="rightMode === 'tools' && panel === 'catalog'" :groups="toolGroups" @open="openTool" />
           <CoordinateTool v-if="panel === 'coordinates'" ref="coordinateEditor" v-show="rightMode === 'tools'" :key="activeId" :project="project" :chart-id="currentChartId" :actions="coordinateActions" :active="rightOpen && rightMode === 'tools'" :busy="busy" @back="panel = 'catalog'" />
-          <NavaidTolerance v-if="panel === 'navaid-tolerance'" ref="toleranceEditor" v-show="rightMode === 'tools'" :key="activeId + ':' + (vorObjectId || 'new')" :project="project" :chart-id="currentChartId" :active="rightOpen && rightMode === 'tools'" :busy="busy"
+          <NavaidTolerance v-if="panel === 'navaid-tolerance'" ref="toleranceEditor" v-model:method="toleranceMethod" v-show="rightMode === 'tools'" :key="activeId + ':' + (vorObjectId || 'new')" :project="project" :chart-id="currentChartId" :active="rightOpen && rightMode === 'tools'" :busy="busy"
             :object="project.vor_tolerances.find(item => item.id === vorObjectId)" :preview-result="drawingPreview?.kind === 'vor' ? drawingPreview.result : null" :pending="previewPending" :error="previewError"
             @preview="previewDrawing" @locate="locateDrawingPreview" @back="panel = 'catalog'" @new="vorObjectId = null" @busy="busy = $event" @applied="applyVor" @removed="removeVor" @draft-change="vorDraft = $event" />
           <DepartureTP v-if="panel === 'departure-tp'" v-show="rightMode === 'tools'" :key="activeId + (tpEdit?.pointId || 'new')" :editing="tpEdit" :project="project" :chart-id="currentChartId" :adopt="adoptTP" :busy="busy"

@@ -245,4 +245,4 @@ radius_m = 1000 × TAS_kmh / (20 × π × rate)
 
 `POST /api/navaid-tolerances/dme-distance/calculate` 接受 `station: {kind: "navaid", id: "…"}` 与正数 `slant_range_m`（米），只允许 DME、VOR/DME 引用。返回原输入与 `result.tolerance_m`，单侧容差按 `460 + 0.0125 × slant_range_m` 计算，不经显示舍入。10 NM 输入为 18520 m，返回 ±691.5 m。
 
-该动作登记在既有“导航设施定位容差”任务中，输出数值，不产生工程对象或图层。它不读取目标 XY 或高度，也不将格网距离解释为斜距；面板、斜距改正和容差几何后续接入。依据和接口边界见[导航设施定位容差](../docs/software/navaid-tolerance.md#dme-距离容差数值计算)。
+该动作登记在既有“导航设施定位容差”任务中，输出数值，不产生工程对象或图层。它不读取目标 XY 或高度，也不将格网距离解释为斜距；Vue 已接同栏面板，斜距改正和容差几何后续接入。依据和接口边界见[导航设施定位容差](../docs/software/navaid-tolerance.md#dme-距离容差数值计算)。
