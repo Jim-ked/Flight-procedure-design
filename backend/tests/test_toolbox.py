@@ -33,7 +33,7 @@ def test_catalog_operations_resolve_to_real_openapi_contracts(workspace):
                     assert "responses" in reference
                     if operation["http_method"] != "DELETE":
                         assert "requestBody" in reference
-        assert len(methods) == len(set(methods)) == 10
+        assert len(methods) == len(set(methods)) == 11
         assert client.get("/api/tools/not-a-tool").status_code == 404
 
 

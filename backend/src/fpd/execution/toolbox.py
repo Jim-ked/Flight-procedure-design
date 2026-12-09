@@ -88,6 +88,10 @@ GROUPS = [
                     output="construction", position_inputs=["station", "target"],
                     operations={name: f"tolerance.vor_angular.{name}"
                                 for name in ("preview", "create", "update", "remove")},
+                ), ToolAction(
+                    method_id="tolerance.dme_distance", label="DME 距离容差",
+                    output="values", position_inputs=["station"],
+                    operations={"calculate": "tolerance.dme_distance.calculate"},
                 )],
             ),
             Tool(id="pbn_tolerance", label="PBN 定位容差", responsibility="calculation"),

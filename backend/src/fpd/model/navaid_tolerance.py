@@ -1,5 +1,7 @@
 from typing import Literal
 
+from pydantic import Field
+
 from fpd.model.base import Entity, Model
 from fpd.model.data import RecordRef, ToolPositionRef
 from fpd.model.geometry import Line
@@ -40,3 +42,19 @@ class VorAngularConstruction(VorAngularPreview, Entity):
 class VorAngularState(Model):
     object: VorAngularConstruction
     map_construction: MapVorTolerance
+
+
+class DmeDistanceInput(Model):
+    station: NavaidRef
+    slant_range_m: float = Field(gt=0, description="DME 至天线的斜距，米；不是图面平距")
+
+
+class DmeDistanceResult(Model):
+    role: Literal["distance_tolerance"] = "distance_tolerance"
+    rule_id: Literal["AC-97-FS-005R1:I-2-2:2.4.4"] = "AC-97-FS-005R1:I-2-2:2.4.4"
+    tolerance_m: float = Field(description="单侧距离容差，米；结果表示 ± 此值")
+
+
+class DmeDistanceCalculation(Model):
+    inputs: DmeDistanceInput
+    result: DmeDistanceResult
