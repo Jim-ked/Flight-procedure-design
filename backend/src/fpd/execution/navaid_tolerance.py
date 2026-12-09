@@ -1,14 +1,17 @@
 from fpd.methods.navaid_tolerance import (
     NavaidToleranceInputError,
     dme_distance_tolerance,
+    dme_slant_correction,
     vor_angular_tolerance,
 )
 from fpd.model.base import find_by_id
-from fpd.model.data import ChartPointInput
+from fpd.model.data import ChartPointInput, Navaid
 from fpd.model.map import MapVorTolerance
 from fpd.model.navaid_tolerance import (
     DmeDistanceCalculation,
     DmeDistanceInput,
+    DmeSlantCorrectionCalculation,
+    DmeSlantCorrectionInput,
     VorAngularConstruction,
     VorAngularInput,
     VorAngularPreview,
@@ -18,11 +21,30 @@ from fpd.projects.references import position_label, resolve_position
 from fpd.spatial.project_projection import ProjectProjection
 
 
-def calculate_dme_distance(project: Project, inputs: DmeDistanceInput) -> DmeDistanceCalculation:
-    station = find_by_id(project.datasets.navaids, inputs.station.id)
+def _dme_station(project: Project, station_id: str) -> Navaid:
+    station = find_by_id(project.datasets.navaids, station_id)
     if station.facility_type not in ("DME", "VOR/DME"):
         raise NavaidToleranceInputError("本方法只接受 DME 或 VOR/DME 导航台")
+    return station
+
+
+def calculate_dme_distance(project: Project, inputs: DmeDistanceInput) -> DmeDistanceCalculation:
+    _dme_station(project, inputs.station.id)
     return DmeDistanceCalculation(inputs=inputs, result=dme_distance_tolerance(inputs.slant_range_m))
+
+
+def calculate_dme_slant_correction(
+    project: Project, inputs: DmeSlantCorrectionInput,
+) -> DmeSlantCorrectionCalculation:
+    station = _dme_station(project, inputs.station.id)
+    if station.dme_antenna_elevation_m is None:
+        raise NavaidToleranceInputError("导航台缺少 DME 天线标高，无法进行斜距改正")
+    return DmeSlantCorrectionCalculation(
+        inputs=inputs, result=dme_distance_tolerance(inputs.slant_range_m),
+        correction=dme_slant_correction(
+            inputs.slant_range_m, inputs.aircraft_altitude_m, station.dme_antenna_elevation_m,
+        ),
+    )
 
 
 def preview_vor_angular(project: Project, inputs: VorAngularInput) -> VorAngularPreview:

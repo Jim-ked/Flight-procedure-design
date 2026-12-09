@@ -58,3 +58,20 @@ class DmeDistanceResult(Model):
 class DmeDistanceCalculation(Model):
     inputs: DmeDistanceInput
     result: DmeDistanceResult
+
+
+class DmeSlantCorrectionInput(DmeDistanceInput):
+    aircraft_altitude_m: float = Field(description="航空器绝对高度，米；与 DME 天线标高使用同一垂直基准")
+
+
+class DmeSlantCorrectionResult(Model):
+    antenna_elevation_m: float
+    height_difference_m: float
+    horizontal_range_m: float = Field(description="通过天线的水平面内的距离，米；不是投影格网距离")
+    correction_m: float = Field(description="斜距减水平距离，米")
+
+
+class DmeSlantCorrectionCalculation(Model):
+    inputs: DmeSlantCorrectionInput
+    result: DmeDistanceResult
+    correction: DmeSlantCorrectionResult

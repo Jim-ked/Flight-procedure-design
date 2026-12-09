@@ -92,6 +92,10 @@ GROUPS = [
                     method_id="tolerance.dme_distance", label="DME 距离容差",
                     output="values", position_inputs=["station"],
                     operations={"calculate": "tolerance.dme_distance.calculate"},
+                ), ToolAction(
+                    method_id="tolerance.dme_slant_correction", label="DME 斜距改正",
+                    output="values", position_inputs=["station"],
+                    operations={"calculate": "tolerance.dme_slant_correction.calculate"},
                 )],
             ),
             Tool(id="pbn_tolerance", label="PBN 定位容差", responsibility="calculation"),
