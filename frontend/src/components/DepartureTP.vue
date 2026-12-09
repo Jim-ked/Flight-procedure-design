@@ -3,9 +3,10 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { request } from '../api'
 import UiIcon from './UiIcon.vue'
 
-const props = defineProps({ project: Object, busy: Boolean })
+const props = defineProps({ project: Object, busy: Boolean, chartId: String, adopt: Function })
 const emit = defineEmits(['busy', 'preview', 'locate', 'back'])
 const runway = ref(''), altitude = ref(null), pdg = ref(null)
+const adopted = ref(false)
 const result = ref(null), error = ref('')
 let mounted = true, calculating = false
 const choices = computed(() => props.project.datasets.runways.flatMap(r => r.directions.map(d => ({
@@ -14,7 +15,7 @@ const choices = computed(() => props.project.datasets.runways.flatMap(r => r.dir
   der: r.positions.find(p => p.id === d.departure_end_id), bearing: d.true_bearing_deg,
 }))))
 const selected = computed(() => choices.value.find(c => c.value === runway.value))
-function clearResult() { result.value = null; error.value = ''; emit('preview', null) }
+function clearResult() { adopted.value = false; result.value = null; error.value = ''; emit('preview', null) }
 watch([runway, altitude, pdg], clearResult)
 onMounted(async () => {
   try {
@@ -26,13 +27,16 @@ onBeforeUnmount(() => {
   mounted = false; emit('preview', null)
   if (calculating) emit('busy', false)
 })
-async function calculate() {
+async function calculate(event) {
+  const apply = event.submitter.value === 'adopt'
   clearResult(); calculating = true; emit('busy', true)
   try {
-    const output = await request('/key-positions/departure-tp/preview', 'POST', {
+    const inputs = {
       der: JSON.parse(runway.value), turn_altitude_m: altitude.value, pdg_percent: pdg.value,
-    })
+    }
+    const output = apply ? await props.adopt(inputs) : await request('/key-positions/departure-tp/preview', 'POST', inputs)
     if (!mounted) return
+    if (apply) { adopted.value = true; return }
     result.value = output
     emit('preview', output)
   } catch (failure) { if (mounted) error.value = failure.message }
@@ -66,6 +70,7 @@ async function calculate() {
       </div>
       <footer class="nominal-actions">
         <button type="button" :disabled="!result || busy" @click="$emit('locate')">定位 TP</button>
+        <button v-if="chartId" type="submit" value="adopt" :disabled="busy || adopted || !runway || altitude === null || pdg === null">{{ adopted ? '已采用' : '采用到本图' }}</button>
         <button type="submit" class="primary" :disabled="busy || !runway || altitude === null || pdg === null">{{ busy ? '计算中…' : '计算' }}</button>
       </footer>
     </form>

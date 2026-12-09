@@ -31,7 +31,7 @@ function pointMarkers(feature, stroke, color) {
   const white = new Fill({ color: '#ffffff' })
   const circle = radius => new Circle({ radius, fill: white, stroke, declutterMode: 'none' })
   const dataset = feature.get('dataset')
-  if (dataset === 'procedure_points' && ['fix', 'result'].includes(feature.get('reference').kind)) {
+  if (dataset === 'chart_points' && ['fix', 'departure_tp'].includes(feature.get('reference').kind)) {
     const passing = feature.get('passing'), reporting = feature.get('reporting')
     if (!reporting) return [circle(3)]
     const fill = reporting === 'compulsory' ? new Fill({ color }) : white

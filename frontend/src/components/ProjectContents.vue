@@ -1,12 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { datasetNames, pathName } from '../display'
+import { datasetNames } from '../display'
 import UiIcon from './UiIcon.vue'
 import ConstructionList from './ConstructionList.vue'
 import CatalogEditor from './CatalogEditor.vue'
 
 const props = defineProps({ project: Object, activeId: String, section: String, selection: Object, busy: Boolean })
-defineEmits(['dataset', 'view', 'path', 'object', 'catalog-updated', 'busy'])
+defineEmits(['chart-points', 'dataset', 'view', 'path', 'object', 'catalog-updated', 'busy'])
 const editor = ref(null)
 const projectTarget = computed(() => ({ kind: 'project', id: props.project.id, name: props.project.name }))
 const groups = computed(() => [
@@ -18,7 +18,7 @@ const target = procedure => ({ ...procedure, kind: 'procedure' })
 </script>
 <template>
   <nav class="project-contents" :aria-label="section === 'data' ? '数据目录' : '程序目录'">
-    <div class="catalog-heading">
+    <div v-if="section === 'data'" class="catalog-heading">
       <button class="tree-row tree-title" :title="project.name" :aria-current="activeId === 'project' ? 'page' : undefined"
         @click="$emit('view', 'project')" @contextmenu="editor.openMenu($event, projectTarget)" @keydown.f2.prevent="editor.edit('rename', projectTarget)"
         @keydown.shift.f10.prevent="editor.openMenu($event, projectTarget)"><UiIcon name="folder" /><span>{{ project.name }}</span></button>
@@ -33,11 +33,7 @@ const target = procedure => ({ ...procedure, kind: 'procedure' })
     <template v-if="section === 'procedure'">
       <div class="catalog-toolbar" aria-label="当前对象操作">
         <button :disabled="busy" @click="editor.edit('addChart', projectTarget)">＋ 航图</button>
-        <button :disabled="!activeProcedure" @click="$emit('dataset', 'procedure_points', activeProcedure.id)">用点</button>
-        <select v-if="activeProcedure?.paths.length" aria-label="点序" value=""
-          @change="$emit('path', activeProcedure.id, $event.target.value); $event.target.value = ''">
-          <option value="" disabled>点序…</option><option v-for="path in activeProcedure.paths" :key="path.id" :value="path.id">{{ pathName(path) }}</option>
-        </select>
+        <button :disabled="!project.charts.some(c => c.id === activeId || c.id === activeProcedure?.chart_id)" @click="$emit('chart-points')">本图用点</button>
       </div>
       <details v-for="group in groups" :key="group.id ?? 'unassigned'" open class="chart-node">
         <summary v-if="group.id" @contextmenu="editor.openMenu($event, group)">

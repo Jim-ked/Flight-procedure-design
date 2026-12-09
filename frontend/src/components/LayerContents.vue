@@ -7,7 +7,7 @@ const emit = defineEmits(['changed', 'table', 'locate'])
 const groups = computed(() => [...new Set(props.layers.map(layer => layer.group))])
 const selectedId = ref(props.layers[0].id)
 const selected = computed(() => props.layers.find(layer => layer.id === selectedId.value))
-const hasTable = computed(() => selected.value.dataset in datasetNames || ['procedure_points', 'leg_tracks'].includes(selected.value.dataset))
+const hasTable = computed(() => selected.value.dataset in datasetNames || ['chart_points', 'leg_tracks'].includes(selected.value.dataset))
 watch(() => props.layers, layers => {
   if (!layers.some(layer => layer.id === selectedId.value)) selectedId.value = layers[0].id
 }, { flush: 'sync' })
@@ -17,7 +17,7 @@ watch(() => props.selection, selection => {
 }, { immediate: true })
 function change(layer, field, value) { props.settings.layers[layer.id][field] = value; emit('changed') }
 const symbols = {
-  fixes: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8', procedure_points: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8',
+  fixes: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8', chart_points: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8',
   obstacles: 'M12 3 22 21H2Z', navaids: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18',
   airport: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v10M7 12h10',
   runways: 'M3 8h18v8H3Z', nominal_turns: 'M2 19h8a9 9 0 0 0 9-9V2',
