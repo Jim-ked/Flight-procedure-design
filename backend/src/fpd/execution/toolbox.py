@@ -17,8 +17,8 @@ COORDINATES = Tool(
             position_inputs=slots,
         )
         for method, label, slots in [
-            ("coordinates.local_forward", "经纬度到 ARP 局部坐标", ["position"]),
-            ("coordinates.local_inverse", "ARP 局部坐标到经纬度", []),
+            ("coordinates.projection_forward", "经纬度到项目 XY", ["position"]),
+            ("coordinates.projection_inverse", "项目 XY 到经纬度", []),
             ("coordinates.geodesic_direct", "真方位与距离求位置", ["origin"]),
             ("coordinates.geodesic_inverse", "两点求真方位与距离", ["start", "end"]),
         ]

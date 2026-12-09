@@ -3,13 +3,13 @@ from fastapi.testclient import TestClient
 
 from fpd.app import create_app
 from fpd.model.data import Fix, Position
-from fpd.spatial.local_frame import LocalFrame
+from fpd.spatial.project_projection import ProjectProjection
 
 
 def test_geodesic_definition_precision_shared_update_and_copy(workspace):
     start = workspace.project.datasets.fixes[0]
-    start.position = Position(latitude_deg=0, longitude_deg=0, definition={'kind': 'coordinate'})
-    end = Fix(id='end', label='终点', position=Position(latitude_deg=0, longitude_deg=1, definition={'kind': 'coordinate'}))
+    start.position = Position(latitude_deg=0, longitude_deg=117, definition={'kind': 'coordinate'})
+    end = Fix(id='end', label='终点', position=Position(latitude_deg=0, longitude_deg=118, definition={'kind': 'coordinate'}))
     workspace.project.datasets.fixes.append(end)
     original_data = workspace.project.datasets.model_dump()
     with TestClient(create_app(workspace.project, workspace.file_path)) as client:
@@ -25,7 +25,7 @@ def test_geodesic_definition_precision_shared_update_and_copy(workspace):
         # WGS84 赤道一度：a*pi/180；独立已知数值，不调用待测算法求期望。
         assert geometry['distance_m'] == pytest.approx(111319.49079327357, abs=1e-6)
         assert geometry['initial_true_bearing_deg'] == pytest.approx(90)
-        frame = LocalFrame(workspace.project.airport.arp)
+        frame = ProjectProjection(workspace.project.airport.arp)
         assert geometry['coordinates'][0] == list(frame.project(start.position))
         assert geometry['coordinates'][-1] == list(frame.project(end.position))
         assert len(geometry['coordinates']) > 2
@@ -55,7 +55,7 @@ def test_invalid_definition_preserves_previous_and_no_implicit_track(workspace):
         assert client.get('/api/map').json()['leg_tracks'] == []
         same = {'start': {'kind': 'fix', 'id': 'fix'}, 'end': {'kind': 'fix', 'id': 'same'}}
         assert client.put(url, json=same).status_code == 422
-        workspace.project.datasets.fixes.append(Fix(id='short', label='近点', position=Position(latitude_deg=0, longitude_deg=12.346, definition={'kind': 'coordinate'})))
+        workspace.project.datasets.fixes.append(Fix(id='short', label='近点', position=Position(latitude_deg=0, longitude_deg=117.346, definition={'kind': 'coordinate'})))
         valid = {**same, 'end': {'kind': 'fix', 'id': 'short'}}
         response = client.put(url, json=valid)
         assert response.status_code == 200

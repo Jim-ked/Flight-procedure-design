@@ -11,7 +11,7 @@ from fpd.model.wind_spiral import SingleSpiral
 
 
 class Project(Entity):
-    format_version: Literal[1] = 1
+    format_version: Literal[2] = 2
     name: str
     airport: Airport
     datasets: Datasets

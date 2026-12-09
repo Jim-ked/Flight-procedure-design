@@ -4,12 +4,12 @@ from fpd.model.performance import TurnInput
 from fpd.model.project import Project
 from fpd.model.wind_spiral import SingleSpiral, SingleSpiralInput
 from fpd.projects.references import resolve_position
-from fpd.spatial.local_frame import LocalFrame
+from fpd.spatial.project_projection import ProjectProjection
 
 
 def calculate_spiral(project: Project, object_id: str, inputs: SingleSpiralInput) -> SingleSpiral:
     start = resolve_position(project, inputs.start)
-    frame = LocalFrame(start, frame_id=f"spiral:{object_id}")
+    frame = ProjectProjection(project.airport.arp)
     direction = frame.project(resolve_position(project, inputs.direction_point))
     performance = calculate_turn(
         TurnInput(
@@ -20,5 +20,5 @@ def calculate_spiral(project: Project, object_id: str, inputs: SingleSpiralInput
             wind_kt=inputs.wind_kt,
         )
     )
-    result = construct_spiral((0, 0), direction, inputs, performance, frame.description)
+    result = construct_spiral(frame.project(start), direction, inputs, performance, frame.description)
     return SingleSpiral(id=object_id, inputs=inputs, result=result)

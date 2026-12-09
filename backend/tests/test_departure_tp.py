@@ -11,7 +11,7 @@ from fpd.model.data import Fix, Position, Runway
 def tp_workspace(workspace):
     def position(ident, longitude, elevation):
         return {"id": ident, "elevation_m": elevation, "position": {
-            "latitude_deg": 0, "longitude_deg": longitude,
+            "latitude_deg": 0, "longitude_deg": 117 + longitude,
             "definition": {"kind": "coordinate"},
         }}
 
@@ -99,11 +99,11 @@ def test_default_and_changed_gradient_use_der_height_without_writing(tp_workspac
         assert result["der_elevation_m"] == 1000
         assert result["initial_height_m"] == 5
         assert result["distance_m"] == pytest.approx(3484.848484848485, abs=1e-9)
-        assert result["der_position"]["longitude_deg"] == 0.025
+        assert result["der_position"]["longitude_deg"] == 117.025
         assert result["true_bearing_deg"] == 90
         # 赤道上 WGS84 每经度长度独立解析预期；确认使用真方位并从明确 DER 起算。
         assert result["position"]["longitude_deg"] == pytest.approx(
-            0.025 + EQUATOR_TP_LONGITUDE, abs=1e-11
+            117.025 + EQUATOR_TP_LONGITUDE, abs=1e-11
         )
         assert result["position"]["latitude_deg"] == pytest.approx(0, abs=1e-12)
         changed = client.post(URL, json=INPUT | {"pdg_percent": 5}).json()
@@ -124,7 +124,7 @@ def test_opposite_direction_uses_its_own_der(tp_workspace):
         assert result["der_elevation_m"] == 900
         assert result["true_bearing_deg"] == 270
         assert result["position"]["longitude_deg"] == pytest.approx(
-            -EQUATOR_TP_LONGITUDE, abs=1e-11
+            117 - EQUATOR_TP_LONGITUDE, abs=1e-11
         )
         assert result["distance_m"] == pytest.approx(3484.848484848485, abs=1e-9)
 
@@ -164,7 +164,7 @@ def test_chart_adopts_and_updates_tp_without_copying_to_base_points(tp_workspace
         assert point["role"] == "TP" and point["position_ref"]["kind"] == "departure_tp"
         assert adopted["position"] == preview["position"] and adopted["xy"] == preview["xy"]
         reference = {"kind": "chart_point", "chart_id": chart["id"], "point_id": point["id"]}
-        local = client.post("/api/coordinates/local-forward", json={"position": reference}).json()
+        local = client.post("/api/coordinates/projection-forward", json={"position": reference}).json()
         assert local["position"] == adopted["position"] and local["xy"] == adopted["xy"]
         inverse = client.post("/api/coordinates/geodesic-inverse", json={
             "start": INPUT["der"] | {"role": "der"}, "end": reference,

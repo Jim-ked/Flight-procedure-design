@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { api, showContents } from './workspace'
 
 test('工具按槽位从本图用点选取并保存引用', async ({ page, request }) => {
-  const position = longitude_deg => ({ latitude_deg: 0, longitude_deg, definition: { kind: 'coordinate' } })
+  const position = longitude_deg => ({ latitude_deg: 0, longitude_deg: 117 + longitude_deg, definition: { kind: 'coordinate' } })
   await request.post(api + '/project/load', { data: { id: 'tool-points', name: '工具引用算例',
     airport: { id: 'arp', icao: 'TEST', name: '算例', arp: position(0) },
     datasets: { fixes: [{ id: 'a', label: 'A', position: position(0) }, { id: 'b', label: 'B', position: position(0.02) }], navaids: [], runways: [], obstacles: [] },

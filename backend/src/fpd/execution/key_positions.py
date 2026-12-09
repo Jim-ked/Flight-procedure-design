@@ -4,7 +4,7 @@ from fpd.model.coordinates import GeographicPoint
 from fpd.model.key_positions import DepartureTPInput, DepartureTPPreview
 from fpd.model.project import Project
 from fpd.spatial.geodesic import direct
-from fpd.spatial.local_frame import LocalFrame
+from fpd.spatial.project_projection import ProjectProjection
 
 
 def preview_departure_tp(project: Project, inputs: DepartureTPInput) -> DepartureTPPreview:
@@ -21,7 +21,7 @@ def preview_departure_tp(project: Project, inputs: DepartureTPInput) -> Departur
         latitude_deg=der.position.latitude_deg, longitude_deg=der.position.longitude_deg
     )
     point = direct(origin, bearing, distance).end
-    frame = LocalFrame(project.airport.arp)
+    frame = ProjectProjection(project.airport.arp)
     return DepartureTPPreview(
         inputs=inputs, der_elevation_m=der.elevation_m, true_bearing_deg=bearing,
         distance_m=distance, der_position=origin, position=point,

@@ -5,12 +5,12 @@ from fpd.model.base import find_by_id
 from fpd.model.data import Position, Runway
 from fpd.model.map import MapPoint, MapRunway, MapScene
 from fpd.model.project import Project
-from fpd.spatial.local_frame import LocalFrame
 from fpd.spatial.nominal_display import display_track
+from fpd.spatial.project_projection import ProjectProjection
 from fpd.spatial.spiral_display import display_spiral
 
 
-def runway_outline(runway: Runway, frame: LocalFrame) -> MapRunway:
+def runway_outline(runway: Runway, frame: ProjectProjection) -> MapRunway:
     first, second = runway.directions
     start = frame.project(find_by_id(runway.positions, first.physical_end_id).position)
     end = frame.project(find_by_id(runway.positions, second.physical_end_id).position)
@@ -27,7 +27,7 @@ def runway_outline(runway: Runway, frame: LocalFrame) -> MapRunway:
 
 
 def map_scene(project: Project) -> MapScene:
-    frame = LocalFrame(project.airport.arp)
+    frame = ProjectProjection(project.airport.arp)
 
     def point(record_id: str, label: str, position: Position) -> MapPoint:
         return MapPoint(id=record_id, label=label, xy=frame.project(position))
@@ -37,8 +37,8 @@ def map_scene(project: Project) -> MapScene:
         frame=frame.description,
         leg_tracks=[leg_geometry(project, chart.id, leg.id, leg.name, leg.definition)
                     for chart in project.charts for leg in chart.legs if leg.definition is not None],
-        wind_spirals=[display_spiral(spiral, frame.description) for spiral in project.wind_spirals],
-        nominal_tracks=[display_track(turn, frame.description) for turn in project.nominal_turns],
+        wind_spirals=[display_spiral(spiral) for spiral in project.wind_spirals],
+        nominal_tracks=[display_track(turn) for turn in project.nominal_turns],
         arp=point(project.airport.id, "ARP", project.airport.arp),
         obstacles=[point(row.id, row.ident, row.position) for row in data.obstacles],
         fixes=[point(row.id, row.label, row.position) for row in data.fixes],

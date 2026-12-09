@@ -9,7 +9,7 @@ from fpd.model.procedure import Chart, ChartPoint, ChartPointProperties, ChartPo
 from fpd.model.project import Project
 from fpd.projects.references import position_label, resolve_position
 from fpd.projects.tool_points import point_users
-from fpd.spatial.local_frame import LocalFrame
+from fpd.spatial.project_projection import ProjectProjection
 
 
 class ChartPointError(ValueError):
@@ -30,7 +30,7 @@ def point_state(project: Project, chart: Chart, point: ChartPoint) -> ChartPoint
         label = position_label(project, reference)
     return ChartPointState(
         point=point, label=label, position=position,
-        xy=LocalFrame(project.airport.arp).project(position),
+        xy=ProjectProjection(project.airport.arp).project(position),
     )
 
 

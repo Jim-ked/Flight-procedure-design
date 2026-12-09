@@ -24,6 +24,7 @@ from fpd.methods.wind_spiral import SpiralInputError
 from fpd.model.base import MissingObject
 from fpd.model.project import Project
 from fpd.procedures.legs import InvalidLegEdit
+from fpd.spatial.project_projection import ProjectionInputError
 
 
 def create_app(project: Project | None = None, file_path: Path | None = None) -> FastAPI:
@@ -56,6 +57,7 @@ def create_app(project: Project | None = None, file_path: Path | None = None) ->
         return JSONResponse(status_code=404, content={"detail": str(error)})
 
     @app.exception_handler(KeyPositionInputError)
+    @app.exception_handler(ProjectionInputError)
     @app.exception_handler(ChartPointError)
     @app.exception_handler(InvalidLegEdit)
     @app.exception_handler(NominalInputError)
@@ -64,7 +66,7 @@ def create_app(project: Project | None = None, file_path: Path | None = None) ->
         request: Request,
         error: (
             ChartPointError | KeyPositionInputError | InvalidLegEdit
-            | NominalInputError | SpiralInputError
+            | NominalInputError | SpiralInputError | ProjectionInputError
         ),
     ) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": str(error)})

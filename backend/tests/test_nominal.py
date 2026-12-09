@@ -3,7 +3,6 @@ from math import dist
 
 import pytest
 from fastapi.testclient import TestClient
-from pyproj import Transformer
 
 from fpd.app import create_app
 from fpd.methods.nominal import NominalInputError, construct_turn
@@ -47,7 +46,7 @@ def test_create_update_failure_save_reopen_and_delete_keep_identity_and_source(w
             label="转弯点",
             position=Position(
                 latitude_deg=0,
-                longitude_deg=12.4,
+                longitude_deg=117.4,
                 definition={"kind": "coordinate"},
             ),
         )
@@ -87,12 +86,11 @@ def test_create_update_failure_save_reopen_and_delete_keep_identity_and_source(w
         assert client.put(f"{url}/missing", json=inputs).status_code == 404
         scene = client.get("/api/map").json()
         assert scene["nominal_tracks"] == [updated["map_track"]]
-        local = updated["object"]["result"]
-        to_local = Transformer.from_crs(
-            scene["frame"]["proj_definition"], local["frame"]["proj_definition"], always_xy=True
-        )
-        end = to_local.transform(*updated["map_track"]["coordinates"][-1])
-        assert dist(end, local["geometry"]["turn_exit"]) < 1e-7
+        assert updated["object"]["result"]["frame"] == scene["frame"]
+        assert updated["map_track"]["coordinates"][0] == scene["fixes"][0]["xy"]
+        assert updated["object"]["result"]["geometry"]["inbound"]["end"] == scene["fixes"][1]["xy"]
+        end = updated["map_track"]["coordinates"][-1]
+        assert dist(end, updated["object"]["result"]["geometry"]["turn_exit"]) < 1e-7
         assert client.post("/api/project/save", json={}).status_code == 200
         assert client.delete(f"{url}/{object_id}").status_code == 204
         assert workspace.project.nominal_turns == []

@@ -6,22 +6,22 @@ from fpd.model.coordinates import (
     GeodesicDirectInput,
     GeodesicInverseInput,
     GeodesicResult,
-    LocalCoordinateResult,
-    LocalForwardInput,
-    LocalInverseInput,
+    ProjectionCoordinateResult,
+    ProjectionForwardInput,
+    ProjectionInverseInput,
 )
 
 
 def create_coordinate_router(workspace: Workspace) -> APIRouter:
     router = APIRouter(prefix="/api/coordinates", tags=["coordinates"])
 
-    @router.post("/local-forward", operation_id="coordinates.local_forward")
-    async def local_forward(inputs: LocalForwardInput) -> LocalCoordinateResult:
-        return coordinates.local_forward(workspace.project, inputs)
+    @router.post("/projection-forward", operation_id="coordinates.projection_forward")
+    async def projection_forward(inputs: ProjectionForwardInput) -> ProjectionCoordinateResult:
+        return coordinates.projection_forward(workspace.project, inputs)
 
-    @router.post("/local-inverse", operation_id="coordinates.local_inverse")
-    async def local_inverse(inputs: LocalInverseInput) -> LocalCoordinateResult:
-        return coordinates.local_inverse(workspace.project, inputs)
+    @router.post("/projection-inverse", operation_id="coordinates.projection_inverse")
+    async def projection_inverse(inputs: ProjectionInverseInput) -> ProjectionCoordinateResult:
+        return coordinates.projection_inverse(workspace.project, inputs)
 
     @router.post("/geodesic-direct", operation_id="coordinates.geodesic_direct")
     async def geodesic_direct(inputs: GeodesicDirectInput) -> GeodesicResult:

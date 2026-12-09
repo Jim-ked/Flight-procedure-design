@@ -5,11 +5,11 @@ test('直线显式提交；标称构造归属、编辑与保存重开', async ({
   page.setDefaultTimeout(5000)
   const before = await (await request.get(api + '/project')).json()
   const location = await (await request.get(api + '/project/location')).json()
-  const position = (lat, lon) => ({ latitude_deg: lat, longitude_deg: lon, definition: { kind: 'coordinate' } })
+  const position = (lat, lon) => ({ latitude_deg: lat, longitude_deg: 117 + lon, definition: { kind: 'coordinate' } })
   const project = { id: 'draw-project', name: '绘图算例', airport: { id: 'airport', icao: 'TEST', name: '算例机场', arp: position(0, 0) },
     datasets: { fixes: [{ id: 'a', label: 'A', position: position(-0.0015, -0.005) }, { id: 'b', label: 'B', position: position(-0.0015, 0.005) }, { id: 'c', label: 'C', position: position(0.002, 0.005) }], navaids: [], obstacles: [], runways: [] },
     charts: [{ id: 'chart', name: '试验航图' }], procedures: [{ id: 'p', name: '甲程序', chart_id: 'chart', kind: 'departure' }, { id: 'q', name: '乙程序', chart_id: 'chart', kind: 'departure' }],
-    map_views: { p: { layers: {}, camera: { center: [0, 0], resolution: 10 } }, q: { layers: {}, camera: { center: [0, 0], resolution: 10 } } } }
+    map_views: { p: { layers: {}, camera: { center: [500000, 0], resolution: 10 } }, q: { layers: {}, camera: { center: [500000, 0], resolution: 10 } } } }
   await request.post(api + '/project/load', { data: project })
   const scene = await (await request.get(api + '/map')).json()
   const errors = []; page.on('pageerror', e => errors.push(e.message))
@@ -22,7 +22,7 @@ test('直线显式提交；标称构造归属、编辑与保存重开', async ({
     const box = await canvas.boundingBox()
     const resolution = Number(await canvas.getAttribute('data-resolution'))
     const xy = scene.fixes.find(p => p.id === id).xy
-    await canvas.click({ position: { x: box.width / 2 + xy[0] / resolution, y: box.height / 2 - xy[1] / resolution } })
+    await canvas.click({ position: { x: box.width / 2 + (xy[0] - 500000) / resolution, y: box.height / 2 - xy[1] / resolution } })
   }
   async function selectStart(label, right = false) { await table().getByRole('gridcell', { name: label, exact: true }).and(table().locator('[col-id="start"]')).first().click(right ? { button: 'right' } : {}) }
   try {

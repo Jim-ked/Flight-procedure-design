@@ -5,7 +5,7 @@ from pydantic import Field
 from fpd.model.base import Entity, Model
 from fpd.model.coordinates import GeographicPoint
 from fpd.model.data import RunwayRef
-from fpd.model.map import XY, DisplayFrame
+from fpd.model.map import XY, ProjectionFrame
 
 
 class DerRef(RunwayRef):
@@ -28,7 +28,7 @@ class DepartureTPPreview(Model):
     distance_m: float
     der_position: GeographicPoint
     position: GeographicPoint
-    frame: DisplayFrame
+    frame: ProjectionFrame
     xy: XY
 
 

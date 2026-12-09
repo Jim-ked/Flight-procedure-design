@@ -5,7 +5,7 @@ from pydantic import Field
 from fpd.model.base import Entity, Model
 from fpd.model.data import ToolPositionRef
 from fpd.model.geometry import Arc, Line
-from fpd.model.map import XY, DisplayFrame, MapCurve
+from fpd.model.map import XY, MapCurve, ProjectionFrame
 from fpd.model.performance import TasInput, TurnResult
 
 
@@ -36,7 +36,7 @@ class NominalGeometry(Model):
 
 
 class NominalResult(Model):
-    frame: DisplayFrame
+    frame: ProjectionFrame
     geometry: NominalGeometry
     performance: TurnResult
 

@@ -5,7 +5,7 @@ from pydantic import Field
 from fpd.model.base import Entity, Model
 from fpd.model.data import ToolPositionRef
 from fpd.model.geometry import Circle
-from fpd.model.map import XY, DisplayFrame, MapSpiral
+from fpd.model.map import XY, MapSpiral, ProjectionFrame
 from fpd.model.performance import TasInput, TurnResult
 
 
@@ -46,7 +46,7 @@ class SpiralCurve(Model):
 
 
 class SpiralResult(Model):
-    frame: DisplayFrame
+    frame: ProjectionFrame
     curve: SpiralCurve
     base_circle: Circle | None
     start_edge: list[XY] | None

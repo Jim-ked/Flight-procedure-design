@@ -2,9 +2,9 @@ import { test, expect } from '@playwright/test'
 import { api, showContents } from './workspace'
 
 test('本图选入、表内编辑、批量属性和保存重开', async ({ page, request }, info) => {
-  const position = { latitude_deg: 0, longitude_deg: 0, definition: { kind: 'coordinate' } }
+  const position = { latitude_deg: 0, longitude_deg: 117, definition: { kind: 'coordinate' } }
   const project = { id: 'chart-test', name: '用点算例', airport: { id: 'arp', icao: 'TEST', name: '算例', arp: position },
-    datasets: { obstacles: [], runways: [], fixes: [{ id: 'a', label: 'A', position }, { id: 'b', label: 'B', position: { ...position, longitude_deg: 0.01 } }],
+    datasets: { obstacles: [], runways: [], fixes: [{ id: 'a', label: 'A', position }, { id: 'b', label: 'B', position: { ...position, longitude_deg: 117.01 } }],
       navaids: [{ id: 'a', ident: 'A', name: '同址台', facility_type: 'VOR', facility_group: 'VOR', position }] },
     charts: [{ id: 'c', name: '试验航图' }], procedures: [{ id: 'p', name: '甲程序', chart_id: 'c', kind: 'departure' }] }
   await request.post(api + '/project/load', { data: project })

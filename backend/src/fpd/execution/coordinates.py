@@ -5,14 +5,14 @@ from fpd.model.coordinates import (
     GeodesicInverseInput,
     GeodesicResult,
     GeographicPoint,
-    LocalCoordinateResult,
-    LocalForwardInput,
-    LocalInverseInput,
+    ProjectionCoordinateResult,
+    ProjectionForwardInput,
+    ProjectionInverseInput,
 )
 from fpd.model.project import Project
 from fpd.projects.references import resolve_position
 from fpd.spatial import geodesic
-from fpd.spatial.local_frame import LocalFrame
+from fpd.spatial.project_projection import ProjectProjection
 
 
 def resolve_coordinate(project: Project, source: CoordinateSource) -> GeographicPoint:
@@ -20,17 +20,17 @@ def resolve_coordinate(project: Project, source: CoordinateSource) -> Geographic
     return GeographicPoint(latitude_deg=point.latitude_deg, longitude_deg=point.longitude_deg)
 
 
-def local_forward(project: Project, inputs: LocalForwardInput) -> LocalCoordinateResult:
+def projection_forward(project: Project, inputs: ProjectionForwardInput) -> ProjectionCoordinateResult:
     point = resolve_coordinate(project, inputs.position)
-    frame = LocalFrame(project.airport.arp)
+    frame = ProjectProjection(project.airport.arp)
     xy = frame.project(point)
-    return LocalCoordinateResult(frame=frame.description, xy=xy, position=point)
+    return ProjectionCoordinateResult(frame=frame.description, xy=xy, position=point)
 
 
-def local_inverse(project: Project, inputs: LocalInverseInput) -> LocalCoordinateResult:
-    frame = LocalFrame(project.airport.arp)
+def projection_inverse(project: Project, inputs: ProjectionInverseInput) -> ProjectionCoordinateResult:
+    frame = ProjectProjection(project.airport.arp)
     longitude, latitude = frame.unproject(inputs.east_m, inputs.north_m)
-    return LocalCoordinateResult(
+    return ProjectionCoordinateResult(
         frame=frame.description,
         xy=(inputs.east_m, inputs.north_m),
         position=GeographicPoint(latitude_deg=latitude, longitude_deg=longitude),

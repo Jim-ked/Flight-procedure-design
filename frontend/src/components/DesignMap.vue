@@ -203,9 +203,9 @@ defineExpose({ fitAll, fitAirport, fitLayer, fitPreview, fitDrawingPreview, getC
     <div class="map-container">
       <div ref="target" class="map-canvas" tabindex="0" aria-label="地图，可拖动平移和滚轮缩放" :data-resolution="resolution" :data-selected-count="selection?.ids?.length ?? (selection ? 1 : 0)" />
       <div ref="previewMarker" class="tp-preview-marker" aria-label="TP 图面预览"><span>TP（预览）</span></div>
-      <div class="north-arrow" aria-hidden="true">N<span>↑</span></div>
+      <div class="north-arrow" aria-label="格网北">GN<span>↑</span></div>
     </div>
-    <footer class="map-footer"><span>ARP 局部平面 · m</span><span v-if="drawingPreview" role="status">{{ drawingPreview.kind === 'nominal' ? '标称航迹预览' : '风螺旋预览' }}</span><span>{{ cursor }}</span></footer>
+    <footer class="map-footer"><span>CGCS2000 · CM{{ scene.frame.central_meridian_deg }}E · m</span><span v-if="drawingPreview" role="status">{{ drawingPreview.kind === 'nominal' ? '标称航迹预览' : '风螺旋预览' }}</span><span>{{ cursor }}</span></footer>
   </section>
 </template>
 

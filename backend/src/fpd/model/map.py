@@ -7,11 +7,13 @@ from fpd.model.base import Model
 XY = tuple[float, float]
 
 
-class DisplayFrame(Model):
-    id: str = "arp-aeqd"
+class ProjectionFrame(Model):
+    id: str
+    epsg: int
+    central_meridian_deg: int
     proj_definition: str
     unit: Literal["m"] = "m"
-    datum_assumption: str = "WGS84 for development; source datum not confirmed"
+    coordinate_assumption: str = "Numeric coordinates projected as CGCS2000; no datum transformation"
 
 
 class MapPoint(Model):
@@ -47,7 +49,7 @@ class LegGeometry(MapCurve):
 
 class MapScene(Model):
     leg_tracks: list[LegGeometry] = Field(default_factory=list)
-    frame: DisplayFrame
+    frame: ProjectionFrame
     arp: MapPoint
     obstacles: list[MapPoint]
     fixes: list[MapPoint]

@@ -10,7 +10,7 @@ from fpd.model.procedure import Chart, FlightLeg
 from fpd.model.project import Project
 from fpd.procedures.legs import InvalidLegEdit
 from fpd.projects.references import position_label, resolve_position
-from fpd.spatial.local_frame import LocalFrame
+from fpd.spatial.project_projection import ProjectProjection
 
 
 def leg_geometry(
@@ -29,7 +29,7 @@ def leg_geometry(
     intermediate = geod.npts(
         start.longitude_deg, start.latitude_deg, end.longitude_deg, end.latitude_deg, count - 1
     ) if count > 1 else []
-    frame = LocalFrame(project.airport.arp)
+    frame = ProjectProjection(project.airport.arp)
     first, last = frame.project(start), frame.project(end)
     coordinates = [first, *[
         frame.project(GeographicPoint(longitude_deg=lon, latitude_deg=lat))

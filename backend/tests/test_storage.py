@@ -10,7 +10,7 @@ def test_save_reopen_preserves_positions_references_and_published_values(workspa
     restored = load_project(workspace.file_path)
     assert restored.model_dump() == workspace.project.model_dump()
     assert restored.datasets.fixes[0].position.latitude_deg == 0
-    assert restored.datasets.fixes[0].position.longitude_deg == 12.34567891
+    assert restored.datasets.fixes[0].position.longitude_deg == 117.34567891
     assert restored.airport.source_horizontal_datum is None
 
 

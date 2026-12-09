@@ -4,7 +4,7 @@ from pydantic import Field
 
 from fpd.model.base import Model
 from fpd.model.data import ToolPositionRef
-from fpd.model.map import XY, DisplayFrame
+from fpd.model.map import XY, ProjectionFrame
 
 
 class GeographicPoint(Model):
@@ -19,17 +19,17 @@ class CoordinateInput(GeographicPoint):
 CoordinateSource = Annotated[ToolPositionRef | CoordinateInput, Field(discriminator="kind")]
 
 
-class LocalForwardInput(Model):
+class ProjectionForwardInput(Model):
     position: CoordinateSource
 
 
-class LocalInverseInput(Model):
-    east_m: float = Field(description="当前工程 ARP 局部平面的东坐标，米")
-    north_m: float = Field(description="当前工程 ARP 局部平面的北坐标，米")
+class ProjectionInverseInput(Model):
+    east_m: float = Field(description="当前项目投影平面的东坐标，米")
+    north_m: float = Field(description="当前项目投影平面的北坐标，米")
 
 
-class LocalCoordinateResult(Model):
-    frame: DisplayFrame
+class ProjectionCoordinateResult(Model):
+    frame: ProjectionFrame
     xy: XY
     position: GeographicPoint
 

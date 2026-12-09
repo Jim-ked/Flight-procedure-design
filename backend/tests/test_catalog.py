@@ -42,7 +42,7 @@ def test_human_names_chart_assignment_and_save_reload(workspace):
 def test_delete_chart_removes_only_owned_programs_and_results(workspace):
     workspace.project.datasets.fixes.append(Fix(
         id='second', label='第二点',
-        position=Position(latitude_deg=0, longitude_deg=12.4, definition={'kind': 'coordinate'}),
+        position=Position(latitude_deg=0, longitude_deg=117.4, definition={'kind': 'coordinate'}),
     ))
     original = workspace.project.model_dump()
     inputs = {
