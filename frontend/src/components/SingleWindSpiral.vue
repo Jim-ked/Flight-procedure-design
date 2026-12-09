@@ -6,6 +6,7 @@ import PositionPicker from './PositionPicker.vue'
 
 const props = defineProps({ project: Object, objectId: String, busy: Boolean, procedureId: String })
 const emit = defineEmits(['applied', 'removed', 'busy', 'draft-change'])
+const chartId = computed(() => props.procedureId ? props.project.procedures.find(p => p.id === props.procedureId).chart_id : null)
 const error = ref('')
 const formElement = ref(null)
 const pickSlot = ref(null)
@@ -23,8 +24,8 @@ watch(() => props.objectId, () => { error.value = ''; pickSlot.value = null })
 const slots = computed(() => ({ start: '基准起点', direction_point: draft.value.direction_mode === 'inbound' ? '入航参考点' : '起始边方向点' }))
 function selectOnMap(selection) {
   if (!pickSlot.value) return false
-  if (selection.reference?.kind === 'result') {
-    error.value = '此工具请选择基础位置。'
+  if (selection.reference?.kind === 'chart_point' && selection.reference.chart_id !== chartId.value) {
+    error.value = '请选择当前程序所属航图的用点。'
     return true
   }
   if (selection.reference) {
@@ -89,7 +90,7 @@ defineExpose({ selectOnMap, picking: pickSlot, cancelPick: () => { pickSlot.valu
             <select v-model="draft.turn_direction" aria-label="转向"><option value="left">左转</option><option value="right">右转</option></select>
           </div>
           <label>方向基准<select v-model="draft.direction_mode" @change="pickSlot = null"><option value="inbound">入航方向</option><option value="start_edge">起始边方向</option></select></label>
-          <PositionPicker v-for="(name, slot) in slots" :key="slot" v-model="draft[slot]" :label="name" :project="project" :picking="pickSlot === slot"
+          <PositionPicker v-for="(name, slot) in slots" :key="slot" v-model="draft[slot]" :label="name" :project="project" :chart-id="chartId" :picking="pickSlot === slot"
             :help="slot === 'direction_point' ? (draft.direction_mode === 'inbound' ? '参考点指向基准起点为入航方向' : '基准起点指向该点为基圆圆心方向') : '零参数角、无外扩时的基圆起点'"
             @pick="pickSlot = pickSlot === slot ? null : slot" />
           <div v-if="pickSlot" class="pick-status" role="status">选取{{ slots[pickSlot] }}<button type="button" @click="pickSlot = null">取消</button></div>

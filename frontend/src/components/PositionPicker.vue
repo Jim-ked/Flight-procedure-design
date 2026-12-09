@@ -2,12 +2,14 @@
 import { computed } from 'vue'
 import { positionLabel, runwayRoles } from '../display'
 
-const props = defineProps({ project: Object, modelValue: Object, label: String, picking: Boolean, help: String })
+const props = defineProps({ project: Object, chartId: String, modelValue: Object, label: String, picking: Boolean, help: String })
 const emit = defineEmits(['update:modelValue', 'pick'])
 const groups = computed(() => {
   const data = props.project.datasets
   const group = (name, references) => ({ name, options: references.map(value => ({ value, label: positionLabel(props.project, value) })) })
+  const chart = props.project.charts.find(c => c.id === props.chartId)
   return [
+    ...(chart ? [group('本图用点', chart.points.map(p => ({ kind: 'chart_point', chart_id: chart.id, point_id: p.id })))] : []),
     group('定位点', data.fixes.map(row => ({ kind: 'fix', id: row.id }))),
     group('导航台', data.navaids.map(row => ({ kind: 'navaid', id: row.id }))),
     group('跑道位置', data.runways.flatMap(runway => runway.directions.flatMap(direction =>

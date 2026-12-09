@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fpd.app import create_app
-from fpd.model.data import Runway
+from fpd.model.data import Fix, Position, Runway
 
 
 @pytest.fixture
@@ -35,6 +35,54 @@ EQUATOR_TP_LONGITUDE = degrees(3484.848484848485 / 6378137.0)
 URL = "/api/key-positions/departure-tp/preview"
 INPUT = {"der": {"kind": "runway", "id": "runway", "direction_id": "09"},
          "turn_altitude_m": 1120}
+
+
+def test_chart_point_tool_inputs_recompute_together_and_reject_failed_update(tp_workspace):
+    with TestClient(create_app(tp_workspace.project, tp_workspace.file_path)) as client:
+        chart = client.post('/api/charts', json={'name': '离场图'}).json()
+        chart_url = f"/api/charts/{chart['id']}"
+        client.put('/api/procedures/procedure/chart', json={'chart_id': chart['id']})
+        point = client.post(chart_url + '/departure-tps', json=INPUT).json()['point']
+        ref = {'kind': 'chart_point', 'chart_id': chart['id'], 'point_id': point['id']}
+        der = INPUT['der'] | {'role': 'der'}
+        turn = {'name': 'TP 标称', 'start': der, 'turn_point': ref, 'ias_kt': 100, 'altitude_m': 1120,
+                'isa_deviation_c': 0, 'bank_deg': 25, 'turn_direction': 'left',
+                'end': {'kind': 'turn_angle', 'angle_deg': 90}}
+        spiral = {'name': 'TP 风螺旋', 'start': ref, 'direction_point': der, 'direction_mode': 'inbound',
+                  'ias_kt': 100, 'altitude_m': 1120, 'isa_deviation_c': 0, 'bank_deg': 25,
+                  'turn_direction': 'left', 'wind_kt': 20, 'offset_m': 0, 'start_angle_deg': 0,
+                  'end_angle_deg': 90}
+        assert client.post('/api/nominal-turns', json=turn).status_code == 409
+        first = client.post('/api/nominal-turns?procedure_id=procedure', json=turn)
+        assert first.status_code == 200
+        first_spiral = client.post('/api/wind-spirals?procedure_id=procedure', json=spiral)
+        assert first_spiral.status_code == 200
+        before = client.get('/api/project').json()
+        endpoint = chart_url + '/departure-tps/' + point['id']
+        assert client.put(endpoint, json=INPUT | {'pdg_percent': 5}).status_code == 200
+        after = client.get('/api/project').json()
+        for collection in ['nominal_turns', 'wind_spirals']:
+            old, updated = before[collection][0], after[collection][0]
+            assert updated['id'] == old['id'] and updated['inputs'] == old['inputs']
+            assert updated['procedure_id'] == 'procedure'
+            assert updated['result'] != old['result']
+        assert after['datasets'] == before['datasets']
+        assert client.delete(chart_url + '/points/' + point['id']).status_code == 409
+        other = client.post('/api/charts', json={'name': '另图'}).json()
+        assert client.put('/api/procedures/procedure/chart', json={'chart_id': other['id']}).status_code == 409
+        next_position = client.post(URL, json=INPUT | {'pdg_percent': 6}).json()['position']
+        tp_workspace.project.datasets.fixes.append(Fix(
+            id='coincident', label='重合检查点', position=Position(**next_position, definition={'kind': 'coordinate'}),
+        ))
+        assert client.post('/api/nominal-turns?procedure_id=procedure', json=turn | {
+            'name': '重合检查构造', 'start': {'kind': 'fix', 'id': 'coincident'},
+        }).status_code == 200
+        baseline = client.get('/api/project').json()
+        assert client.put(endpoint, json=INPUT | {'pdg_percent': 6}).status_code == 422
+        assert client.get('/api/project').json() == baseline
+        client.post('/api/project/save', json={})
+        reopened = client.post('/api/project/open', json={'path': str(tp_workspace.file_path)}).json()
+        assert reopened == baseline
 
 
 def test_default_and_changed_gradient_use_der_height_without_writing(tp_workspace):
