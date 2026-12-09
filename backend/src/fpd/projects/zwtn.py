@@ -11,21 +11,9 @@ from fpd.model.data import (
     Navaid,
     Obstacle,
     Position,
-    RecordRef,
     Runway,
     RunwayDirection,
     RunwayPosition,
-    RunwayRef,
-)
-from fpd.model.procedure import (
-    AltitudeConstraint,
-    AltitudeEvent,
-    Constraints,
-    Occurrence,
-    PointUse,
-    Procedure,
-    ProcedurePath,
-    UseAnchor,
 )
 from fpd.model.project import Project
 
@@ -100,86 +88,6 @@ def _runway(row: dict, declared_distances: list[dict]) -> Runway:
                 entry for entry in declared_distances if entry["designator"] in designators
             ]
         },
-    )
-
-
-def _sample_procedure(data: dict, runways: list[Runway]) -> Procedure:
-    sample = data["procedure_sample"]
-    catalog = next(row for row in data["procedure_catalog"] if row["id"] == sample["procedure_ref"])
-    designator = catalog["charts"][0]["runways"][0]
-    runway, direction = next(
-        (runway, direction)
-        for runway in runways
-        for direction in runway.directions
-        if direction.designator == designator
-    )
-    uses = []
-    for row in sample["point_uses"]:
-        altitude = None
-        if row["altitude_m_published"] is not None:
-            altitude = AltitudeConstraint(value_m=row["altitude_m_published"], relation="unknown")
-        uses.append(
-            PointUse(
-                id=f"use-{row['point_ref']}",
-                position_ref=RecordRef(kind="fix", id=row["point_ref"]),
-                role=row["role"],
-                constraints=Constraints(altitude=altitude, max_ias_kt=row["max_ias_kt"]),
-                published=_published(row, "point_ref", "role", "max_ias_kt"),
-            )
-        )
-    paths = [
-        ProcedurePath(
-            id=path["id"],
-            name=path["id"],
-            purpose="transition",
-            occurrences=[
-                Occurrence(
-                    id=f"{path['id']}-occ-{index}",
-                    anchor=UseAnchor(point_use_id=f"use-{point_id}"),
-                )
-                for index, point_id in enumerate(path["ordered_point_refs"], 1)
-            ],
-        )
-        for path in sample["paths"]
-    ]
-
-    missed = sample["missed_approach"]
-    target_use = PointUse(
-        id=f"use-{missed['target_point_ref']}-missed",
-        position_ref=RecordRef(kind="fix", id=missed["target_point_ref"]),
-        role="missed_target",
-        constraints=Constraints(
-            altitude=AltitudeConstraint(
-                value_m=missed["target_altitude_m_published"], relation=missed["target_relation"]
-            ),
-            max_ias_kt=missed["max_ias_kt"],
-        ),
-    )
-    mapt_use = next(use for use in uses if use.role == "MAPt")
-    uses.append(target_use)
-    paths.append(
-        ProcedurePath(
-            id="missed-approach",
-            name="复飞",
-            purpose="missed_approach",
-            occurrences=[
-                Occurrence(id="missed-start", anchor=UseAnchor(point_use_id=mapt_use.id)),
-                Occurrence(
-                    id="missed-altitude",
-                    anchor=AltitudeEvent(altitude_m=missed["turn_trigger"]["altitude_m_published"]),
-                ),
-                Occurrence(id="missed-target", anchor=UseAnchor(point_use_id=target_use.id)),
-            ],
-        )
-    )
-    return Procedure(
-        id=sample["procedure_ref"],
-        name=catalog["name"],
-        kind="approach",
-        runway_ref=RunwayRef(id=runway.id, direction_id=direction.id, role="threshold"),
-        point_uses=uses,
-        paths=paths,
-        published=_published(sample, "paths", "point_uses", "procedure_ref"),
     )
 
 
@@ -275,5 +183,4 @@ def import_zwtn(path: Path) -> Project:
             ],
             runways=runways,
         ),
-        procedures=[_sample_procedure(data, runways)],
     )

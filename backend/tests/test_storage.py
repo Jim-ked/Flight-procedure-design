@@ -2,14 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from fpd.model.data import RecordRef
-from fpd.model.procedure import AltitudeEvent, Constraints
 from fpd.projects.storage import load_project
 
 
 def test_save_reopen_preserves_positions_references_and_published_values(workspace):
-    workspace.add_point("procedure", "path", RecordRef(kind="fix", id="fix"), "IF", Constraints())
-    workspace.add_event("procedure", "path", AltitudeEvent(altitude_m=2000))
     workspace.save()
     restored = load_project(workspace.file_path)
     assert restored.model_dump() == workspace.project.model_dump()

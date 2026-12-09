@@ -92,3 +92,5 @@ Git 提交记录保存开发过程；Release 面向用户说明可用功能与�
 本图用点界面使用 `codex/chart-points-table`，依赖 `codex/chart-points-tp-adoption`；接入同表选入、常用属性单元格/批量编辑、TP 采用和航图图层，撤下旧用点与点序入口。开发阶段不做旧兼容或迁移兜底。
 
 用点约束与 TP 编辑使用 `codex/chart-point-constraints`，依赖 `codex/chart-points-table`；补齐高度/速度约束编辑、TP 恢复参数及原位更新、单项移除。复用现有后端，不引入旧兼容或迁移。
+
+程序点序重建使用 `codex/program-point-sequence`，依赖 `codex/chart-point-constraints`；删除旧用点/路径模型及接口、组件，直接引用本图用点并接通排序/移除。ZWTN 导入仅准备基础数据，不自动转换旧程序样板。

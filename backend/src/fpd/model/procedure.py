@@ -1,10 +1,10 @@
-from typing import Annotated, Literal
+from typing import Literal
 
 from pydantic import Field, JsonValue, model_validator
 
 from fpd.model.base import Entity, Model
 from fpd.model.coordinates import GeographicPoint
-from fpd.model.data import ChartPointRef, DepartureTPRef, PointUseRef, RunwayRef
+from fpd.model.data import ChartPointRef, DepartureTPRef, RunwayRef
 from fpd.model.key_positions import DepartureTP
 from fpd.model.leg import GeodesicLegDefinition
 from fpd.model.map import XY
@@ -20,21 +20,12 @@ class Constraints(Model):
     max_ias_kt: float | None = None
 
 
-class PointUseProperties(Model):
-    role: str
+class ChartPointProperties(Model):
+    role: str = ""
     passing: Literal["fly_by", "fly_over"] | None = None
     reporting: Literal["compulsory", "on_request"] | None = None
     annotation: str = ""
     constraints: Constraints = Field(default_factory=Constraints)
-
-
-class PointUse(PointUseProperties, Entity):
-    position_ref: PointUseRef
-    published: dict[str, JsonValue] = Field(default_factory=dict)
-
-
-class ChartPointProperties(PointUseProperties):
-    role: str = ""
 
 
 class ChartPoint(ChartPointProperties, Entity):
@@ -48,31 +39,8 @@ class ChartPointState(Model):
     xy: XY
 
 
-class UseAnchor(Model):
-    kind: Literal["point_use"] = "point_use"
-    point_use_id: str
-
-
-class AltitudeEvent(Model):
-    kind: Literal["altitude_event"] = "altitude_event"
-    altitude_m: float
-    relation: Literal["at_or_above"] = "at_or_above"
-
-
-class Occurrence(Entity):
-    anchor: Annotated[UseAnchor | AltitudeEvent, Field(discriminator="kind")]
-
-
-class ProcedurePath(Entity):
-    name: str
-    purpose: Literal["main", "transition", "missed_approach"]
-    occurrences: list[Occurrence] = Field(default_factory=list)
-
-
-class SegmentRef(Model):
-    path_id: str
-    from_occurrence_id: str
-    to_occurrence_id: str
+class PointOccurrence(Entity):
+    chart_point_id: str
 
 
 class FlightLeg(Entity):
@@ -91,9 +59,8 @@ class Procedure(Entity):
     kind: Literal["departure", "arrival", "approach"]
     chart_id: str | None = None
     runway_ref: RunwayRef | None = None
-    point_uses: list[PointUse] = Field(default_factory=list)
+    point_sequence: list[PointOccurrence] = Field(default_factory=list)
     leg_uses: list[LegUse] = Field(default_factory=list)
-    paths: list[ProcedurePath] = Field(default_factory=list)
     published: dict[str, JsonValue] = Field(default_factory=dict)
 
 

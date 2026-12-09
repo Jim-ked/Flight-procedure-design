@@ -4,7 +4,7 @@ import { Splitpanes, Pane } from 'splitpanes'
 import 'splitpanes/dist/splitpanes.css'
 import './attributeWorkspace.css'
 import { request } from './api'
-import { datasetNames, pathName } from './display'
+import { datasetNames } from './display'
 import { workspaceLayers, initializeLayers } from './workspaceLayers'
 import UiIcon from './components/UiIcon.vue'
 import WorkspaceToolbar from './components/WorkspaceToolbar.vue'
@@ -13,10 +13,8 @@ import ProjectContents from './components/ProjectContents.vue'
 import LayerContents from './components/LayerContents.vue'
 import ToolCatalog from './components/ToolCatalog.vue'
 import DatasetView from './components/DatasetView.vue'
+import PointSequence from './components/PointSequence.vue'
 import ChartPoints from './components/ChartPoints.vue'
-import ProcedurePoints from './components/ProcedurePoints.vue'
-import PointUseProperties from './components/PointUseProperties.vue'
-import PathEditor from './components/PathEditor.vue'
 import LegTable from './components/LegTable.vue'
 import DesignMap from './components/DesignMap.vue'
 import DepartureTP from './components/DepartureTP.vue'
@@ -34,8 +32,8 @@ const activeId = ref('project'), openViews = ref(['project'])
 const viewTabs = ref(null)
 const leftOpen = ref(true), contentTab = ref('data'), rightOpen = ref(true)
 const tableOpen = ref(true), tableMaximized = ref(false), mapPanel = ref(null)
-const activeArea = ref('map'), pointTable = ref(null), pointSelections = reactive({})
-const rightMode = ref('tools'), propertiesOwner = ref(null), propertiesDirty = ref(false)
+const activeArea = ref('map')
+const rightMode = ref('tools')
 const panel = ref('catalog'), windAction = ref('spiral')
 const tpPreview = ref(null)
 const tpEdit = ref(null)
@@ -83,9 +81,7 @@ const tables = ref([{ id: 'data:fixes', kind: 'dataset', dataset: 'fixes', name:
 const activeTable = ref('data:fixes'), selections = reactive({})
 const mapSelection = ref(null), focusRequest = ref(null)
 const table = computed(() => tables.value.find(item => item.id === activeTable.value))
-const pointTableActive = computed(() => tableOpen.value && table.value?.kind === 'points' && activeArea.value === 'table')
-const selectedPoints = computed(() => table.value?.kind === 'points' ? pointSelections[table.value.procedureId] ?? [] : [])
-const tableSize = computed(() => ['points', 'legs', 'chart-points'].includes(table.value?.kind) ? 60 : 32)
+const tableSize = computed(() => ['sequence', 'legs', 'chart-points'].includes(table.value?.kind) ? 60 : 32)
 const procedureId = computed(() => project.value?.procedures.some(item => item.id === activeId.value) ? activeId.value : null)
 const procedure = id => project.value.procedures.find(item => item.id === id)
 watch(currentChartId, async id => {
@@ -98,7 +94,7 @@ watch(currentChartId, async id => {
 const viewName = id => id === 'project' ? '工程总览' : (project.value.charts.find(item => item.id === id) ?? procedure(id)).name
 const layers = computed(() => {
   if (!project.value || !scene.value) return []
-  const items = workspaceLayers(project.value, scene.value, activeId.value === 'project' ? null : activeId.value).filter(l => l.dataset !== 'procedure_points')
+  const items = workspaceLayers(project.value, scene.value, activeId.value === 'project' ? null : activeId.value)
   if (currentChartId.value) items.unshift({ id: 'chart_points', dataset: 'chart_points', name: '本图用点', group: '航图绘图', chartId: currentChartId.value, visible: true, color: '#146bc2', items: chartRows.value.map(r => ({ ...r.point, label: r.label, xy: r.xy, reference: r.point.position_ref })) })
   return items
 })
@@ -121,7 +117,7 @@ const taskOwner = computed(() => {
   const id = tasks[windAction.value]?.procedureId
   return id ? procedure(id).name : '工程构造'
 })
-const unapplied = computed(() => drafts.nominal || drafts.spiral || propertiesDirty.value || legDraft.value)
+const unapplied = computed(() => drafts.nominal || drafts.spiral || legDraft.value)
 const status = computed(() => (dirty.value ? '未保存' : savedState.value) + (unapplied.value ? ' · 参数未应用' : ''))
 const methods = {
   nominal: { collection: 'nominal_turns', geometry: 'nominal_tracks', response: 'map_track' },
@@ -166,9 +162,8 @@ async function activateProject({ project: data, scene: geometry, unsaved = false
   activeId.value = 'project'; openViews.value = ['project']
   activeTable.value = 'data:fixes'
   tables.value = [{ id: 'data:fixes', kind: 'dataset', dataset: 'fixes', name: '定位点' }]
-  for (const state of [selections, pointSelections]) for (const key of Object.keys(state)) delete state[key]
+  for (const state of [selections]) for (const key of Object.keys(state)) delete state[key]
   mapSelection.value = null; focusRequest.value = null; tpPreview.value = null
-  propertiesOwner.value = null; propertiesDirty.value = false
   rightMode.value = 'tools'; panel.value = 'catalog'; windAction.value = 'spiral'; windParameter.value = null
   for (const kind of Object.keys(tasks)) { tasks[kind] = { id: 'new:project', procedureId: null }; drafts[kind] = false }
   legPicking.value = false; legDraft.value = false
@@ -202,11 +197,7 @@ function openTable(item) {
 function openDataset(dataset, owner = procedureId.value, chartId = null) {
   if (dataset === 'leg_tracks') return openLegs(owner ? procedure(owner).chart_id : chartId ?? activeId.value, owner)
   if (dataset === 'chart_points') return openChartPoints()
-  if (dataset === 'procedure_points') {
-    if (!owner) return
-    openView(owner)
-    openTable({ id: 'points:' + owner, kind: 'points', procedureId: owner, name: procedure(owner).name + ' · 用点' })
-  } else if (datasetNames[dataset]) openTable({ id: 'data:' + dataset, kind: 'dataset', dataset, name: datasetNames[dataset] })
+  if (datasetNames[dataset]) openTable({ id: 'data:' + dataset, kind: 'dataset', dataset, name: datasetNames[dataset] })
 }
 function selectCatalog(id) {
   const owner = procedure(id)
@@ -243,10 +234,16 @@ function applyLeg({ action, chartId, procedureId: owner, id, legId, state }) {
   mapSelection.value = null
   markDirty()
 }
-function openPath(owner, pathId) {
-  openView(owner)
-  openTable({ id: 'path:' + pathId, kind: 'path', procedureId: owner, pathId,
-    name: pathName(procedure(owner).paths.find(item => item.id === pathId)) })
+function openSequence() {
+  const entry = { id: 'sequence', kind: 'sequence', name: '程序点序', procedureId: procedureId.value }
+  const previous = tables.value.find(item => item.id === entry.id)
+  if (previous) Object.assign(previous, entry)
+  openTable(entry)
+}
+function updateSequence({ procedureId: owner, items }) { procedure(owner).point_sequence = items; markDirty() }
+function activateTable(item) {
+  if (item.kind === 'sequence') openView(item.procedureId)
+  activeTable.value = item.id
 }
 function closeTable(id) {
   const index = tables.value.findIndex(item => item.id === id)
@@ -257,26 +254,11 @@ function closeTable(id) {
 function selectRecord(dataset, id, owner = procedureId.value) {
   let reference
   if (dataset === 'chart_points') return openChartPoints()
-  if (dataset === 'procedure_points') {
-    reference = procedure(owner).point_uses.find(item => item.id === id).position_ref
-    pointSelections[owner] = [id]
-    propertiesOwner.value = owner
-  }
-  const selection = { dataset, id, reference, ...(dataset === 'procedure_points' ? { procedureId: owner } : {}) }
-  if (dataset !== 'procedure_points') selections['data:' + dataset] = id
+  const selection = { dataset, id, reference }
+  selections['data:' + dataset] = id
   if (editor.value?.selectOnMap(selection)) { mapSelection.value = selection; return }
-  if (dataset === 'procedure_points') openView(owner)
   mapSelection.value = selection
 }
-function selectPoints(ids, owner) {
-  pointSelections[owner] = ids
-  propertiesOwner.value = owner
-  if (ids.length === 1) { selectRecord('procedure_points', ids[0], owner); return }
-  openView(owner)
-  mapSelection.value = ids.length ? { dataset: 'procedure_points', ids } : null
-}
-function showPointProperties() { propertiesOwner.value = table.value.procedureId; rightMode.value = 'properties'; rightOpen.value = true; cancelPick() }
-function locatePoints() { locate({ dataset: 'procedure_points', ids: selectedPoints.value }, table.value.procedureId) }
 function selectOnMap(selection) {
   if (busy.value) return
   if (selection.dataset === 'chart_points') { mapSelection.value = selection; openChartPoints(); return }
@@ -291,7 +273,6 @@ function selectOnMap(selection) {
 }
 async function locate(selection = mapSelection.value, owner = procedureId.value) {
   if (!selection) return
-  if (selection.dataset === 'procedure_points') openView(owner)
   tableMaximized.value = false
   for (const layer of layers.value) {
     if (layer.dataset === selection.dataset && layer.items.some(item => selection.ids ? selection.ids.includes(item.id) : item.id === selection.id) && !settings.value.layers[layer.id].visible) {
@@ -341,7 +322,6 @@ function applyDesign(kind, state) {
   if (index < 0) records.push(state.object)
   else records[index] = state.object
   scene.value[method.geometry] = [...scene.value[method.geometry].filter(item => item.id !== state.object.id), state[method.response]]
-  if (kind === 'nominal') Object.assign(scene.value.procedure_points, state.procedure_points)
   markDirty()
   openObject(kind, state.object.id)
 }
@@ -353,30 +333,6 @@ function removeDesign(kind, id) {
   newDesign(kind)
   markDirty()
 }
-function applyPath(owner, state) {
-  const target = procedure(owner)
-  target.paths[target.paths.findIndex(item => item.id === state.path.id)] = state.path
-  for (const use of state.point_uses) {
-    const index = target.point_uses.findIndex(item => item.id === use.id)
-    if (index < 0) target.point_uses.push(use)
-    else target.point_uses[index] = use
-  }
-  scene.value.procedure_points[owner] = state.map_points
-  markDirty()
-}
-function applyPointUse(owner, state) {
-  const uses = procedure(owner).point_uses
-  uses[uses.findIndex(use => use.id === state.point_use.id)] = state.point_use
-  scene.value.procedure_points[owner] = state.map_points
-  markDirty()
-}
-function removePointUse(owner, id) {
-  procedure(owner).point_uses = procedure(owner).point_uses.filter(use => use.id !== id)
-  scene.value.procedure_points[owner] = scene.value.procedure_points[owner].filter(point => point.id !== id)
-  pointSelections[owner] = (pointSelections[owner] ?? []).filter(selected => selected !== id)
-  mapSelection.value = null
-  markDirty()
-}
 function applyCatalog({ action, target, result }) {
   cancelPick()
   if (action === 'addChart') {
@@ -384,7 +340,6 @@ function applyCatalog({ action, target, result }) {
     contentTab.value = 'procedure'
     selectCatalog(result.id)
   } else if (action === 'addProcedure') {
-    scene.value.procedure_points[result.id] = []
     project.value.procedures.push(result)
     openLegs(result.chart_id, result.id)
   } else if (action === 'rename' || action === 'move') {
@@ -393,7 +348,6 @@ function applyCatalog({ action, target, result }) {
       const records = target.kind === 'chart' ? project.value.charts : project.value.procedures
       records[records.findIndex(item => item.id === target.id)] = result
       for (const item of tables.value) {
-        if (item.kind === 'points' && item.procedureId === target.id) item.name = result.name + ' · 用点'
         if (item.kind === 'legs' && (item.procedureId || item.chartId) === target.id) { item.name = result.name + ' · 航段'; if (action === 'move') item.chartId = result.chart_id }
       }
     }
@@ -403,7 +357,6 @@ function applyCatalog({ action, target, result }) {
     if (removed.has(activeId.value)) openView('project')
     openViews.value = openViews.value.filter(id => !removed.has(id))
     for (const item of [...tables.value]) if (removed.has(item.procedureId) || removed.has(item.chartId)) closeTable(item.id)
-    if (removed.has(propertiesOwner.value)) { propertiesOwner.value = null; propertiesDirty.value = false; rightMode.value = 'tools' }
     for (const kind of Object.keys(methods)) {
       if (removed.has(tasks[kind].procedureId)) { tasks[kind] = { id: 'new:project', procedureId: null }; drafts[kind] = false }
       const method = methods[kind]
@@ -414,7 +367,7 @@ function applyCatalog({ action, target, result }) {
     project.value.procedures = project.value.procedures.filter(p => !removed.has(p.id))
     project.value.charts = project.value.charts.filter(c => !removed.has(c.id))
     scene.value.leg_tracks = scene.value.leg_tracks.filter(t => !removed.has(t.chart_id))
-    for (const id of removed) { delete project.value.map_views[id]; delete scene.value.procedure_points[id]; delete pointSelections[id] }
+    for (const id of removed) { delete project.value.map_views[id];  }
     mapSelection.value = null
   }
   markDirty()
@@ -428,8 +381,8 @@ function command(id) {
   if (id === 'contents') leftOpen.value = !leftOpen.value
   else if (id === 'right') { rightOpen.value = !(rightOpen.value && rightMode.value === 'tools'); rightMode.value = 'tools'; cancelPick() }
   else if (id === 'open-wind') openTool()
-  else if (id === 'table') { if (!table.value) openDataset(procedureId.value ? 'procedure_points' : 'fixes'); else tableOpen.value = !tableOpen.value }
-  else if (id === 'clear') { mapSelection.value = null; for (const key of Object.keys(selections)) selections[key] = null; for (const key of Object.keys(pointSelections)) pointSelections[key] = [] }
+  else if (id === 'table') { if (!table.value) currentChartId.value ? openChartPoints() : openDataset('fixes'); else tableOpen.value = !tableOpen.value }
+  else if (id === 'clear') { mapSelection.value = null; for (const key of Object.keys(selections)) selections[key] = null }
   else if (id === 'locate') locate()
   else if (id === 'fit') { tableMaximized.value = false; nextTick(() => mapPanel.value.fitAll()) }
   else if (id === 'airport') { tableMaximized.value = false; nextTick(() => mapPanel.value.fitAirport()) }
@@ -459,8 +412,8 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
       <span class="save-status" role="status">{{ status }}</span>
     </header>
     <WorkspaceToolbar v-if="project" :has-selection="!!mapSelection"
-      :left-open="leftOpen" :right-open="rightOpen && rightMode === 'tools'" :table-open="tableOpen" :table-active="pointTableActive" :selected-count="selectedPoints.length"
-      @command="command" @table-command="pointTable.command($event)" />
+      :left-open="leftOpen" :right-open="rightOpen && rightMode === 'tools'" :table-open="tableOpen" :table-active="false" :selected-count="0"
+      @command="command" />
     <div v-if="error" class="app-error" role="alert">{{ error }}<button aria-label="关闭错误提示" @click="error = ''">×</button></div>
     <main v-if="!project && !busy" class="empty-project">
       <h1>尚未打开项目</h1><div><button @click="projectFiles.newProject()">新建项目</button><button @click="projectFiles.openProject()">打开项目</button></div>
@@ -473,7 +426,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
             <button v-for="(name, key) in { data: '数据', procedure: '程序', layers: '图层' }" :key="key" :aria-pressed="contentTab === key" @click="contentTab = key">{{ name }}</button>
           </nav>
           <ProjectContents v-show="contentTab !== 'layers'" :project="project" :active-id="activeId" :section="contentTab" :selection="mapSelection" :busy="busy"
-            @chart-points="openChartPoints" @dataset="openDataset" @view="selectCatalog" @path="openPath" @object="openObject" @catalog-updated="applyCatalog" @busy="busy = $event" />
+            @sequence="openSequence" @chart-points="openChartPoints" @dataset="openDataset" @view="selectCatalog" @object="openObject" @catalog-updated="applyCatalog" @busy="busy = $event" />
           <template v-if="contentTab === 'layers'">
             <div class="layer-view-name">{{ viewName(activeId) }}</div>
             <LayerContents :key="activeId" :layers="layers" :settings="settings" :selection="mapSelection"
@@ -497,7 +450,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
               <section class="table-pane" @focusin="activeArea = 'table'" @pointerdown="activeArea = 'table'">
                 <nav class="document-tabs table-tabs" aria-label="表格标签">
                   <div v-for="item in tables" :key="item.id" class="document-tab" :class="{ active: activeTable === item.id }">
-                    <button :aria-current="activeTable === item.id ? 'page' : undefined" @click="activeTable = item.id">{{ item.name }}</button>
+                    <button :aria-current="activeTable === item.id ? 'page' : undefined" @click="activateTable(item)">{{ item.name }}</button>
                     <button :aria-label="'关闭表格 ' + item.name" @click="closeTable(item.id)">×</button>
                   </div>
                   <button class="table-maximize" :aria-label="tableMaximized ? '还原表格' : '最大化表格'" @click="tableMaximized = !tableMaximized"><UiIcon name="expand" /></button>
@@ -506,17 +459,13 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
                   <DatasetView v-if="table.kind === 'dataset'" :key="table.id" :kind="table.dataset" :records="project.datasets[table.dataset]" :selected="selections[table.id]"
                     @select="selectRecord(table.dataset, $event)" @locate="locate({ dataset: table.dataset, id: $event })" />
                   <ChartPoints v-else-if="table.kind === 'chart-points' && currentChartId" :key="currentChartId" :project="project" :chart-id="currentChartId" :rows="chartRows" :busy="busy" @busy="busy = $event" @updated="refreshChartPoints" @edit-tp="editTP" @select="mapSelection = { dataset: 'chart_points', ids: $event }" @locate="locate({ dataset: 'chart_points', ids: $event })" />
-                  <ProcedurePoints v-else-if="table.kind === 'points'" ref="pointTable" :key="table.id" :project="project" :procedure="procedure(table.procedureId)" :selected="selectedPoints" :picking="picking"
-                    @select="selectPoints($event, table.procedureId)" @locate="locatePoints" @properties="showPointProperties" />
+                  <PointSequence v-else-if="table.kind === 'sequence'" :key="table.procedureId" :procedure-id="table.procedureId" :points="chartRows" :busy="busy" @busy="busy = $event" @updated="updateSequence" @locate="locate({ dataset: 'chart_points', id: $event })" />
                   <LegTable ref="legEditor" v-else-if="table.kind === 'legs'" :key="'legs:' + (table.procedureId || table.chartId)" :project="project" :scene="scene" :chart-id="table.chartId" :procedure-id="table.procedureId" :selection="mapSelection" :busy="busy"
                     @new-turn="openView(table.procedureId); newDesign('nominal')" @edit-turn="openObject('nominal', $event)"
                     @select-turn="openView(table.procedureId || table.chartId); mapSelection = { dataset: 'nominal_turns', id: $event }"
                     @locate-turn="locate({ dataset: 'nominal_turns', id: $event })"
                     @updated="applyLeg" @busy="busy = $event" @picking="pickLeg" @draft-change="legDraft = $event" @select="openView(table.procedureId || table.chartId); mapSelection = { dataset: 'leg_tracks', id: $event }"
                     @locate="openView(table.procedureId || table.chartId); locate({ dataset: 'leg_tracks', id: $event })" />
-                  <PathEditor v-else-if="table.kind === 'path'" :key="table.id" :project="project" :procedure="procedure(table.procedureId)" :path="procedure(table.procedureId).paths.find(item => item.id === table.pathId)"
-                    :busy="busy" @updated="applyPath" @busy="busy = $event" @select="selectRecord('procedure_points', $event, table.procedureId)"
-                    @point-use="selectRecord('procedure_points', $event, table.procedureId); openDataset('procedure_points', table.procedureId)" />
                 </KeepAlive>
               </section>
             </Pane>
@@ -526,9 +475,6 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
         <aside class="task-pane">
           <header class="pane-heading"><strong>{{ rightMode === 'properties' ? '属性' : panel === 'catalog' ? '工具箱' : panel === 'departure-tp' ? '关键位置计算' : '风螺旋' }}</strong>
             <button aria-label="收起工具窗格" @click="rightOpen = false; cancelPick()"><UiIcon name="close" /></button></header>
-          <PointUseProperties v-if="propertiesOwner" v-show="rightMode === 'properties'" :project="project" :procedure="procedure(propertiesOwner)"
-            :selected="pointSelections[propertiesOwner] ?? []" :busy="busy" @updated="applyPointUse" @removed="removePointUse"
-            @source="openObject('nominal', $event)" @busy="busy = $event" @draft-change="propertiesDirty = $event" />
           <ToolCatalog v-show="rightMode === 'tools' && panel === 'catalog'" :groups="toolGroups" @open="openTool" />
           <DepartureTP v-if="panel === 'departure-tp'" v-show="rightMode === 'tools'" :key="activeId + (tpEdit?.pointId || 'new')" :editing="tpEdit" :project="project" :chart-id="currentChartId" :adopt="adoptTP" :busy="busy"
             @busy="busy = $event" @preview="tpPreview = $event" @locate="locateTP" @back="panel = 'catalog'" />
@@ -551,7 +497,6 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
           </section>
           <nav class="dock-tabs" aria-label="右侧窗格">
             <button :aria-pressed="rightMode === 'tools'" @click="rightMode = 'tools'">工具</button>
-            <button :aria-pressed="rightMode === 'properties'" :disabled="!propertiesOwner" @click="rightMode = 'properties'; cancelPick()">属性</button>
           </nav>
         </aside>
       </template>

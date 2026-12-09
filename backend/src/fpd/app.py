@@ -12,6 +12,7 @@ from fpd.api.nominal import create_nominal_router
 from fpd.api.performance import router as performance_router
 from fpd.api.project_files import create_project_file_router
 from fpd.api.routes import create_router
+from fpd.api.sequence import create_sequence_router
 from fpd.api.toolbox import create_toolbox_router
 from fpd.api.wind_spiral import create_spiral_router
 from fpd.execution.chart_points import ChartPointError
@@ -23,8 +24,6 @@ from fpd.methods.wind_spiral import SpiralInputError
 from fpd.model.base import MissingObject
 from fpd.model.project import Project
 from fpd.procedures.legs import InvalidLegEdit
-from fpd.procedures.paths import InvalidPathEdit
-from fpd.projects.references import ResultReferenceError
 
 
 def create_app(project: Project | None = None, file_path: Path | None = None) -> FastAPI:
@@ -32,6 +31,7 @@ def create_app(project: Project | None = None, file_path: Path | None = None) ->
     workspace = Workspace(project, file_path)
     app.include_router(create_router(workspace))
     app.include_router(create_catalog_router(workspace))
+    app.include_router(create_sequence_router(workspace))
     app.include_router(create_chart_point_router(workspace))
     app.include_router(create_leg_router(workspace))
     app.include_router(create_project_file_router(workspace))
@@ -58,15 +58,13 @@ def create_app(project: Project | None = None, file_path: Path | None = None) ->
     @app.exception_handler(KeyPositionInputError)
     @app.exception_handler(ChartPointError)
     @app.exception_handler(InvalidLegEdit)
-    @app.exception_handler(InvalidPathEdit)
-    @app.exception_handler(ResultReferenceError)
     @app.exception_handler(NominalInputError)
     @app.exception_handler(SpiralInputError)
     async def invalid_edit(
         request: Request,
         error: (
-            ChartPointError | KeyPositionInputError | InvalidLegEdit | InvalidPathEdit
-            | ResultReferenceError | NominalInputError | SpiralInputError
+            ChartPointError | KeyPositionInputError | InvalidLegEdit
+            | NominalInputError | SpiralInputError
         ),
     ) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": str(error)})

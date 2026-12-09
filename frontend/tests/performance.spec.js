@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { api, openWind, openProcedure, showContents } from './workspace'
+import { api, openWind, openData, showContents } from './workspace'
 
 const navigation = page => page.getByRole('navigation', { name: '程序目录' })
 const tool = page => page.getByRole('region', { name: '风螺旋工具', exact: true })
@@ -42,7 +42,7 @@ test('恢复算例、单位往返和切页保留结果；仅显式计算发送�
   await tool(page).getByRole('button', { name: '计算', exact: true }).click()
   await expect(tool(page).getByText('已更新', { exact: true })).toBeVisible()
   expect(calls[1]).toEqual(calls[0])
-  await openProcedure(page, '经 TN806')
+  await openData(page, '定位点')
   await expect(page.getByRole('navigation', { name: '表格标签' }).getByRole('button', { name: '经 TN806', exact: true })).toBeVisible()
   await openWind(page, '转弯参数')
   await expect(resultRow(page, '真空速 TAS')).toContainText('312.32')

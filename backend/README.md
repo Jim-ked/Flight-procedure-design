@@ -14,13 +14,7 @@
 | 程序归入航图 | `PUT /api/procedures/{id}/chart`，`{chart_id}` |
 | 删除航图或程序 | `DELETE /api/charts/{id}`、`DELETE /api/procedures/{id}` |
 
-删除程序同时移除其用点、旧点序、所属构造和图面设置；删除航图包含其程序。基础数据和工程构造保留。当前尚无共用航段对象，不能将此删除范围直接套用到后续共用航段。编辑先更新内存工程，由保存接口落盘。
-
-程序用点的角色、通过方式、报告要求、注记与约束可通过 `PUT /api/procedures/{procedure_id}/point-uses/{point_use_id}` 修改。`PointUseProperties` 是新增引用和修改用点共用的业务输入；基础位置与路径出现 ID 不变。响应包含更新用点与程序展示点，passing、reporting、annotation 随展示载荷传给前端。未指定的属性保留空值，不从坐标整理记录推断。
-
-程序用点还可引用标称转弯出口：`{"kind":"result","object_id":"…","part_key":"turn_exit"}`。在路径添加请求的 `position_ref` 中提交即可；来源限于工程构造或当前程序的构造，点位从已存解析结果及其框架取得。转弯更新返回 `procedure_points`，Vue 同时更新相关程序图面。工具的 `PositionRef` 仍只接基础位置，不接结果点。
-
-`DELETE /api/procedures/{procedure_id}/point-uses/{point_use_id}` 删除没有路径引用的用点，成功返回 204。用点仍被路径引用、或转弯仍被程序用点引用时返回 409，并说明实际引用范围；先从路径移除引用、再删除用点，即可解除与来源构造的关系。保存工程同时保存这些引用，不复制结果坐标。
+删除程序移除其点序、所属构造和图面设置，保留航图用点；删除航图包含其程序、用点和图内结果。基础数据保留。
 
 采用 Python 3.12、Pydantic 数据模型和 FastAPI 接口。一个进程持有一个工程，按操作直接调用函数。没有兼容旧文件的迁移器、通用仓储、任务队列、插件注册或异常兜底。载入文件时 ID 必须已经存在，只有新建对象时分配 ID。
 
@@ -80,41 +74,24 @@ python -m venv .venv
 
 服务只监听本机 `127.0.0.1`。启动后在 `http://127.0.0.1:8000/docs` 调试接口；终端 Ctrl+C 停止。本阶段使用单进程，不启用多 worker。接口处理短小的本机读写和路径操作，尚未加入耗时计算。
 
-`import-zwtn` 只接受已整理数据的确定结构，不读取原始 PDF，不猜字段、不补默认坐标。它保留原始公布值和推导记录，直接采用既有坐标；跑道位置按已确认的 ZWTN 端点关系归并。导入结果包含三条进近过渡路径与一条按已有指令表达的复飞路径，没有计算其航迹或保护区。
+`import-zwtn` 只接受已整理数据的确定结构，不读取原始 PDF，不猜字段、不补默认坐标。它保留原始公布值和推导记录，直接采用既有坐标；跑道位置按已确认的 ZWTN 端点关系归并。导入仅建立四类基础数据，不预建程序、点序、航迹或保护区。
 
 基础定位点只装载 `sources` 中明确列有 `zwtn-01w.pdf` 的记录，其他航图局部位置留在输入资料中。输入应保留 01W 的全部 42 条点记录，包括 YUF 点；旧整理文件曾移除 YUF 点，需使用修订后的本机输入。导入器不会从导航台自动补造定位点。YUF 点与 YUF VOR/DME 台分别保存在 `fixes`、`navaids`，同址不合并，工具引用包含对象类型。本机候选的现有程序属性和构造结果已保留。
 
-## 已有接口
+## 程序点序
 
-| 操作 | 路由 |
+`Procedure.point_sequence` 只保存 `{id, chart_point_id}`。同一航图用点可在程序中重复经过，各次经过有独立 ID；角色、通过方式、报告要求及约束仍只存在于 `Chart.points`。程序中“点序”复用底部表格，选择本图用点追加、上移/下移、定位、移除一次经过；不增加路径管理层级，不自动生成航迹或保护区。
+
+| 接口 | 输入与行为 |
 | --- | --- |
-| 读取当前工程及四类数据 | `GET /api/project` |
-| 取得基础数据的米制展示几何 | `GET /api/map` |
-| 真空速与转弯性能计算 | `POST /api/performance/tas`、`POST /api/performance/turn` |
-| 打开、保存或另存 | `POST /api/project/open`、`POST /api/project/save` |
-| 查看路径及其使用的点定义 | `GET /api/procedures/{procedure_id}/paths/{path_id}` |
-| 查看相邻出现组成的航段引用 | 上述路径下 `GET /segments` |
-| 引用已有用点、从基础位置添加点或添加高度事件 | 上述路径下 `POST /occurrences` |
-| 重排 | `PATCH /api/procedures/{procedure_id}/paths/{path_id}` |
-| 删除一次出现 | 上述路径下 `DELETE /occurrences/{occurrence_id}` |
+| `GET /api/procedures/{id}/point-sequence` | 返回有序经过及实时解析的本图用点 |
+| `POST /api/procedures/{id}/point-sequence` | `{point_ids: [...]}` 按给定顺序追加，可重复；整批引用有效后应用 |
+| `PUT /api/procedures/{id}/point-sequence` | `{occurrence_ids: [...]}` 完整排序，不允许遗漏或重复经过 ID |
+| `DELETE /api/procedures/{id}/point-sequence/{occurrence_id}` | 只移除一次经过，保留航图用点 |
 
-路径添加已有用点只传 `point_use_id` 与 `after_occurrence_id`；后端核对本程序中的引用并创建一次新的出现。基础位置添加仍传 `position_ref` 和 `use` 属性，事件传 `event`。移除出现不删除程序用点或基础记录。
+跨航图点不能进入程序点序。仍有点序引用时，移除用点返回 409 并列出程序；带点序或航段引用的程序不能直接换图。删除程序保留本图用点。保存/重开保持经过 ID、顺序及共享属性，打开时不推算或迁移旧数据。
 
-加点请求示例：
-
-```json
-{
-  "position_ref": {"kind": "fix", "id": "TN802"},
-  "use": {"role": "FAF"},
-  "after_occurrence_id": null
-}
-```
-
-`after_occurrence_id` 为空时追加到末尾；指定 ID 时插在该次出现后。高度事件请求使用 `event` 字段，例如 `{"event":{"kind":"altitude_event","altitude_m":1700}}`。重排提交 `{"occurrence_ids":["出现ID1","出现ID2"]}`，必须恰好列出当前每次出现。
-
-编辑返回完整的小规模路径及其使用的 PointUse，前端可直接替换该路径。相同位置与用途/条件复用 PointUse，每次出现始终有独立 ID。删除一次出现保留基础记录和程序使用定义。未计算的高度事件只有条件，没有坐标。
-
-保存请求 `{}` 写入当前文件，`{"path":"完整目标路径"}` 另存；打开同样提交 path。保存先写临时文件，完成后替换目标。字段错误和无效重排返回 422，引用不存在返回 404，使用 FastAPI 的 `detail` 响应；其他错误直接抛出供开发定位，不伪装成成功。
+旧 `point_uses`、`paths`、`PointUseRef`、旧标称转弯出口采用方式及对应接口/组件已删除，旧结构文件直接校验失败。高度事件、标称出口的新航图采用方式及按点序调用专业绘图方法未实现，不建立兼容入口。
 
 ## 代码入口
 
@@ -234,7 +211,7 @@ radius_m = 1000 × TAS_kmh / (20 × π × rate)
 
 ## 航图用点与 TP 采用（后端）
 
-`Chart.points` 保存本图使用的位置引用及唯一属性，`Chart.departure_tps` 保存本图采用的 TP 有效输入/结果。旧 `Procedure.point_uses` 保持原样，不自动迁移；Vue 已接用点表与属性编辑，程序点序留待下一步。
+`Chart.points` 保存本图使用的位置引用及唯一属性，`Chart.departure_tps` 保存本图采用的 TP 有效输入/结果。Vue 已接用点表、属性编辑及程序点序；旧程序用点结构已移除，不迁移。
 
 | 接口 | 输入与行为 |
 | --- | --- |
@@ -245,6 +222,6 @@ radius_m = 1000 × TAS_kmh / (20 × π × rate)
 | `POST /api/charts/{chart_id}/departure-tps` | 与 TP 预览相同的输入，直接计算并采用，返回新用点；不接受客户端提交结果坐标 |
 | `PUT /api/charts/{chart_id}/departure-tps/{point_id}` | 重新计算已采用的 TP，保留用点及结果 ID 和人工属性；不能将基础点替换为 TP |
 
-新增基础用点属性为空；TP 采用时角色为 `TP`，其他属性不推定。显示名称由所引用对象及工具条件派生，不生成强制业务名称。批量选入及批量编辑在整批引用有效后应用，失败不留下半批修改；TP 计算失败保留旧结果。编辑先更新内存，显式保存才落盘，打开文件不重算。现阶段没有程序引用新航图用点，后续接点序时增加实际引用关系和删除限制。
+新增基础用点属性为空；TP 采用时角色为 `TP`，其他属性不推定。显示名称由所引用对象及工具条件派生，不生成强制业务名称。批量选入及批量编辑在整批引用有效后应用，失败不留下半批修改；TP 计算失败保留旧结果。编辑先更新内存，显式保存才落盘，打开文件不重算。程序点序直接引用本图用点；删除仍有引用的用点会返回实际使用程序。
 
 `model/procedure.py` 定义航图用点及返回结构，`execution/chart_points.py` 处理选入、批量编辑、采用与更新，`api/chart_points.py` 只接 HTTP。TP 算法仍由既有方法与执行函数负责，没有另建结果注册器、通用配置或数据库。

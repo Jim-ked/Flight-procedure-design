@@ -20,7 +20,7 @@ def test_human_names_chart_assignment_and_save_reload(workspace):
             created.append(response.json())
         assigned = client.put('/api/procedures/procedure/chart', json={'chart_id': chart['id']})
         assert assigned.status_code == 200
-        assert assigned.json()['paths'] == original['procedures'][0]['paths']
+        assert assigned.json()['point_sequence'] == original['procedures'][0]['point_sequence']
         assert client.put('/api/procedures/procedure/chart', json={'chart_id': 'missing'}).status_code == 404
         renamed = client.patch(url, json={'name': '修改后的航图名称'}).json()
         assert renamed['id'] == chart['id'] and renamed['number'] == '图一'

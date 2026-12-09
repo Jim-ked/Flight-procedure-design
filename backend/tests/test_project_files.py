@@ -52,10 +52,8 @@ def test_new_save_as_and_load_preserve_original_file_and_reject_bad_project(work
         assert client.get('/api/project/location').json()['path'] is None
         assert client.post('/api/project/load', json={'name': '损坏文件'}).status_code == 422
         invalid = deepcopy(old)
-        invalid['procedures'][0]['point_uses'] = [{
-            'id': 'bad', 'role': 'IF', 'position_ref': {'kind': 'fix', 'id': 'missing'},
-        }]
-        assert client.post('/api/project/load', json=invalid).status_code == 404
+        invalid['procedures'][0]['point_sequence'] = [{'id': 'bad', 'chart_point_id': 'missing'}]
+        assert client.post('/api/project/load', json=invalid).status_code == 422
         assert client.get('/api/project').json() == fresh
         loaded = client.post('/api/project/load', json=old).json()
         assert loaded['project'] == old

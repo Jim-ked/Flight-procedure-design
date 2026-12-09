@@ -2,7 +2,7 @@ import pytest
 
 from fpd.execution.workspace import Workspace
 from fpd.model.data import Airport, Datasets, Fix, Position
-from fpd.model.procedure import Procedure, ProcedurePath
+from fpd.model.procedure import Procedure
 from fpd.model.project import Project
 
 
@@ -29,7 +29,6 @@ def workspace(tmp_path):
                 id="procedure",
                 name="示例进近",
                 kind="approach",
-                paths=[ProcedurePath(id="path", name="路径", purpose="main")],
             )
         ],
     )

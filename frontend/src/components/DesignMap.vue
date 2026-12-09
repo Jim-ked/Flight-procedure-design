@@ -125,7 +125,7 @@ function restoreView() {
   const camera = props.settings.camera
   if (camera) { map.getView().setCenter(camera.center); map.getView().setResolution(camera.resolution) }
   else if (props.viewId !== 'project') {
-    const points = props.layers.filter(layer => layer.dataset === 'procedure_points').flatMap(layer => layer.items)
+    const points = props.layers.filter(layer => layer.dataset === 'chart_points').flatMap(layer => layer.items)
     if (points.length) {
       const extent = createEmpty()
       for (const point of points) extend(extent, new Point(point.xy).getExtent())

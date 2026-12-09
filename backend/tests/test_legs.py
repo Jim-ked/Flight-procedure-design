@@ -42,8 +42,8 @@ def test_shared_leg_edit_order_independence_and_reload(workspace):
         assert [p['id'] for p in remaining['procedures']] == ['procedure']
 
 
-def test_leg_scope_invalid_load_and_old_point_sequences(workspace):
-    original_paths = workspace.project.procedures[0].paths
+def test_leg_scope_invalid_load_and_point_sequences(workspace):
+    original_sequence = workspace.project.procedures[0].point_sequence
     with TestClient(create_app(workspace.project)) as client:
         charts = [client.post('/api/charts', json={'name': name}).json() for name in ('甲图', '乙图')]
         bases = ['/api/charts/' + c['id'] for c in charts]
@@ -63,4 +63,4 @@ def test_leg_scope_invalid_load_and_old_point_sequences(workspace):
         assert client.get('/api/project').json() == before
         client.delete(url + '/leg-uses/' + use['id'])
         assert client.put(url + '/chart', json={'chart_id': charts[1]['id']}).status_code == 200
-        assert workspace.project.procedures[0].paths == original_paths
+        assert workspace.project.procedures[0].point_sequence == original_sequence
