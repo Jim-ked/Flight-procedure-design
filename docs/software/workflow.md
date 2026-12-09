@@ -90,3 +90,5 @@ Git 提交记录保存开发过程；Release 面向用户说明可用功能与�
 航图用点与 TP 采用后端使用 `codex/chart-points-tp-adoption`，依赖 `codex/departure-tp-panel`；接入图级唯一属性、基础位置批量选入/改属性、TP 采用/更新及项目持久化。旧程序用点不自动转换，前端表格与程序点序分别后续接入。
 
 本图用点界面使用 `codex/chart-points-table`，依赖 `codex/chart-points-tp-adoption`；接入同表选入、常用属性单元格/批量编辑、TP 采用和航图图层，撤下旧用点与点序入口。开发阶段不做旧兼容或迁移兜底。
+
+用点约束与 TP 编辑使用 `codex/chart-point-constraints`，依赖 `codex/chart-points-table`；补齐高度/速度约束编辑、TP 恢复参数及原位更新、单项移除。复用现有后端，不引入旧兼容或迁移。
