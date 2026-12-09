@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fpd.app import create_app
-from fpd.model.data import Fix, Navaid, Position, Runway
+from fpd.model.data import Navaid, Runway
 
 
 @pytest.fixture
@@ -81,12 +81,9 @@ def test_chart_point_tool_inputs_recompute_together_and_reject_failed_update(tp_
         assert client.delete(chart_url + '/points/' + point['id']).status_code == 409
         other = client.post('/api/charts', json={'name': '另图'}).json()
         assert client.put('/api/procedures/procedure/chart', json={'chart_id': other['id']}).status_code == 409
-        next_position = client.post(URL, json=INPUT | {'pdg_percent': 6}).json()['position']
-        tp_workspace.project.datasets.fixes.append(Fix(
-            id='coincident', label='重合检查点', position=Position(**next_position, definition={'kind': 'coordinate'}),
-        ))
+        next_xy = client.post(URL, json=INPUT | {'pdg_percent': 6}).json()['xy']
         assert client.post('/api/nominal-turns?procedure_id=procedure', json=turn | {
-            'name': '重合检查构造', 'start': {'kind': 'fix', 'id': 'coincident'},
+            'name': '重合检查构造', 'start': {'kind': 'grid_point', 'xy': next_xy},
         }).status_code == 200
         baseline = client.get('/api/project').json()
         assert client.put(endpoint, json=INPUT | {'pdg_percent': 6}).status_code == 422

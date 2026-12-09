@@ -4,13 +4,12 @@ from fpd.model.nominal import AngleEnd, NominalInput, NominalResult, NominalTurn
 from fpd.model.performance import TurnInput
 from fpd.model.project import Project
 from fpd.projects.references import resolve_drawing_xy
-from fpd.spatial.project_projection import ProjectProjection
 
 
 def calculate_nominal(project: Project, object_id: str, inputs: NominalInput) -> NominalTurn:
-    frame = ProjectProjection(project.airport.arp)
-    start = resolve_drawing_xy(project, inputs.start, frame)
-    turn = resolve_drawing_xy(project, inputs.turn_point, frame)
+    frame = project.grid.projection
+    start = resolve_drawing_xy(project, inputs.start)
+    turn = resolve_drawing_xy(project, inputs.turn_point)
     performance = calculate_turn(
         TurnInput(
             ias_kt=inputs.ias_kt,
@@ -28,7 +27,7 @@ def calculate_nominal(project: Project, object_id: str, inputs: NominalInput) ->
         angle_deg=ending.angle_deg if isinstance(ending, AngleEnd) else None,
         exit_point=None
         if isinstance(ending, AngleEnd)
-        else resolve_drawing_xy(project, ending.exit_point, frame),
+        else resolve_drawing_xy(project, ending.exit_point),
     )
     return NominalTurn(
         id=object_id,

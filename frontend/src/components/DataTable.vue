@@ -32,7 +32,7 @@ watch([() => props.selected, () => props.rows], async () => {
             :aria-label="`选择 ${row.name ?? row.label ?? row.ident}`"
             @change="$emit('select', row.id)" /></td>
           <td v-for="column in columns" :key="column.key" :class="{ numeric: column.numeric }">
-            {{ valueText(row[column.key]) }}
+            {{ column.decimals === undefined ? valueText(row[column.key]) : row[column.key].toFixed(column.decimals) }}
           </td>
         </tr>
         <tr v-if="!rows.length"><td :colspan="columns.length + 1" class="empty">无记录</td></tr>

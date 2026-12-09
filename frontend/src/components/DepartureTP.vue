@@ -72,8 +72,8 @@ async function calculate(event) {
         <p v-if="error" role="alert" class="error-message">{{ error }}</p>
         <dl v-if="result" class="tp-values tp-result" aria-label="TP 计算结果">
           <div><dt>距 DER</dt><dd>{{ result.distance_m.toFixed(2) }} m</dd></div>
-          <div><dt>TP 纬度</dt><dd>{{ result.position.latitude_deg.toFixed(8) }}°</dd></div>
-          <div><dt>TP 经度</dt><dd>{{ result.position.longitude_deg.toFixed(8) }}°</dd></div>
+          <div><dt>TP X / E</dt><dd>{{ result.xy[0].toFixed(2) }} m</dd></div>
+          <div><dt>TP Y / N</dt><dd>{{ result.xy[1].toFixed(2) }} m</dd></div>
         </dl>
       </div>
       <footer class="nominal-actions">

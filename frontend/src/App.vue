@@ -553,7 +553,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
                   <button class="table-maximize" :aria-label="tableMaximized ? '还原表格' : '最大化表格'" @click="tableMaximized = !tableMaximized"><UiIcon name="expand" /></button>
                 </nav>
                 <KeepAlive>
-                  <DatasetView v-if="table.kind === 'dataset'" :key="table.id" :kind="table.dataset" :records="project.datasets[table.dataset]" :selected="selections[table.id]"
+                  <DatasetView v-if="table.kind === 'dataset'" :key="table.id" :kind="table.dataset" :records="project.datasets[table.dataset]" :scene="scene" :selected="selections[table.id]"
                     @select="selectRecord(table.dataset, $event)" @locate="locate({ dataset: table.dataset, id: $event })" />
                   <ChartPoints v-else-if="table.kind === 'chart-points' && currentChartId" :key="currentChartId" :project="project" :chart-id="currentChartId" :rows="chartRows" :busy="busy" @busy="busy = $event" @updated="refreshChartPoints" @edit-tp="editTP" @select="selectChartPoints" @locate="locate({ dataset: 'chart_points', ids: $event })" />
                   <PointSequence v-else-if="table.kind === 'sequence'" :key="table.procedureId" :procedure-id="table.procedureId" :points="chartRows" :busy="busy" @busy="busy = $event" @updated="updateSequence" @locate="locate({ dataset: 'chart_points', id: $event })" />
@@ -585,9 +585,9 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
             <div class="wind-body">
               <TurnPerformance :inputs="toolParameters" :drawing-busy="busy" @edit="editParameter" />
               <label class="drawing-action">绘制内容<select :value="windAction" :disabled="busy" @change="switchAction($event.target.value)"><option value="nominal">标称航迹</option><option value="spiral">风螺旋</option></select></label>
-            <NominalTurn v-show="windAction === 'nominal'" ref="turnEditor" :project="project" :object-id="tasks.nominal.id" :procedure-id="tasks.nominal.procedureId" :busy="busy" :preview-result="drawingPreview?.kind === 'nominal' ? drawingPreview.result : null"
+            <NominalTurn v-show="windAction === 'nominal'" ref="turnEditor" :project="project" :scene="scene" :object-id="tasks.nominal.id" :procedure-id="tasks.nominal.procedureId" :busy="busy" :preview-result="drawingPreview?.kind === 'nominal' ? drawingPreview.result : null"
               @busy="busy = $event" @applied="applyDesign('nominal', $event)" @removed="removeDesign('nominal', $event)" @draft-change="drafts.nominal = $event" />
-            <SingleWindSpiral v-show="windAction === 'spiral'" ref="spiralEditor" :project="project" :object-id="tasks.spiral.id" :procedure-id="tasks.spiral.procedureId" :busy="busy" :preview-result="drawingPreview?.kind === 'spiral' ? drawingPreview.result : null"
+            <SingleWindSpiral v-show="windAction === 'spiral'" ref="spiralEditor" :project="project" :scene="scene" :object-id="tasks.spiral.id" :procedure-id="tasks.spiral.procedureId" :busy="busy" :preview-result="drawingPreview?.kind === 'spiral' ? drawingPreview.result : null"
               @busy="busy = $event" @applied="applyDesign('spiral', $event)" @removed="removeDesign('spiral', $event)" @draft-change="drafts.spiral = $event" />
               <p v-if="previewError" class="error-message" role="alert">{{ previewError }}</p>
             </div>

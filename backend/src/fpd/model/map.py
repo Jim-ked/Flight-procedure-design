@@ -26,6 +26,7 @@ class MapRunway(Model):
     id: str
     label: str
     ring: list[XY]
+    positions: dict[str, XY]
 
 
 class MapCurve(Model):

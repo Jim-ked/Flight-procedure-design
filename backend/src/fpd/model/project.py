@@ -1,3 +1,4 @@
+from functools import cached_property
 from typing import Literal
 
 from pydantic import Field, model_validator
@@ -9,6 +10,7 @@ from fpd.model.navaid_tolerance import VorAngularConstruction
 from fpd.model.nominal import NominalTurn
 from fpd.model.procedure import Chart, Procedure
 from fpd.model.wind_spiral import SingleSpiral
+from fpd.spatial.project_grid import ProjectGrid
 
 
 class Project(Entity):
@@ -22,6 +24,10 @@ class Project(Entity):
     wind_spirals: list[SingleSpiral] = Field(default_factory=list)
     vor_tolerances: list[VorAngularConstruction] = Field(default_factory=list)
     map_views: dict[str, MapViewSettings] = Field(default_factory=dict)
+
+    @cached_property
+    def grid(self) -> ProjectGrid:
+        return ProjectGrid(self.airport, self.datasets)
 
     @model_validator(mode="after")
     def valid_leg_references(self) -> "Project":

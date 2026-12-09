@@ -59,7 +59,8 @@ def test_runway_geometry_uses_endpoint_references_and_width():
             ),
         ],
     )
-    ring = runway_outline(runway, ProjectProjection(origin)).ring
+    frame = ProjectProjection(origin)
+    ring = runway_outline(runway, {p.id: frame.project(p.position) for p in runway.positions}).ring
     assert ring[0] == ring[-1]
     assert hypot(ring[0][0] - ring[1][0], ring[0][1] - ring[1][1]) == pytest.approx(45)
     assert ring[2][0] == pytest.approx(501113.1949136, abs=1e-6)

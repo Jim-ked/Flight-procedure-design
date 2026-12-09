@@ -1,9 +1,10 @@
 <script setup>
 import { computed } from 'vue'
-import { positionLabel, runwayRoles } from '../display'
+import { positionLabel, positionXY, runwayRoles } from '../display'
 
-const props = defineProps({ project: Object, chartId: String, modelValue: Object, label: String, picking: Boolean, help: String })
+const props = defineProps({ project: Object, scene: Object, chartId: String, modelValue: Object, label: String, picking: Boolean, help: String })
 const emit = defineEmits(['update:modelValue', 'pick'])
+const xy = computed(() => props.scene && props.modelValue ? positionXY(props.project, props.scene, props.modelValue) : null)
 const groups = computed(() => {
   const data = props.project.datasets
   const group = (name, references) => ({ name, options: references.map(value => ({ value, label: positionLabel(props.project, value) })) })
@@ -33,5 +34,10 @@ const groups = computed(() => {
       </select>
       <button type="button" class="pick-button" :aria-label="`图面选取${label}`" :aria-pressed="picking" @click="emit('pick')">⌖</button>
     </span>
+    <output v-if="xy" class="position-xy" :aria-label="label + ' XY'">X {{ xy[0].toFixed(2) }} · Y {{ xy[1].toFixed(2) }} m</output>
   </label>
 </template>
+
+<style scoped>
+.position-xy { grid-column: 2; font-size: 11px; color: #536677; font-variant-numeric: tabular-nums; white-space: nowrap; }
+</style>
