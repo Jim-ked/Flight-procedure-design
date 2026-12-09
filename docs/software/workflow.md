@@ -82,3 +82,5 @@ Git 提交记录保存开发过程；Release 面向用户说明可用功能与�
 重复操作收紧使用 `codex/direct-leg-workflow`，临时依赖 `codex/flatten-program-navigation`，合并航段新建/定义/程序引用与名称/定义编辑，点击对象直接进入工作区，复用图面标签并取消移除引用的二次确认。
 
 直接绘图使用 `codex/draw-legs-without-names`，临时依赖 `codex/direct-leg-workflow`，参考风标的参数—取点—绘制流程，取消航段强制命名并接入连续取点；共用关系仍由后端维护。
+
+常规离场 TP 后端使用 `codex/departure-tp-tool`，依赖设计规格 `codex/chart-points-tool-spec`；只接距离、位置和无写入预览，不同步重构航图数据或前端。
