@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from fpd.model.base import Model
-from fpd.model.data import PositionRef
+from fpd.model.data import ToolPositionRef
 from fpd.model.map import XY, DisplayFrame
 
 
@@ -16,7 +16,7 @@ class CoordinateInput(GeographicPoint):
     kind: Literal["coordinate"] = "coordinate"
 
 
-CoordinateSource = Annotated[PositionRef | CoordinateInput, Field(discriminator="kind")]
+CoordinateSource = Annotated[ToolPositionRef | CoordinateInput, Field(discriminator="kind")]
 
 
 class LocalForwardInput(Model):

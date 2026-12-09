@@ -98,3 +98,5 @@ Git 提交记录保存开发过程；Release 面向用户说明可用功能与�
 航图用点接入工具使用 `codex/chart-point-tool-inputs`，依赖 `codex/program-point-sequence`；局部标称转弯与单风螺旋接受本图用点引用，明确槽位后由下拉框、表格或图面取点。TP 更新一并重算这两类已实现构造，全部成功才替换；不扩展直线输入或自动连续绘图。
 
 绘图工具预览使用 `codex/drawing-tool-preview`，依赖 `codex/chart-point-tool-inputs`；接通既有两类后端预览接口，在现有图面显示临时曲线和预览数值。预览不写入，参数/上下文变化时清除；取消图面恢复的尺寸动画以保证定位尺度，不扩展专业公式、连续绘图或保护区。
+
+坐标工具界面使用 `codex/coordinate-tool-panel`，依赖 `codex/drawing-tool-preview`；接通四项既有计算，复用位置选择并支持本图用点、TP 输入；结果只返回数值，不自动登记点或绘制保护区。

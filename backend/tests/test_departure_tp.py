@@ -163,6 +163,13 @@ def test_chart_adopts_and_updates_tp_without_copying_to_base_points(tp_workspace
         point = adopted["point"]
         assert point["role"] == "TP" and point["position_ref"]["kind"] == "departure_tp"
         assert adopted["position"] == preview["position"] and adopted["xy"] == preview["xy"]
+        reference = {"kind": "chart_point", "chart_id": chart["id"], "point_id": point["id"]}
+        local = client.post("/api/coordinates/local-forward", json={"position": reference}).json()
+        assert local["position"] == adopted["position"] and local["xy"] == adopted["xy"]
+        inverse = client.post("/api/coordinates/geodesic-inverse", json={
+            "start": INPUT["der"] | {"role": "der"}, "end": reference,
+        }).json()
+        assert inverse["distance_m"] == pytest.approx(preview["distance_m"], abs=1e-7)
         client.patch(url + "/points", json={"point_ids": [point["id"]],
                                             "changes": {"annotation": "本图共用", "passing": "fly_over"}})
         endpoint = url + "/departure-tps/" + point["id"]

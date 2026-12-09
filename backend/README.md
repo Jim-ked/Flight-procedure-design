@@ -47,9 +47,9 @@
 | 局部标称预览 | `POST /api/nominal-turns/preview` |
 | 单螺旋预览 | `POST /api/wind-spirals/preview` |
 
-工具详情中的 `openapi_ref` 指向 `/openapi.json` 的真实操作定义，包括 body、query、path 和响应模型，不复制另一份字段 schema。旧计算和创建/更新路径继续使用，不增加一套通用执行端点。目录可用状态是后端范围，坐标面板尚未接入 Vue，因此其页面入口仍禁用。
+工具详情中的 `openapi_ref` 指向 `/openapi.json` 的真实操作定义，包括 body、query、path 和响应模型，不复制另一份字段 schema。计算和创建/更新使用各自端点，不增加一套通用执行端点。目录可用状态是后端范围；坐标工具四项动作已接入 Vue 同一停靠面板。
 
-坐标输入可用基础位置引用或 `{"kind":"coordinate","latitude_deg":…, "longitude_deg":…}`。`local-forward` 的槽名是 `position`；`local-inverse` 输入 `east_m`、`north_m`；`geodesic-direct` 输入 `origin`、`true_bearing_deg`、`distance_m`；`geodesic-inverse` 输入 `start`、`end`。程序用点引用基础对象时可以直接采用其 `position_ref`；当前坐标工具尚不接结果点引用。结果只返回坐标/距离，不登记基础记录；不自动转换磁方位、斜距或来源基准，保留当前 WGS84 开发假设。
+坐标输入可用基础位置引用、`{kind: "chart_point", chart_id, point_id}` 或 `{"kind":"coordinate","latitude_deg":…, "longitude_deg":…}`。航图用点由后端解析，包括本图 TP，不复制其坐标到输入或基础点库。`local-forward` 的槽名是 `position`；`local-inverse` 输入 `east_m`、`north_m`；`geodesic-direct` 输入 `origin`、`true_bearing_deg`、`distance_m`；`geodesic-inverse` 输入 `start`、`end`。结果只返回坐标/距离，不登记基础记录；不自动转换磁方位、斜距或来源基准，保留当前 WGS84 开发假设。
 
 预览与创建接收相同输入，返回 `result` 及 ARP 平面的 `map_track`/`map_spiral`，不返回已登记对象，不分配业务 ID 或写文件。显示 ID `preview:…` 仅用于临时覆盖层。正式创建不依赖预览，更新继续使用已有对象 ID；正式结果保存仍由“保存工程”触发。
 
@@ -95,7 +95,7 @@ python -m venv .venv
 
 ## 航图用点作为工具输入
 
-局部标称转弯与单风螺旋的位置槽支持 `{kind: "chart_point", chart_id, point_id}`，直接引用本图采用的基础位置或 TP。此引用只能用于所属航图内的程序构造；工程级构造仍使用基础位置。坐标工具及直线航段的位置输入本轮不扩展。
+局部标称转弯与单风螺旋的位置槽支持 `{kind: "chart_point", chart_id, point_id}`，直接引用本图采用的基础位置或 TP。此引用只能用于所属航图内的程序构造；工程级构造仍使用基础位置。坐标计算也支持该引用，但只返回数值、不保存构造归属。直线航段尚未扩展此输入。
 
 更新 TP 时，先在候选状态中重新计算引用该点的上述两类构造，全部成功才一起替换，保留构造 ID、输入引用和程序归属；失败保留原 TP 与全部构造。被这些构造引用的用点不能删除，所属程序不能直接换图。保存与打开保留引用及结果，不重新计算，不向基础定位点库复制坐标。
 
