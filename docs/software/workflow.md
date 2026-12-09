@@ -102,3 +102,5 @@ Git 提交记录保存开发过程；Release 面向用户说明可用功能与�
 坐标工具界面使用 `codex/coordinate-tool-panel`，依赖 `codex/drawing-tool-preview`；接通四项既有计算，复用位置选择并支持本图用点、TP 输入；结果只返回数值，不自动登记点或绘制保护区。
 
 项目投影修正使用 `codex/project-gauss-kruger`，依赖 `codex/coordinate-tool-panel`；统一基础数据、用点、标称转弯与风螺旋的 CGCS2000 三度带 CM 坐标。ARP 只选带，不作为 XY 原点；删除 AEQD 与旧接口，不做旧工程兼容或转换。
+
+VOR 单台角容差使用 `codex/vor-angular-tolerance`，依赖 `codex/project-gauss-kruger`；首步只接导航台与目标引用、方法规定精度及无写入后端预览。角容差与 DME 距离误差分开，不增加旧实现兜底或提前建立完整保护区。
