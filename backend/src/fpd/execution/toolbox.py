@@ -96,6 +96,10 @@ GROUPS = [
                     method_id="tolerance.dme_slant_correction", label="DME 斜距改正",
                     output="values", position_inputs=["station"],
                     operations={"calculate": "tolerance.dme_slant_correction.calculate"},
+                ), ToolAction(
+                    method_id="tolerance.vor_dme_homing_fix", label="向台 VOR/DME 定位容差",
+                    output="construction", position_inputs=["station"],
+                    operations={"preview": "tolerance.vor_dme_homing_fix.preview"},
                 )],
             ),
             Tool(id="pbn_tolerance", label="PBN 定位容差", responsibility="calculation"),

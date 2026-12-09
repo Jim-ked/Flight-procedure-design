@@ -248,3 +248,9 @@ radius_m = 1000 × TAS_kmh / (20 × π × rate)
 该动作登记在既有“导航设施定位容差”任务中，输出数值，不产生工程对象或图层。它不读取目标 XY 或高度，也不将格网距离解释为斜距；Vue 已接同栏面板，容差几何后续接入。依据和接口边界见[导航设施定位容差](../docs/software/navaid-tolerance.md#dme-距离容差数值计算)。
 
 `POST /api/navaid-tolerances/dme-slant-correction/calculate` 另外接收 `aircraft_altitude_m`（与天线同基准的绝对高度），从台站读取天线标高，返回原斜距容差及 `correction` 中的高度差、名义水平距离和改正量。缺标高或斜距小于高度差绝对值返回 422，不补值。此处水平距离采用局部直角三角形关系，不是项目格网半径，不生成容差弧，详见[名义斜距改正](../docs/software/navaid-tolerance.md#dme-名义斜距改正)。
+
+## 向台 VOR/DME 定位容差（后端局部几何）
+
+`POST /api/navaid-tolerances/vor-dme-homing-fix/preview` 接受与斜距改正相同的输入，只允许同址 `VOR/DME`。按 R1 I-4-3 附录 C §C.3.3.4.1.1.2 生成 Ds、Ds−d1、Ds+d1 三弧、±5.2° 径向边界及标称点／四个交点。输出的 `coordinate_space` 为 `station_radial_local_m`：台站原点、+X 向外径向、+Y 径向左侧，不是项目 XY。
+
+目前只返回局部解析构造，要求 Ds>d1；不注册项目点、构造或图层，尚未接图面放置及前端。它是向台等待／直角航线基本构造中的定位容差部件，不包含出航限制和完整保护区。接口、坐标与算例见[方法说明](../docs/software/navaid-tolerance.md#向台-vordme-定位容差局部解析几何)。

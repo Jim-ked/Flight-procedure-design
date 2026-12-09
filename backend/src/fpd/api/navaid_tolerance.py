@@ -4,6 +4,7 @@ from fpd.execution.navaid_tolerance import (
     calculate_dme_distance,
     calculate_dme_slant_correction,
     preview_vor_angular,
+    preview_vor_dme_homing_fix,
 )
 from fpd.execution.workspace import Workspace
 from fpd.model.navaid_tolerance import (
@@ -14,6 +15,7 @@ from fpd.model.navaid_tolerance import (
     VorAngularInput,
     VorAngularPreview,
     VorAngularState,
+    VorDmeHomingFixPreview,
 )
 
 
@@ -27,6 +29,10 @@ def create_navaid_tolerance_router(workspace: Workspace) -> APIRouter:
     @router.post("/dme-slant-correction/calculate", operation_id="tolerance.dme_slant_correction.calculate")
     async def dme_correction(inputs: DmeSlantCorrectionInput) -> DmeSlantCorrectionCalculation:
         return calculate_dme_slant_correction(workspace.project, inputs)
+
+    @router.post("/vor-dme-homing-fix/preview", operation_id="tolerance.vor_dme_homing_fix.preview")
+    async def homing_fix(inputs: DmeSlantCorrectionInput) -> VorDmeHomingFixPreview:
+        return preview_vor_dme_homing_fix(workspace.project, inputs)
 
     @router.post("/vor-angular/preview", operation_id="tolerance.vor_angular.preview")
     async def vor_angular(inputs: VorAngularInput) -> VorAngularPreview:
