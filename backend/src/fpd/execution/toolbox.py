@@ -70,7 +70,15 @@ GROUPS = [
         label="通用计算与构造",
         tools=[
             COORDINATES,
-            Tool(id="key_positions", label="关键位置计算", responsibility="calculation"),
+            Tool(
+                id="key_positions", label="关键位置计算", responsibility="calculation",
+                status="partial",
+                actions=[ToolAction(
+                    method_id="position.departure_tp", label="常规离场 TP", output="coordinates",
+                    operations={"preview": "position.departure_tp.preview"},
+                    position_inputs=["der"],
+                )],
+            ),
             Tool(id="navaid_tolerance", label="导航设施定位容差", responsibility="design"),
             Tool(id="pbn_tolerance", label="PBN 定位容差", responsibility="calculation"),
             WIND_SPIRAL,
