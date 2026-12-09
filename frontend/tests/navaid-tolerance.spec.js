@@ -198,6 +198,61 @@ test('直接生成并原位编辑，同图程序共用，文件重开后可从�
 async function openDme(page) {
   await tool(page).getByLabel('容差方法').selectOption('dme')
 }
+
+test('DME 斜距改正读取台站标高，缺值明确报错，切换后不保留旧结果', async ({ page, request }, testInfo) => {
+  const project = structuredClone(sample)
+  project.datasets.navaids[0].dme_antenna_elevation_m = 1000
+  project.airport.elevation_m = 900
+  await request.post(api + '/project/load', { data: project })
+  const baseline = await (await request.get(api + '/project')).json()
+  const errors = []; page.on('pageerror', e => errors.push(e.message))
+  await open(page); await openDme(page)
+  await tool(page).getByLabel('导航台', { exact: true }).selectOption('n0')
+  await tool(page).getByLabel('距离单位').selectOption('m')
+  await tool(page).getByLabel('DME 斜距', { exact: true }).fill('5000')
+  await tool(page).getByRole('checkbox', { name: '斜距改正', exact: true }).check()
+  await expect(tool(page).getByLabel('DME 天线标高')).toHaveText('1000 m')
+  await expect(tool(page).getByRole('button', { name: '计算', exact: true })).toBeDisabled()
+  await tool(page).getByLabel('航空器高度 (m)', { exact: true }).fill('4000')
+  const response = page.waitForResponse(r => r.url().endsWith('/dme-slant-correction/calculate'))
+  await tool(page).getByRole('button', { name: '计算', exact: true }).click()
+  const data = await (await response).json()
+  expect(data.inputs.aircraft_altitude_m).toBe(4000)
+  expect(data.correction.horizontal_range_m).toBe(4000)
+  const result = tool(page).getByLabel('DME 容差结果')
+  await expect(result).toContainText('±522.500 m')
+  await expect(result).toContainText('4000.000 m')
+  await page.setViewportSize({ width: 1024, height: 600 })
+  await expect(result).toBeInViewport()
+  await expect(tool(page).getByRole('button', { name: '计算', exact: true })).toBeInViewport()
+  await page.screenshot({ path: testInfo.outputPath('dme-slant-1024.png') })
+  await tool(page).getByLabel('导航台', { exact: true }).selectOption('n1')
+  await expect(tool(page).getByLabel('DME 天线标高')).toHaveText('未填写')
+  await expect(result).toHaveCount(0)
+  await tool(page).getByRole('button', { name: '计算', exact: true }).click()
+  await expect(tool(page).getByRole('alert')).toContainText('缺少 DME 天线标高')
+  await tool(page).getByRole('checkbox', { name: '斜距改正', exact: true }).uncheck()
+  expect((await calculateDme(page)).inputs).toEqual({ station: { kind: 'navaid', id: 'n1' }, slant_range_m: 5000 })
+  await expect(result).not.toContainText('水平距离')
+  await tool(page).getByLabel('导航台', { exact: true }).selectOption('n0')
+  await tool(page).getByRole('checkbox', { name: '斜距改正', exact: true }).check()
+  await tool(page).getByLabel('航空器高度 (m)', { exact: true }).fill('6001')
+  await tool(page).getByRole('button', { name: '计算', exact: true }).click()
+  await expect(tool(page).getByRole('alert')).toContainText('高度差')
+  await expect(result).toHaveCount(0)
+  await tool(page).getByLabel('航空器高度 (m)', { exact: true }).fill('4000')
+  let release, received
+  const held = new Promise(resolve => { release = resolve }), ready = new Promise(resolve => { received = resolve })
+  try {
+    await page.route('**/dme-slant-correction/calculate', async route => { const response = await route.fetch(); received(); await held; await route.fulfill({ response }) })
+    await tool(page).getByRole('button', { name: '计算', exact: true }).click(); await ready
+    await tool(page).getByRole('checkbox', { name: '斜距改正', exact: true }).uncheck()
+    release(); await page.unrouteAll({ behavior: 'wait' })
+    await expect(result).toHaveCount(0)
+    expect(await (await request.get(api + '/project')).json()).toEqual(baseline)
+    expect(errors).toEqual([])
+  } finally { release?.(); await page.unrouteAll({ behavior: 'wait' }) }
+})
 async function calculateDme(page) {
   const response = page.waitForResponse(r => r.url().endsWith('/navaid-tolerances/dme-distance/calculate'))
   await tool(page).getByRole('button', { name: '计算', exact: true }).click()

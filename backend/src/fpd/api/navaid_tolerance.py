@@ -1,10 +1,16 @@
 from fastapi import APIRouter
 
-from fpd.execution.navaid_tolerance import calculate_dme_distance, preview_vor_angular
+from fpd.execution.navaid_tolerance import (
+    calculate_dme_distance,
+    calculate_dme_slant_correction,
+    preview_vor_angular,
+)
 from fpd.execution.workspace import Workspace
 from fpd.model.navaid_tolerance import (
     DmeDistanceCalculation,
     DmeDistanceInput,
+    DmeSlantCorrectionCalculation,
+    DmeSlantCorrectionInput,
     VorAngularInput,
     VorAngularPreview,
     VorAngularState,
@@ -17,6 +23,10 @@ def create_navaid_tolerance_router(workspace: Workspace) -> APIRouter:
     @router.post("/dme-distance/calculate", operation_id="tolerance.dme_distance.calculate")
     async def dme_distance(inputs: DmeDistanceInput) -> DmeDistanceCalculation:
         return calculate_dme_distance(workspace.project, inputs)
+
+    @router.post("/dme-slant-correction/calculate", operation_id="tolerance.dme_slant_correction.calculate")
+    async def dme_correction(inputs: DmeSlantCorrectionInput) -> DmeSlantCorrectionCalculation:
+        return calculate_dme_slant_correction(workspace.project, inputs)
 
     @router.post("/vor-angular/preview", operation_id="tolerance.vor_angular.preview")
     async def vor_angular(inputs: VorAngularInput) -> VorAngularPreview:

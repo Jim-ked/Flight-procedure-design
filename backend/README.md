@@ -245,4 +245,6 @@ radius_m = 1000 × TAS_kmh / (20 × π × rate)
 
 `POST /api/navaid-tolerances/dme-distance/calculate` 接受 `station: {kind: "navaid", id: "…"}` 与正数 `slant_range_m`（米），只允许 DME、VOR/DME 引用。返回原输入与 `result.tolerance_m`，单侧容差按 `460 + 0.0125 × slant_range_m` 计算，不经显示舍入。10 NM 输入为 18520 m，返回 ±691.5 m。
 
-该动作登记在既有“导航设施定位容差”任务中，输出数值，不产生工程对象或图层。它不读取目标 XY 或高度，也不将格网距离解释为斜距；Vue 已接同栏面板，斜距改正和容差几何后续接入。依据和接口边界见[导航设施定位容差](../docs/software/navaid-tolerance.md#dme-距离容差数值计算)。
+该动作登记在既有“导航设施定位容差”任务中，输出数值，不产生工程对象或图层。它不读取目标 XY 或高度，也不将格网距离解释为斜距；Vue 已接同栏面板，容差几何后续接入。依据和接口边界见[导航设施定位容差](../docs/software/navaid-tolerance.md#dme-距离容差数值计算)。
+
+`POST /api/navaid-tolerances/dme-slant-correction/calculate` 另外接收 `aircraft_altitude_m`（与天线同基准的绝对高度），从台站读取天线标高，返回原斜距容差及 `correction` 中的高度差、名义水平距离和改正量。缺标高或斜距小于高度差绝对值返回 422，不补值。此处水平距离采用局部直角三角形关系，不是项目格网半径，不生成容差弧，详见[名义斜距改正](../docs/software/navaid-tolerance.md#dme-名义斜距改正)。

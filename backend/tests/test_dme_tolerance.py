@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fpd.app import create_app
+from fpd.methods.navaid_tolerance import dme_slant_correction
 from fpd.model.data import Navaid, Position
 
 URL = "/api/navaid-tolerances/dme-distance/calculate"
@@ -59,3 +60,62 @@ def test_dme_rejects_non_dme_identity_and_ambiguous_distance(workspace):
             inputs | {"tolerance_m": 100},
         ]:
             assert client.post(URL, json=payload).status_code == 422
+
+
+def test_slant_correction_uses_height_difference_and_retains_small_correction():
+    result = dme_slant_correction(5000, 4000, 1000)
+    assert result.horizontal_range_m == 4000
+    assert result.height_difference_m == 3000
+    assert result.correction_m == 1000
+    # 同时平移两个绝对标高不影响结果；航空器低于天线时保留负高度差。
+    assert dme_slant_correction(5000, 7000, 4000).horizontal_range_m == 4000
+    assert dme_slant_correction(5000, 1000, 4000).height_difference_m == -3000
+    assert dme_slant_correction(5000, 1000, 4000).horizontal_range_m == 4000
+    assert dme_slant_correction(5000, 1000, 1000).horizontal_range_m == 5000
+    assert dme_slant_correction(5000, 6000, 1000).horizontal_range_m == 0
+    assert dme_slant_correction(5000, 6000, 1000).correction_m == 5000
+    assert dme_slant_correction(10000, 0.0001, 0).correction_m == pytest.approx(5e-13, rel=1e-12, abs=0)
+
+
+def test_slant_api_reads_antenna_height_keeps_tolerance_on_slant_and_does_not_write(workspace):
+    add_station(workspace, "VOR/DME")
+    workspace.project.datasets.navaids[0].dme_antenna_elevation_m = 1000
+    workspace.project.airport.elevation_m = 900
+    inputs = {"station": {"kind": "navaid", "id": "dme"},
+              "slant_range_m": 5000, "aircraft_altitude_m": 4000}
+    with TestClient(create_app(workspace.project, workspace.file_path)) as client:
+        before = client.get("/api/project").json()
+        scene = client.get("/api/map").json()
+        response = client.post("/api/navaid-tolerances/dme-slant-correction/calculate", json=inputs)
+        assert response.status_code == 200
+        data = response.json()
+        assert data["inputs"] == inputs
+        assert data["correction"] == {"antenna_elevation_m": 1000, "height_difference_m": 3000,
+                                      "horizontal_range_m": 4000, "correction_m": 1000}
+        assert data["result"]["tolerance_m"] == 522.5  # 用斜距 5000 m，不用水平距离 4000 m。
+        assert client.get("/api/project").json() == before
+        assert client.get("/api/map").json() == scene
+        assert not workspace.file_path.exists()
+
+
+def test_slant_api_rejects_missing_antenna_height_and_impossible_triangle(workspace):
+    add_station(workspace, "DME")
+    workspace.project.airport.elevation_m = 1000
+    url = "/api/navaid-tolerances/dme-slant-correction/calculate"
+    inputs = {"station": {"kind": "navaid", "id": "dme"},
+              "slant_range_m": 5000, "aircraft_altitude_m": 4000}
+    with TestClient(create_app(workspace.project, workspace.file_path)) as client:
+        response = client.post(url, json=inputs)
+        assert response.status_code == 422
+        assert "天线标高" in response.json()["detail"]
+        assert client.post(URL, json={k: v for k, v in inputs.items() if k != "aircraft_altitude_m"}).status_code == 200
+        workspace.project.datasets.navaids[0].dme_antenna_elevation_m = 1000
+        response = client.post(url, json=inputs | {"aircraft_altitude_m": 6001})
+        assert response.status_code == 422
+        assert "高度差" in response.json()["detail"]
+        assert client.post(url, json={k: v for k, v in inputs.items() if k != "aircraft_altitude_m"}).status_code == 422
+        assert client.post(url, json=inputs | {"antenna_elevation_m": 999}).status_code == 422
+        assert client.post(url, json=inputs | {"station": {"kind": "fix", "id": "fix"}}).status_code == 422
+        assert client.post(url, json=inputs | {"station": {"kind": "navaid", "id": "missing"}}).status_code == 404
+        workspace.project.datasets.navaids[0].facility_type = "VOR"
+        assert client.post(url, json=inputs).status_code == 422
