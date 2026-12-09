@@ -80,7 +80,15 @@ GROUPS = [
                     position_inputs=["der"],
                 )],
             ),
-            Tool(id="navaid_tolerance", label="导航设施定位容差", responsibility="design"),
+            Tool(
+                id="navaid_tolerance", label="导航设施定位容差", responsibility="design",
+                status="partial",
+                actions=[ToolAction(
+                    method_id="tolerance.vor_angular", label="VOR 单台角容差",
+                    output="construction", position_inputs=["station", "target"],
+                    operations={"preview": "tolerance.vor_angular.preview"},
+                )],
+            ),
             Tool(id="pbn_tolerance", label="PBN 定位容差", responsibility="calculation"),
             WIND_SPIRAL,
         ],

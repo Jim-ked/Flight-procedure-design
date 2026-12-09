@@ -36,7 +36,7 @@
 
 ## 后端工具箱
 
-五组、29 个任务入口由 Python 统一定义，Vue 只保留实际面板的接线。目前坐标工具提供 4 个动作，风螺旋工具包含已实现的 TAS、转弯性能、局部标称和单螺旋 4 个动作，关键位置计算提供常规离场 TP 预览；其余工具仍为待实现。完整职责与后续批次见[工具箱审查](../docs/software/toolbox-review.md)。
+五组、29 个任务入口由 Python 统一定义，Vue 只保留实际面板的接线。目前坐标工具提供 4 个动作，风螺旋工具包含已实现的 TAS、转弯性能、局部标称和单螺旋 4 个动作，关键位置计算提供常规离场 TP 预览，导航设施定位容差提供 VOR 角容差预览；其余动作仍为待实现。完整职责与后续批次见[工具箱审查](../docs/software/toolbox-review.md)。
 
 | 操作 | 接口 |
 | --- | --- |
@@ -54,6 +54,8 @@
 坐标输入可用基础位置引用、`{kind: "chart_point", chart_id, point_id}` 或 `{"kind":"coordinate","latitude_deg":…, "longitude_deg":…}`。航图用点由后端解析，包括本图 TP，不复制其坐标到输入或基础点库。`projection-forward` 的槽名是 `position`；`projection-inverse` 输入 `east_m`、`north_m`；`geodesic-direct` 输入 `origin`、`true_bearing_deg`、`distance_m`；`geodesic-inverse` 输入 `start`、`end`。结果只返回坐标/距离，不登记基础记录；不自动转换磁方位、斜距或来源基准。投影动作采用项目 CGCS2000 框架，椭球动作保留 WGS84 计算假设。
 
 预览与创建接收相同输入，返回 `result` 及 项目投影平面的 `map_track`/`map_spiral`，不返回已登记对象，不分配业务 ID 或写文件。显示 ID `preview:…` 仅用于临时覆盖层。正式创建不依赖预览，更新继续使用已有对象 ID；正式结果保存仍由“保存工程”触发。
+
+导航设施定位容差已增加 `POST /api/navaid-tolerances/vor-angular/preview`：读取 VOR/VOR-DME 导航台与目标位置，根据是否提供航迹引导取 ±5.2°/±4.5°，输出项目投影中的参考轴及两侧角边界。预览无写入；本轮只接后端，Vue 面板待接入。输入、边界长度含义与规则依据见[VOR 角容差说明](../docs/software/navaid-tolerance.md)。
 
 ## 安装和运行
 
