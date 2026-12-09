@@ -4,7 +4,7 @@ import UiIcon from './UiIcon.vue'
 defineEmits(['open'])
 const props = defineProps({ groups: Array })
 const query = ref('')
-const editors = new Set(['wind_spiral', 'key_positions'])
+const editors = new Set(['wind_spiral', 'key_positions', 'coordinates'])
 const available = tool => editors.has(tool.id) && tool.actions.length > 0
 const filtered = computed(() => props.groups.map(group => ({ ...group,
   tools: group.tools.filter(tool => tool.label.toLowerCase().includes(query.value.toLowerCase())),

@@ -19,6 +19,7 @@ import ChartPoints from './components/ChartPoints.vue'
 import LegTable from './components/LegTable.vue'
 import DesignMap from './components/DesignMap.vue'
 import DepartureTP from './components/DepartureTP.vue'
+import CoordinateTool from './components/CoordinateTool.vue'
 import TurnPerformance from './components/TurnPerformance.vue'
 import NominalTurn from './components/NominalTurn.vue'
 import SingleWindSpiral from './components/SingleWindSpiral.vue'
@@ -84,6 +85,8 @@ function openChartPoints() {
 }
 const visibleTP = computed(() => rightOpen.value && rightMode.value === 'tools' && panel.value === 'departure-tp' ? tpPreview.value : null)
 const turnEditor = ref(null), spiralEditor = ref(null)
+const coordinateEditor = ref(null)
+const coordinateActions = computed(() => toolGroups.value.flatMap(g => g.tools).find(t => t.id === 'coordinates')?.actions || [])
 const drafts = reactive({ nominal: false, spiral: false })
 const tasks = reactive({ nominal: { id: 'new:project', procedureId: null }, spiral: { id: 'new:project', procedureId: null } })
 const tables = ref([{ id: 'data:fixes', kind: 'dataset', dataset: 'fixes', name: '定位点' }])
@@ -109,8 +112,12 @@ const layers = computed(() => {
 })
 const settings = computed(() => project.value?.map_views[activeId.value])
 const activeEditor = computed(() => windAction.value === 'nominal' ? turnEditor.value : spiralEditor.value)
-const editor = computed(() => rightOpen.value && rightMode.value === 'tools' && panel.value === 'wind' ? activeEditor.value : null)
-const previewContext = computed(() => editor.value ? {
+const editor = computed(() => {
+  if (!rightOpen.value || rightMode.value !== 'tools') return null
+  if (panel.value === 'coordinates') return coordinateEditor.value
+  return panel.value === 'wind' ? activeEditor.value : null
+})
+const previewContext = computed(() => panel.value === 'wind' && editor.value ? {
   kind: windAction.value, task: tasks[windAction.value].id, view: activeId.value,
   project: project.value.id, inputs: editor.value.inputs,
 } : null)
@@ -152,12 +159,13 @@ watch(activeId, async () => {
 function markDirty() { dirty.value = true }
 function prepareView(id) { project.value.map_views[id] ??= { layers: {}, camera: null } }
 function rememberCamera() { if (mapPanel.value) settings.value.camera = mapPanel.value.getCamera() }
-function cancelPick() { legEditor.value?.finish(); turnEditor.value?.cancelPick(); spiralEditor.value?.cancelPick() }
+function cancelPick() { legEditor.value?.finish(); turnEditor.value?.cancelPick(); spiralEditor.value?.cancelPick(); coordinateEditor.value?.cancelPick() }
 
 function pickLeg(value) {
   legPicking.value = value
   if (!value) return
   turnEditor.value?.cancelPick(); spiralEditor.value?.cancelPick()
+  coordinateEditor.value?.cancelPick()
   for (const layer of layers.value) {
     if (['fixes', 'navaids'].includes(layer.dataset) && !settings.value.layers[layer.id].visible) {
       settings.value.layers[layer.id].visible = true
@@ -323,6 +331,7 @@ async function locateTP() {
   mapPanel.value.fitPreview()
 }
 function openTool(id = 'wind_spiral') {
+  if (id === 'coordinates') { cancelPick(); panel.value = 'coordinates'; rightMode.value = 'tools'; rightOpen.value = true; return }
   if (id === 'key_positions') { tpEdit.value = null; cancelPick(); panel.value = 'departure-tp'; rightMode.value = 'tools'; rightOpen.value = true; return }
   rightMode.value = 'tools'; rightOpen.value = true
   if (tasks[windAction.value].id.startsWith('new:') && !drafts[windAction.value]) newDesign()
@@ -494,9 +503,10 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
         </main>
       <template #tools>
         <aside class="task-pane">
-          <header class="pane-heading"><strong>{{ rightMode === 'properties' ? '属性' : panel === 'catalog' ? '工具箱' : panel === 'departure-tp' ? '关键位置计算' : '风螺旋' }}</strong>
+          <header class="pane-heading"><strong>{{ rightMode === 'properties' ? '属性' : panel === 'catalog' ? '工具箱' : panel === 'departure-tp' ? '关键位置计算' : panel === 'coordinates' ? '坐标转换' : '风螺旋' }}</strong>
             <button aria-label="收起工具窗格" @click="rightOpen = false; cancelPick()"><UiIcon name="close" /></button></header>
           <ToolCatalog v-show="rightMode === 'tools' && panel === 'catalog'" :groups="toolGroups" @open="openTool" />
+          <CoordinateTool v-if="panel === 'coordinates'" ref="coordinateEditor" v-show="rightMode === 'tools'" :key="activeId" :project="project" :chart-id="currentChartId" :actions="coordinateActions" :active="rightOpen && rightMode === 'tools'" :busy="busy" @back="panel = 'catalog'" />
           <DepartureTP v-if="panel === 'departure-tp'" v-show="rightMode === 'tools'" :key="activeId + (tpEdit?.pointId || 'new')" :editing="tpEdit" :project="project" :chart-id="currentChartId" :adopt="adoptTP" :busy="busy"
             @busy="busy = $event" @preview="tpPreview = $event" @locate="locateTP" @back="panel = 'catalog'" />
           <section v-show="rightMode === 'tools' && panel === 'wind'" class="wind-workspace" aria-label="风螺旋工具">
