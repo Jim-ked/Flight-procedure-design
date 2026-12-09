@@ -1,11 +1,28 @@
-from fpd.methods.navaid_tolerance import NavaidToleranceInputError, vor_angular_tolerance
+from fpd.methods.navaid_tolerance import (
+    NavaidToleranceInputError,
+    dme_distance_tolerance,
+    vor_angular_tolerance,
+)
 from fpd.model.base import find_by_id
 from fpd.model.data import ChartPointInput
 from fpd.model.map import MapVorTolerance
-from fpd.model.navaid_tolerance import VorAngularConstruction, VorAngularInput, VorAngularPreview
+from fpd.model.navaid_tolerance import (
+    DmeDistanceCalculation,
+    DmeDistanceInput,
+    VorAngularConstruction,
+    VorAngularInput,
+    VorAngularPreview,
+)
 from fpd.model.project import Project
 from fpd.projects.references import position_label, resolve_position
 from fpd.spatial.project_projection import ProjectProjection
+
+
+def calculate_dme_distance(project: Project, inputs: DmeDistanceInput) -> DmeDistanceCalculation:
+    station = find_by_id(project.datasets.navaids, inputs.station.id)
+    if station.facility_type not in ("DME", "VOR/DME"):
+        raise NavaidToleranceInputError("本方法只接受 DME 或 VOR/DME 导航台")
+    return DmeDistanceCalculation(inputs=inputs, result=dme_distance_tolerance(inputs.slant_range_m))
 
 
 def preview_vor_angular(project: Project, inputs: VorAngularInput) -> VorAngularPreview:

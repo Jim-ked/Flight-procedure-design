@@ -240,3 +240,9 @@ radius_m = 1000 × TAS_kmh / (20 × π × rate)
 新增基础用点属性为空；TP 采用时角色为 `TP`，其他属性不推定。显示名称由所引用对象及工具条件派生，不生成强制业务名称。批量选入及批量编辑在整批引用有效后应用，失败不留下半批修改；TP 计算失败保留旧结果。编辑先更新内存，显式保存才落盘，打开文件不重算。程序点序直接引用本图用点；删除仍有引用的用点会返回实际使用程序。
 
 `model/procedure.py` 定义航图用点及返回结构，`execution/chart_points.py` 处理选入、批量编辑、采用与更新，`api/chart_points.py` 只接 HTTP。TP 算法仍由既有方法与执行函数负责，没有另建结果注册器、通用配置或数据库。
+
+## DME 距离容差（后端数值）
+
+`POST /api/navaid-tolerances/dme-distance/calculate` 接受 `station: {kind: "navaid", id: "…"}` 与正数 `slant_range_m`（米），只允许 DME、VOR/DME 引用。返回原输入与 `result.tolerance_m`，单侧容差按 `460 + 0.0125 × slant_range_m` 计算，不经显示舍入。10 NM 输入为 18520 m，返回 ±691.5 m。
+
+该动作登记在既有“导航设施定位容差”任务中，输出数值，不产生工程对象或图层。它不读取目标 XY 或高度，也不将格网距离解释为斜距；面板、斜距改正和容差几何后续接入。依据和接口边界见[导航设施定位容差](../docs/software/navaid-tolerance.md#dme-距离容差数值计算)。

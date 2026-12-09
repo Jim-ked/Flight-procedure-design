@@ -108,3 +108,5 @@ VOR 单台角容差使用 `codex/vor-angular-tolerance`，依赖 `codex/project-
 VOR 角容差界面使用 `codex/vor-tolerance-panel`，依赖 `codex/vor-angular-tolerance`；复用既有停靠窗格、位置选择和预览生命周期，接入明确槽位的图表取点及三条临时边界线，不新增持久化或专业计算。
 
 VOR 角容差构造保存使用 `codex/vor-construction-save`，依赖 `codex/vor-tolerance-panel`；接通直接生成、原位更新、删除、工程／航图归属、TP 联动及保存重开。名称由台站与目标派生，同图程序共用，不增加新管理层或旧兼容。
+
+DME 距离容差使用 `codex/dme-distance-tolerance`，依赖 `codex/vor-construction-save`；首步只接显式斜距、设施引用与规章距离容差的无写入计算，不使用图面平距，不扩展容差弧或前端。

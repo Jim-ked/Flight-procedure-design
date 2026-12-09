@@ -2,11 +2,16 @@ from math import cos, hypot, radians, sin
 
 from fpd.model.geometry import Line
 from fpd.model.map import XY
-from fpd.model.navaid_tolerance import VorAngularResult
+from fpd.model.navaid_tolerance import DmeDistanceResult, VorAngularResult
 
 
 class NavaidToleranceInputError(ValueError):
     pass
+
+
+def dme_distance_tolerance(slant_range_m: float) -> DmeDistanceResult:
+    # 直接使用规章米制常量，不把 0.25 NM 转换为 463 m。
+    return DmeDistanceResult(tolerance_m=460 + 0.0125 * slant_range_m)
 
 
 def vor_angular_tolerance(
