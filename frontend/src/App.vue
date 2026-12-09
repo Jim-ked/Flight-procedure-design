@@ -64,6 +64,7 @@ async function adoptTP(inputs, pointId) {
   project.value.charts = data.charts
   project.value.nominal_turns = data.nominal_turns
   project.value.wind_spirals = data.wind_spirals
+  project.value.vor_tolerances = data.vor_tolerances
   scene.value = await request('/map')
   if (currentChartId.value === id) {
     chartRows.value = await request(`/charts/${id}/points`)
@@ -90,6 +91,7 @@ const visibleTP = computed(() => rightOpen.value && rightMode.value === 'tools' 
 const turnEditor = ref(null), spiralEditor = ref(null)
 const coordinateEditor = ref(null)
 const toleranceEditor = ref(null)
+const vorObjectId = ref(null), vorDraft = ref(false)
 const coordinateActions = computed(() => toolGroups.value.flatMap(g => g.tools).find(t => t.id === 'coordinates')?.actions || [])
 const drafts = reactive({ nominal: false, spiral: false })
 const tasks = reactive({ nominal: { id: 'new:project', procedureId: null }, spiral: { id: 'new:project', procedureId: null } })
@@ -124,7 +126,7 @@ const editor = computed(() => {
 })
 const previewContext = computed(() => {
   if (!editor.value) return null
-  if (panel.value === 'navaid-tolerance') return { kind: 'vor', view: activeId.value, project: project.value.id, inputs: editor.value.inputs }
+  if (panel.value === 'navaid-tolerance') return { kind: 'vor', task: vorObjectId.value, view: activeId.value, project: project.value.id, inputs: editor.value.inputs }
   return panel.value === 'wind' ? {
     kind: windAction.value, task: tasks[windAction.value].id, view: activeId.value,
     project: project.value.id, inputs: editor.value.inputs,
@@ -154,7 +156,7 @@ const taskOwner = computed(() => {
   const id = tasks[windAction.value]?.procedureId
   return id ? procedure(id).name : '工程构造'
 })
-const unapplied = computed(() => drafts.nominal || drafts.spiral || legDraft.value)
+const unapplied = computed(() => drafts.nominal || drafts.spiral || legDraft.value || vorDraft.value)
 const status = computed(() => (dirty.value ? '未保存' : savedState.value) + (unapplied.value ? ' · 参数未应用' : ''))
 const methods = {
   nominal: { collection: 'nominal_turns', geometry: 'nominal_tracks', response: 'map_track' },
@@ -200,6 +202,7 @@ async function load() {
 }
 async function activateProject({ project: data, scene: geometry, unsaved = false }) {
   cancelPick()
+  vorObjectId.value = null; vorDraft.value = false
   scene.value = null
   await nextTick()
   activeId.value = 'project'; openViews.value = ['project']
@@ -218,6 +221,7 @@ async function activateProject({ project: data, scene: geometry, unsaved = false
 }
 function openView(id) {
   if (activeId.value === id) return
+  vorObjectId.value = null
   rememberCamera()
   cancelPick()
   prepareView(id)
@@ -307,6 +311,7 @@ function selectOnMap(selection) {
   if (selection.dataset === 'chart_points') { mapSelection.value = selection; if (!editor.value?.selectOnMap(selection)) openChartPoints(); return }
   if (legPicking.value) { legEditor.value.selectOnMap(selection); return }
   if (picking.value) { selectRecord(selection.dataset, selection.id); return }
+  if (selection.dataset === 'vor_tolerances') { openObject('vor', selection.id); return }
   const kind = Object.keys(methods).find(key => methods[key].collection === selection.dataset)
   if (kind) { openObject(kind, selection.id); return }
   const owner = selection.procedureId ?? procedureId.value
@@ -353,6 +358,13 @@ function openTool(id = 'wind_spiral') {
   else panel.value = 'wind'
 }
 function openObject(kind, id) {
+  if (kind === 'vor') {
+    const object = project.value.vor_tolerances.find(item => item.id === id)
+    if (object.chart_id !== currentChartId.value) openView(object.chart_id || 'project')
+    cancelPick(); vorObjectId.value = id; panel.value = 'navaid-tolerance'; rightMode.value = 'tools'; rightOpen.value = true
+    mapSelection.value = { dataset: 'vor_tolerances', id }
+    return
+  }
   const object = project.value[methods[kind].collection].find(item => item.id === id)
   openView(object.procedure_id ?? 'project')
   cancelPick()
@@ -369,6 +381,19 @@ function applyDesign(kind, state) {
   scene.value[method.geometry] = [...scene.value[method.geometry].filter(item => item.id !== state.object.id), state[method.response]]
   markDirty()
   openObject(kind, state.object.id)
+}
+function applyVor(state) {
+  const records = project.value.vor_tolerances
+  const index = records.findIndex(item => item.id === state.object.id)
+  if (index < 0) records.push(state.object)
+  else records[index] = state.object
+  scene.value.vor_tolerances = [...scene.value.vor_tolerances.filter(item => item.id !== state.object.id), state.map_construction]
+  markDirty(); openObject('vor', state.object.id)
+}
+function removeVor(id) {
+  project.value.vor_tolerances = project.value.vor_tolerances.filter(item => item.id !== id)
+  scene.value.vor_tolerances = scene.value.vor_tolerances.filter(item => item.id !== id)
+  vorObjectId.value = null; mapSelection.value = null; markDirty()
 }
 function removeDesign(kind, id) {
   const method = methods[kind]
@@ -411,6 +436,10 @@ function applyCatalog({ action, target, result }) {
     }
     project.value.procedures = project.value.procedures.filter(p => !removed.has(p.id))
     project.value.charts = project.value.charts.filter(c => !removed.has(c.id))
+    if (target.kind === 'chart') {
+      project.value.vor_tolerances = project.value.vor_tolerances.filter(item => item.chart_id !== target.id)
+      scene.value.vor_tolerances = scene.value.vor_tolerances.filter(item => item.chart_id !== target.id)
+    }
     scene.value.leg_tracks = scene.value.leg_tracks.filter(t => !removed.has(t.chart_id))
     for (const id of removed) { delete project.value.map_views[id];  }
     mapSelection.value = null
@@ -522,8 +551,9 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
             <button aria-label="收起工具窗格" @click="rightOpen = false; cancelPick()"><UiIcon name="close" /></button></header>
           <ToolCatalog v-show="rightMode === 'tools' && panel === 'catalog'" :groups="toolGroups" @open="openTool" />
           <CoordinateTool v-if="panel === 'coordinates'" ref="coordinateEditor" v-show="rightMode === 'tools'" :key="activeId" :project="project" :chart-id="currentChartId" :actions="coordinateActions" :active="rightOpen && rightMode === 'tools'" :busy="busy" @back="panel = 'catalog'" />
-          <NavaidTolerance v-if="panel === 'navaid-tolerance'" ref="toleranceEditor" v-show="rightMode === 'tools'" :key="activeId" :project="project" :chart-id="currentChartId" :active="rightOpen && rightMode === 'tools'" :busy="busy"
-            :preview-result="drawingPreview?.kind === 'vor' ? drawingPreview.result : null" :pending="previewPending" :error="previewError" @preview="previewDrawing" @locate="locateDrawingPreview" @back="panel = 'catalog'" />
+          <NavaidTolerance v-if="panel === 'navaid-tolerance'" ref="toleranceEditor" v-show="rightMode === 'tools'" :key="activeId + ':' + (vorObjectId || 'new')" :project="project" :chart-id="currentChartId" :active="rightOpen && rightMode === 'tools'" :busy="busy"
+            :object="project.vor_tolerances.find(item => item.id === vorObjectId)" :preview-result="drawingPreview?.kind === 'vor' ? drawingPreview.result : null" :pending="previewPending" :error="previewError"
+            @preview="previewDrawing" @locate="locateDrawingPreview" @back="panel = 'catalog'" @new="vorObjectId = null" @busy="busy = $event" @applied="applyVor" @removed="removeVor" @draft-change="vorDraft = $event" />
           <DepartureTP v-if="panel === 'departure-tp'" v-show="rightMode === 'tools'" :key="activeId + (tpEdit?.pointId || 'new')" :editing="tpEdit" :project="project" :chart-id="currentChartId" :adopt="adoptTP" :busy="busy"
             @busy="busy = $event" @preview="tpPreview = $event" @locate="locateTP" @back="panel = 'catalog'" />
           <section v-show="rightMode === 'tools' && panel === 'wind'" class="wind-workspace" aria-label="风螺旋工具">

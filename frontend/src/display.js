@@ -48,3 +48,7 @@ export function legLabel(project, leg) {
   if (leg.name) return leg.name
   return leg.definition ? `${positionLabel(project, leg.definition.start)} → ${positionLabel(project, leg.definition.end)}` : '未定义航段'
 }
+
+export function vorLabel(project, object) {
+  return `${positionLabel(project, object.inputs.station)} → ${positionLabel(project, object.inputs.target)}`
+}

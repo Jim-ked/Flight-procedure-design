@@ -8,6 +8,7 @@ from fpd.execution.chart_points import (
     point_state,
     remove_point,
 )
+from fpd.execution.navaid_tolerance import vor_label
 from fpd.execution.workspace import ObjectInUseError, Workspace
 from fpd.model.base import Model
 from fpd.model.data import ChartSourceRef
@@ -47,9 +48,10 @@ def create_chart_point_router(workspace: Workspace) -> APIRouter:
     async def remove(chart_id: str, point_id: str) -> None:
         users = [p.name for p in workspace.project.procedures if p.chart_id == chart_id
                  and any(item.chart_point_id == point_id for item in p.point_sequence)]
-        users.extend(obj.inputs.name for obj in point_users(workspace.project, chart_id, point_id))
+        users.extend(vor_label(workspace.project, obj) if obj.method_id == "tolerance.vor_angular" else obj.inputs.name
+                     for obj in point_users(workspace.project, chart_id, point_id))
         if users:
-            raise ObjectInUseError(f"用点仍被程序或构造引用：{'、'.join(users)}；请先移除点序引用")
+            raise ObjectInUseError(f"用点仍被程序或构造引用：{'、'.join(users)}；请先移除相关引用")
         remove_point(workspace.chart(chart_id), point_id)
 
     @router.post("/departure-tps", status_code=201, operation_id="position.departure_tp.create")

@@ -1,4 +1,5 @@
 from fpd.execution.key_positions import preview_departure_tp
+from fpd.execution.navaid_tolerance import calculate_vor_construction
 from fpd.execution.nominal import calculate_nominal
 from fpd.execution.wind_spiral import calculate_spiral
 from fpd.model.base import find_by_id, new_id
@@ -83,18 +84,23 @@ def apply_departure_tp(
         candidate = project.model_copy(deep=True)
         candidate_chart = find_by_id(candidate.charts, chart.id)
         candidate_chart.departure_tps[chart.departure_tps.index(previous)] = tp
-        turns, spirals = [], []
+        turns, spirals, tolerances = [], [], []
         for obj in point_users(project, chart.id, point.id):
             if obj.method_id == "turn.nominal":
                 updated = calculate_nominal(candidate, obj.id, obj.inputs)
                 turns.append(updated)
-            else:
+            elif obj.method_id == "wind_spiral.single":
                 updated = calculate_spiral(candidate, obj.id, obj.inputs)
                 spirals.append(updated)
-            updated.procedure_id = obj.procedure_id
-        # TP 与引用它的两类已实现构造全部计算成功后一起替换。
+            else:
+                updated = calculate_vor_construction(candidate, obj.id, obj.inputs, obj.chart_id)
+                tolerances.append(updated)
+            if obj.method_id != "tolerance.vor_angular":
+                updated.procedure_id = obj.procedure_id
+        # TP 与引用它的构造全部计算成功后一起替换。
         chart.departure_tps[chart.departure_tps.index(previous)] = tp
-        for collection, replacements in [(project.nominal_turns, turns), (project.wind_spirals, spirals)]:
+        for collection, replacements in [(project.nominal_turns, turns), (project.wind_spirals, spirals),
+                                         (project.vor_tolerances, tolerances)]:
             for updated in replacements:
                 collection[collection.index(find_by_id(collection, updated.id))] = updated
     return point_state(project, chart, point)

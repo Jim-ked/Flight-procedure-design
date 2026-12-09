@@ -55,7 +55,7 @@
 
 预览与创建接收相同输入，返回 `result` 及 项目投影平面的 `map_track`/`map_spiral`，不返回已登记对象，不分配业务 ID 或写文件。显示 ID `preview:…` 仅用于临时覆盖层。正式创建不依赖预览，更新继续使用已有对象 ID；正式结果保存仍由“保存工程”触发。
 
-导航设施定位容差已增加 `POST /api/navaid-tolerances/vor-angular/preview`：读取 VOR/VOR-DME 导航台与目标位置，根据是否提供航迹引导取 ±5.2°/±4.5°，输出项目投影中的参考轴及两侧角边界。预览无写入；Vue 已接同栏参数、图表取点和临时边界，正式构造保存尚未接入。输入、边界长度含义与规则依据见[VOR 角容差说明](../docs/software/navaid-tolerance.md)。
+导航设施定位容差已增加 `POST /api/navaid-tolerances/vor-angular/preview`：读取 VOR/VOR-DME 导航台与目标位置，根据是否提供航迹引导取 ±5.2°/±4.5°，输出项目投影中的参考轴及两侧角边界。预览无写入；Vue 已接同栏参数、图表取点和正式构造的生成、更新、删除及保存；工程／航图归属见下述说明。输入、边界长度含义与规则依据见[VOR 角容差说明](../docs/software/navaid-tolerance.md)。
 
 ## 安装和运行
 
@@ -101,7 +101,7 @@ python -m venv .venv
 
 局部标称转弯与单风螺旋的位置槽支持 `{kind: "chart_point", chart_id, point_id}`，直接引用本图采用的基础位置或 TP。此引用只能用于所属航图内的程序构造；工程级构造仍使用基础位置。坐标计算也支持该引用，但只返回数值、不保存构造归属。直线航段尚未扩展此输入。
 
-更新 TP 时，先在候选状态中重新计算引用该点的上述两类构造，全部成功才一起替换，保留构造 ID、输入引用和程序归属；失败保留原 TP 与全部构造。被这些构造引用的用点不能删除，所属程序不能直接换图。保存与打开保留引用及结果，不重新计算，不向基础定位点库复制坐标。
+更新 TP 时，先在候选状态中重新计算引用该点的上述两类构造及引用该 TP 的 VOR 角容差，全部成功才一起替换，保留构造 ID、输入引用和程序归属；失败保留原 TP 与全部构造。被这些构造引用的用点不能删除，所属程序不能直接换图。保存与打开保留引用及结果，不重新计算，不向基础定位点库复制坐标。
 
 ## 代码入口
 
@@ -112,7 +112,7 @@ python -m venv .venv
 | `projects/storage.py` | 工程 JSON 读写 |
 | `projects/references.py` | 基础位置与跑道角色引用解析 |
 | `api/sequence.py` | 程序点序的追加、重排与移除 |
-| `projects/tool_points.py` | 两类构造的航图用点引用与归属检查 |
+| `projects/tool_points.py` | 已实现构造的航图用点引用与归属检查 |
 | `execution/workspace.py` | 一个工程的操作入口 |
 | `api/`、`app.py` | 请求类型、路由和服务组装 |
 | `spatial/project_projection.py` | 项目 CGCS2000 三度带投影转换 |

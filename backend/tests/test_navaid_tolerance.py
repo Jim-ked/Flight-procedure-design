@@ -80,3 +80,48 @@ def test_preview_rejects_wrong_facility_point_identity_and_missing_direction(wor
         assert client.post(URL, json={**inputs, "station": {"kind": "navaid", "id": "absent"}}).status_code == 404
         del inputs["provides_track_guidance"]
         assert client.post(URL, json=inputs).status_code == 422
+
+
+def test_construction_chart_ownership_update_save_reopen_and_delete(workspace):
+    add_station(workspace)
+    url = URL.removesuffix('/preview')
+    inputs = {"station": {"kind": "navaid", "id": "vor"},
+              "target": {"kind": "fix", "id": "fix"}, "provides_track_guidance": True}
+    with TestClient(create_app(workspace.project, workspace.file_path)) as client:
+        project_object = client.post(url, json=inputs).json()['object']
+        assert project_object['chart_id'] is None
+        chart_id = client.post('/api/charts', json={'name': '本图'}).json()['id']
+        other_id = client.post('/api/charts', json={'name': '另图'}).json()['id']
+        chart_url = f'/api/charts/{chart_id}'
+        point = client.post(chart_url + '/points/adopt', json={'position_refs': [inputs['target']]}).json()[0]['point']
+        inputs['target'] = {'kind': 'chart_point', 'chart_id': chart_id, 'point_id': point['id']}
+        assert client.post(url, json=inputs).status_code == 422
+        assert client.post(url + f'?chart_id={other_id}', json=inputs).status_code == 422
+        created = client.post(url + f'?chart_id={chart_id}', json=inputs).json()
+        object_id = created['object']['id']
+        assert created['object']['result'] == client.post(URL, json=inputs).json()['result']
+        assert not workspace.file_path.exists()
+        assert client.delete(chart_url + '/points/' + point['id']).status_code == 409
+        baseline = client.get('/api/project').json()
+        invalid = inputs | {'target': inputs['station']}
+        assert client.put(url + '/' + object_id, json=invalid).status_code == 422
+        assert client.get('/api/project').json() == baseline
+        updated = client.put(url + '/' + object_id, json=inputs | {'provides_track_guidance': False}).json()
+        assert updated['object']['id'] == object_id
+        assert updated['object']['chart_id'] == chart_id
+        assert updated['object']['result']['system_accuracy_deg'] == 4.5
+        assert updated['map_construction']['label'] == 'VOR · VOR/DME → 示例点'
+        client.put('/api/procedures/procedure/chart', json={'chart_id': chart_id})
+        assert client.delete('/api/procedures/procedure').status_code == 204
+        assert len(client.get('/api/project').json()['vor_tolerances']) == 2
+        scene = client.get('/api/map').json()
+        assert scene['vor_tolerances'][-1] == updated['map_construction']
+        client.post('/api/project/save', json={})
+        saved = client.get('/api/project').json()
+        assert client.delete(url + '/' + object_id).status_code == 204
+        assert client.post('/api/project/open', json={'path': str(workspace.file_path)}).json() == saved
+        assert client.get('/api/map').json() == scene
+        assert client.delete(chart_url).status_code == 204
+        assert [o['id'] for o in client.get('/api/project').json()['vor_tolerances']] == [project_object['id']]
+        assert client.delete(url + '/' + project_object['id']).status_code == 204
+        assert client.get('/api/map').json()['vor_tolerances'] == []

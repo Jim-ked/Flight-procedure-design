@@ -86,7 +86,8 @@ GROUPS = [
                 actions=[ToolAction(
                     method_id="tolerance.vor_angular", label="VOR 单台角容差",
                     output="construction", position_inputs=["station", "target"],
-                    operations={"preview": "tolerance.vor_angular.preview"},
+                    operations={name: f"tolerance.vor_angular.{name}"
+                                for name in ("preview", "create", "update", "remove")},
                 )],
             ),
             Tool(id="pbn_tolerance", label="PBN 定位容差", responsibility="calculation"),

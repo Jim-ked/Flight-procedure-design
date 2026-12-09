@@ -1,14 +1,13 @@
 from typing import Literal
 
-from fpd.model.base import Model
-from fpd.model.data import ToolPositionRef
+from fpd.model.base import Entity, Model
+from fpd.model.data import RecordRef, ToolPositionRef
 from fpd.model.geometry import Line
-from fpd.model.map import ProjectionFrame
+from fpd.model.map import MapVorTolerance, ProjectionFrame
 
 
-class NavaidRef(Model):
+class NavaidRef(RecordRef):
     kind: Literal["navaid"] = "navaid"
-    id: str
 
 
 class VorAngularInput(Model):
@@ -31,3 +30,13 @@ class VorAngularPreview(Model):
     inputs: VorAngularInput
     frame: ProjectionFrame
     result: VorAngularResult
+
+
+class VorAngularConstruction(VorAngularPreview, Entity):
+    method_id: Literal["tolerance.vor_angular"] = "tolerance.vor_angular"
+    chart_id: str | None = None
+
+
+class VorAngularState(Model):
+    object: VorAngularConstruction
+    map_construction: MapVorTolerance
