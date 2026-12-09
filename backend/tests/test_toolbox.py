@@ -137,6 +137,7 @@ def test_preview_does_not_replace_objects_or_save_and_matches_apply(workspace, k
         url = "/api/wind-spirals"
         inputs |= {
             "direction_point": {"kind": "fix", "id": "direction"},
+            "direction_mode": "start_edge",
             "wind_kt": 60,
             "offset_m": 0,
             "start_angle_deg": 0,

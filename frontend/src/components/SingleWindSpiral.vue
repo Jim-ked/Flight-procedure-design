@@ -18,7 +18,7 @@ const emptyDraft = () => ({ name: `风螺旋 ${props.project.wind_spirals.length
   bank_deg: null, wind_kt: null, turn_direction: 'left', offset_m: 0,
   start_angle_deg: 0, end_angle_deg: 180, start_add_drift: false, end_add_drift: false,
   output_options: { base_circle: false, start_edge: false, end_edge: false } })
-const { draft, changed, hasChanges, remember, reset: resetDraft, forget } = useObjectDrafts(() => props.objectId, object, emptyDraft)
+const { draft, changed, hasChanges, remember, reset: resetDraft, forget, initialize } = useObjectDrafts(() => props.objectId, object, emptyDraft)
 watch(hasChanges, value => emit('draft-change', value))
 watch(() => props.objectId, () => { error.value = ''; pickSlot.value = null })
 
@@ -56,7 +56,7 @@ async function submit() {
     remember(state.object.id, state.object.inputs)
     pickSlot.value = null
     emit('applied', state)
-    if (!existing) remember(draftKey, emptyDraft())
+    if (!existing) remember(draftKey, emptyDraft(), false)
   } catch (failure) { error.value = failure.message }
   finally { emit('busy', false) }
 }
@@ -77,7 +77,7 @@ function setParameters(values) {
   for (const key of ['ias_kt', 'altitude_m', 'isa_deviation_c', 'bank_deg', 'wind_kt']) if (key in values) draft.value[key] = values[key]
 }
 defineExpose({ selectOnMap, picking: pickSlot, cancelPick: () => { pickSlot.value = null },
-  inputs: draft, object, changed, setParameters, reset, remove, submit: () => formElement.value.requestSubmit() })
+  inputs: draft, object, changed, setParameters, initializeParameters: initialize, reset, remove, submit: () => formElement.value.requestSubmit() })
 </script>
 
 <template>

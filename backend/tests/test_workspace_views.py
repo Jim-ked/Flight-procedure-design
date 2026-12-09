@@ -35,6 +35,7 @@ def test_result_owner_survives_update_and_reload(workspace, kind):
     else:
         inputs |= {
             "direction_point": {"kind": "fix", "id": "second"},
+            "direction_mode": "start_edge",
             "wind_kt": 60,
             "offset_m": 0,
             "start_angle_deg": 0,

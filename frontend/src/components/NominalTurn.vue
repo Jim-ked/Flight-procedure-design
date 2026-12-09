@@ -15,7 +15,7 @@ const result = computed(() => props.previewResult || object.value?.result)
 const emptyDraft = () => ({ name: `标称转弯 ${props.project.nominal_turns.length + 1}`,
   start: null, turn_point: null, ias_kt: null, altitude_m: null, isa_deviation_c: null,
   bank_deg: null, turn_direction: 'left', end: { kind: 'turn_angle', angle_deg: null } })
-const { draft, changed, hasChanges, remember, reset: resetDraft, forget } = useObjectDrafts(() => props.objectId, object, emptyDraft)
+const { draft, changed, hasChanges, remember, reset: resetDraft, forget, initialize } = useObjectDrafts(() => props.objectId, object, emptyDraft)
 watch(hasChanges, value => emit('draft-change', value))
 watch(() => props.objectId, () => { error.value = ''; pickSlot.value = null })
 const slots = computed(() => ({ start: '起点', turn_point: '转弯点', ...(draft.value.end.kind === 'exit_point' ? { exit_point: '出口点' } : {}) }))
@@ -62,7 +62,7 @@ async function submit() {
     remember(state.object.id, state.object.inputs)
     pickSlot.value = null
     emit('applied', state)
-    if (!existing) remember(draftKey, emptyDraft())
+    if (!existing) remember(draftKey, emptyDraft(), false)
   } catch (failure) { error.value = failure.message }
   finally { emit('busy', false) }
 }
@@ -87,7 +87,7 @@ function setParameters(values) {
   for (const key of ['ias_kt', 'altitude_m', 'isa_deviation_c', 'bank_deg']) if (key in values) draft.value[key] = values[key]
 }
 defineExpose({ selectOnMap, picking: pickSlot, cancelPick: () => { pickSlot.value = null },
-  inputs: draft, object, changed, setParameters, reset, remove, submit: () => formElement.value.requestSubmit() })
+  inputs: draft, object, changed, setParameters, initializeParameters: initialize, reset, remove, submit: () => formElement.value.requestSubmit() })
 </script>
 
 <template>
