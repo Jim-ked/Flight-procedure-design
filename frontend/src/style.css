@@ -28,6 +28,7 @@ h2 { font-size: 13px; } h3,h4 { font-size: 12px; }
 .desktop-panes.left-closed > .splitpanes__splitter:nth-child(2),
 .desktop-panes.right-closed > .splitpanes__splitter:nth-last-child(2) { display: none; }
 .splitpanes__pane { min-width: 0; min-height: 0; background: #fff; overflow: hidden; }
+.map-table-panes.splitpanes--ready > .splitpanes__pane { transition: none; }
 .splitpanes--vertical>.splitpanes__splitter { width: 5px; background: #e5e9ef; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
 .splitpanes--horizontal>.splitpanes__splitter { height: 5px; background: #e5e9ef; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .splitpanes__splitter:hover { background: #bdd9f6; }
@@ -144,6 +145,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .nominal-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); flex-shrink: 0; }
 .danger-text { color: #a35642; }
 .nominal-actions .danger-text { margin-right: auto; }
+.drawing-actions { flex-wrap: wrap; gap: 5px; }
 .spiral-name-row { display: grid; grid-template-columns: minmax(0,1fr) 65px; gap: 8px; }
 .spiral-angles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
 .spiral-check { display: flex; align-items: center; gap: 5px; font-size: 11px; margin-top: 6px; }

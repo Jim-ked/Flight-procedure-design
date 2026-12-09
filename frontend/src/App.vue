@@ -4,6 +4,7 @@ import { Splitpanes, Pane } from 'splitpanes'
 import 'splitpanes/dist/splitpanes.css'
 import './attributeWorkspace.css'
 import { request } from './api'
+import { useDrawingPreview } from './useDrawingPreview'
 import { datasetNames } from './display'
 import { workspaceLayers, initializeLayers } from './workspaceLayers'
 import UiIcon from './components/UiIcon.vue'
@@ -109,6 +110,18 @@ const layers = computed(() => {
 const settings = computed(() => project.value?.map_views[activeId.value])
 const activeEditor = computed(() => windAction.value === 'nominal' ? turnEditor.value : spiralEditor.value)
 const editor = computed(() => rightOpen.value && rightMode.value === 'tools' && panel.value === 'wind' ? activeEditor.value : null)
+const previewContext = computed(() => editor.value ? {
+  kind: windAction.value, task: tasks[windAction.value].id, view: activeId.value,
+  project: project.value.id, inputs: editor.value.inputs,
+} : null)
+const { preview: drawingPreview, pending: previewPending, error: previewError,
+  calculate: previewDrawing, clear: clearDrawingPreview } = useDrawingPreview(previewContext)
+watch(busy, value => { if (value) clearDrawingPreview() })
+async function locateDrawingPreview() {
+  tableMaximized.value = false
+  await nextTick()
+  mapPanel.value.fitDrawingPreview()
+}
 const windParameter = ref(null)
 const toolParameters = computed(() => {
   const inputs = activeEditor.value?.inputs
@@ -452,7 +465,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
           <Splitpanes horizontal class="map-table-panes" :maximize-panes="false">
             <Pane :size="tableMaximized ? 0 : tableOpen ? 100 - tableSize : 100" :min-size="tableMaximized ? 0 : 20">
               <DesignMap ref="mapPanel" :scene="scene" :layers="layers" :settings="settings" :view-id="activeId"
-                :preview="visibleTP" :picking="picking" :selection="mapSelection" :focus-request="focusRequest" @select="selectOnMap" @pointerdown="activeArea = 'map'" />
+                :preview="visibleTP" :drawing-preview="drawingPreview" :picking="picking" :selection="mapSelection" :focus-request="focusRequest" @select="selectOnMap" @pointerdown="activeArea = 'map'" />
             </Pane>
             <Pane v-if="tableOpen && table" :size="tableMaximized ? 100 : tableSize" :min-size="20">
               <section class="table-pane" @focusin="activeArea = 'table'" @pointerdown="activeArea = 'table'">
@@ -492,13 +505,16 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
             <div class="wind-body">
               <TurnPerformance :inputs="toolParameters" :drawing-busy="busy" @edit="editParameter" />
               <label class="drawing-action">绘制内容<select :value="windAction" :disabled="busy" @change="switchAction($event.target.value)"><option value="nominal">标称航迹</option><option value="spiral">风螺旋</option></select></label>
-            <NominalTurn v-show="windAction === 'nominal'" ref="turnEditor" :project="project" :object-id="tasks.nominal.id" :procedure-id="tasks.nominal.procedureId" :busy="busy"
+            <NominalTurn v-show="windAction === 'nominal'" ref="turnEditor" :project="project" :object-id="tasks.nominal.id" :procedure-id="tasks.nominal.procedureId" :busy="busy" :preview-result="drawingPreview?.kind === 'nominal' ? drawingPreview.result : null"
               @busy="busy = $event" @applied="applyDesign('nominal', $event)" @removed="removeDesign('nominal', $event)" @draft-change="drafts.nominal = $event" />
-            <SingleWindSpiral v-show="windAction === 'spiral'" ref="spiralEditor" :project="project" :object-id="tasks.spiral.id" :procedure-id="tasks.spiral.procedureId" :busy="busy"
+            <SingleWindSpiral v-show="windAction === 'spiral'" ref="spiralEditor" :project="project" :object-id="tasks.spiral.id" :procedure-id="tasks.spiral.procedureId" :busy="busy" :preview-result="drawingPreview?.kind === 'spiral' ? drawingPreview.result : null"
               @busy="busy = $event" @applied="applyDesign('spiral', $event)" @removed="removeDesign('spiral', $event)" @draft-change="drafts.spiral = $event" />
+              <p v-if="previewError" class="error-message" role="alert">{{ previewError }}</p>
             </div>
-            <footer class="nominal-actions">
+            <footer class="nominal-actions drawing-actions">
               <button v-if="activeEditor?.object" class="danger-text" :disabled="busy" @click="activeEditor.remove()">删除</button>
+              <button :disabled="busy || previewPending" @click="previewDrawing">{{ previewPending ? '预览中…' : '预览' }}</button>
+              <button :disabled="!drawingPreview" @click="locateDrawingPreview">定位预览</button>
               <button :disabled="busy || !activeEditor?.changed" @click="activeEditor.reset()">还原</button>
               <button class="primary" :disabled="busy || (activeEditor?.object && !activeEditor.changed)" @click="activeEditor.submit()">{{ busy ? '处理中…' : activeEditor?.object ? '更新' : '生成' }}</button>
             </footer>

@@ -4,13 +4,14 @@ import { request } from '../api'
 import PositionPicker from './PositionPicker.vue'
 import { useObjectDrafts } from '../useObjectDrafts'
 
-const props = defineProps({ project: Object, objectId: String, busy: Boolean, procedureId: String })
+const props = defineProps({ project: Object, objectId: String, busy: Boolean, procedureId: String, previewResult: Object })
 const emit = defineEmits(['applied', 'removed', 'busy', 'draft-change'])
 const chartId = computed(() => props.procedureId ? props.project.procedures.find(p => p.id === props.procedureId).chart_id : null)
 const error = ref('')
 const formElement = ref(null)
 const pickSlot = ref(null)
 const object = computed(() => props.project.nominal_turns.find(item => item.id === props.objectId))
+const result = computed(() => props.previewResult || object.value?.result)
 const emptyDraft = () => ({ name: `标称转弯 ${props.project.nominal_turns.length + 1}`,
   start: null, turn_point: null, ias_kt: null, altitude_m: null, isa_deviation_c: null,
   bank_deg: null, turn_direction: 'left', end: { kind: 'turn_angle', angle_deg: null } })
@@ -91,7 +92,7 @@ defineExpose({ selectOnMap, picking: pickSlot, cancelPick: () => { pickSlot.valu
 
 <template>
   <section class="nominal-editor workspace-view" aria-label="航迹绘图设置">
-    <header class="nominal-heading"><h1>绘图设置</h1><span class="tag" :class="{ stale: changed }">{{ object ? changed ? '参数未应用' : '已生成' : '新建' }}</span></header>
+    <header class="nominal-heading"><h1>绘图设置</h1><span class="tag" :class="{ stale: changed }">{{ previewResult ? '预览 · 未应用' : object ? changed ? '参数未应用' : '已生成' : '新建' }}</span></header>
     <form ref="formElement" @submit.prevent="submit">
       <div class="nominal-inputs">
         <fieldset :disabled="busy">
@@ -108,10 +109,10 @@ defineExpose({ selectOnMap, picking: pickSlot, cancelPick: () => { pickSlot.valu
         </fieldset>
         <div v-if="error" class="error-message" role="alert">{{ error }}</div>
       </div>
-      <dl v-if="object" class="nominal-values" aria-label="转弯结果">
-        <div><dt>真空速 TAS</dt><dd>{{ object.result.performance.tas_kt.toFixed(2) }} kt</dd></div>
-        <div><dt>转弯半径</dt><dd>{{ object.result.performance.radius_m.toFixed(2) }} m</dd></div>
-        <div><dt>实际转角</dt><dd>{{ Math.abs(object.result.geometry.arc.sweep_deg).toFixed(2) }}°</dd></div>
+      <dl v-if="result" class="nominal-values" aria-label="转弯结果">
+        <div><dt>真空速 TAS</dt><dd>{{ result.performance.tas_kt.toFixed(2) }} kt</dd></div>
+        <div><dt>转弯半径</dt><dd>{{ result.performance.radius_m.toFixed(2) }} m</dd></div>
+        <div><dt>实际转角</dt><dd>{{ Math.abs(result.geometry.arc.sweep_deg).toFixed(2) }}°</dd></div>
       </dl>
 
     </form>

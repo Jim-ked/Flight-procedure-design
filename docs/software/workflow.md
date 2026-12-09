@@ -96,3 +96,5 @@ Git 提交记录保存开发过程；Release 面向用户说明可用功能与�
 程序点序重建使用 `codex/program-point-sequence`，依赖 `codex/chart-point-constraints`；删除旧用点/路径模型及接口、组件，直接引用本图用点并接通排序/移除。ZWTN 导入仅准备基础数据，不自动转换旧程序样板。
 
 航图用点接入工具使用 `codex/chart-point-tool-inputs`，依赖 `codex/program-point-sequence`；局部标称转弯与单风螺旋接受本图用点引用，明确槽位后由下拉框、表格或图面取点。TP 更新一并重算这两类已实现构造，全部成功才替换；不扩展直线输入或自动连续绘图。
+
+绘图工具预览使用 `codex/drawing-tool-preview`，依赖 `codex/chart-point-tool-inputs`；接通既有两类后端预览接口，在现有图面显示临时曲线和预览数值。预览不写入，参数/上下文变化时清除；取消图面恢复的尺寸动画以保证定位尺度，不扩展专业公式、连续绘图或保护区。
