@@ -75,7 +75,8 @@ GROUPS = [
                 status="partial",
                 actions=[ToolAction(
                     method_id="position.departure_tp", label="常规离场 TP", output="coordinates",
-                    operations={"preview": "position.departure_tp.preview"},
+                    operations={name: f"position.departure_tp.{name}"
+                                for name in ("preview", "create", "update")},
                     position_inputs=["der"],
                 )],
             ),

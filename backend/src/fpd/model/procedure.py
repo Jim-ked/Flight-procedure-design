@@ -1,10 +1,13 @@
 from typing import Annotated, Literal
 
-from pydantic import Field, JsonValue
+from pydantic import Field, JsonValue, model_validator
 
 from fpd.model.base import Entity, Model
-from fpd.model.data import PointUseRef, RunwayRef
+from fpd.model.coordinates import GeographicPoint
+from fpd.model.data import ChartPointRef, DepartureTPRef, PointUseRef, RunwayRef
+from fpd.model.key_positions import DepartureTP
 from fpd.model.leg import GeodesicLegDefinition
+from fpd.model.map import XY
 
 
 class AltitudeConstraint(Model):
@@ -28,6 +31,21 @@ class PointUseProperties(Model):
 class PointUse(PointUseProperties, Entity):
     position_ref: PointUseRef
     published: dict[str, JsonValue] = Field(default_factory=dict)
+
+
+class ChartPointProperties(PointUseProperties):
+    role: str = ""
+
+
+class ChartPoint(ChartPointProperties, Entity):
+    position_ref: ChartPointRef
+
+
+class ChartPointState(Model):
+    point: ChartPoint
+    label: str
+    position: GeographicPoint
+    xy: XY
 
 
 class UseAnchor(Model):
@@ -83,3 +101,19 @@ class Chart(Entity):
     name: str
     number: str = ""
     legs: list[FlightLeg] = Field(default_factory=list)
+    points: list[ChartPoint] = Field(default_factory=list)
+    departure_tps: list[DepartureTP] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def valid_points(self) -> "Chart":
+        if len({point.id for point in self.points}) != len(self.points):
+            raise ValueError("同一航图内的用点 ID 不能重复")
+        refs = [point.position_ref for point in self.points]
+        if any(ref in refs[:index] for index, ref in enumerate(refs)):
+            raise ValueError("同一航图内的同一位置只能有一份用点属性")
+        tp_ids = {tp.id for tp in self.departure_tps}
+        if len(tp_ids) != len(self.departure_tps):
+            raise ValueError("同一航图内的 TP 结果 ID 不能重复")
+        if {ref.object_id for ref in refs if isinstance(ref, DepartureTPRef)} != tp_ids:
+            raise ValueError("TP 结果必须与本图用点对应")
+        return self

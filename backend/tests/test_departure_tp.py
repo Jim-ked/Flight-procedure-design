@@ -101,3 +101,53 @@ def test_invalid_conditions_do_not_substitute_or_mutate_data(tp_workspace):
         assert response.status_code == 422
         assert "DER 缺少标高" in response.json()["detail"]
         assert client.get("/api/project").json() == before
+
+
+def test_chart_adopts_and_updates_tp_without_copying_to_base_points(tp_workspace):
+    with TestClient(create_app(tp_workspace.project, tp_workspace.file_path)) as client:
+        before = client.get("/api/project").json()
+        chart = client.post("/api/charts", json={"name": "试验离场图"}).json()
+        url = f"/api/charts/{chart['id']}"
+        preview = client.post(URL, json=INPUT).json()
+        response = client.post(url + "/departure-tps", json=INPUT)
+        assert response.status_code == 201
+        adopted = response.json()
+        point = adopted["point"]
+        assert point["role"] == "TP" and point["position_ref"]["kind"] == "departure_tp"
+        assert adopted["position"] == preview["position"] and adopted["xy"] == preview["xy"]
+        client.patch(url + "/points", json={"point_ids": [point["id"]],
+                                            "changes": {"annotation": "本图共用", "passing": "fly_over"}})
+        endpoint = url + "/departure-tps/" + point["id"]
+        changed = client.put(endpoint, json=INPUT | {"pdg_percent": 5}).json()
+        assert changed["point"]["id"] == point["id"]
+        assert changed["point"]["position_ref"] == point["position_ref"]
+        assert changed["point"]["annotation"] == "本图共用"
+        assert changed["point"]["passing"] == "fly_over"
+        assert changed["position"]["longitude_deg"] < adopted["position"]["longitude_deg"]
+        state = client.get("/api/project").json()
+        assert state["datasets"] == before["datasets"]
+        assert state["procedures"] == before["procedures"]
+        saved = state["charts"][0]["departure_tps"]
+        assert len(saved) == 1 and saved[0]["distance_m"] == pytest.approx(2300)
+        assert not tp_workspace.file_path.exists()
+        assert client.put(endpoint, json=INPUT | {"turn_altitude_m": 1000}).status_code == 422
+        assert client.post(url + "/departure-tps", json=INPUT | {"position": preview["position"]}).status_code == 422
+        other = client.post("/api/charts", json={"name": "另一张图"}).json()
+        other_url = f"/api/charts/{other['id']}"
+        assert client.put(other_url + "/departure-tps/" + point["id"], json=INPUT).status_code == 404
+        assert client.get(url + "/points").json() == [changed]
+        assert client.get("/api/project").json()["charts"][0] == state["charts"][0]
+        base = client.post(other_url + "/points/adopt", json={
+            "position_refs": [{"kind": "fix", "id": "fix"}],
+        }).json()[0]["point"]
+        assert client.put(other_url + "/departure-tps/" + base["id"], json=INPUT).status_code == 422
+        assert client.post("/api/project/save", json={}).status_code == 200
+        restored = client.post("/api/project/open", json={"path": str(tp_workspace.file_path)}).json()
+        assert restored["charts"][0]["departure_tps"] == saved
+        assert client.get(url + "/points").json() == [changed]
+        broken = client.get("/api/project").json()
+        broken["charts"][0]["departure_tps"] = []
+        assert client.post("/api/project/load", json=broken).status_code == 422
+        assert client.delete(url + "/points/" + point["id"]).status_code == 204
+        assert client.get("/api/project").json()["charts"][0]["departure_tps"] == []
+        assert client.get(other_url + "/points").json()[0]["point"] == base

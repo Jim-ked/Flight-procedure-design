@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from fpd.api.catalog import create_catalog_router
+from fpd.api.chart_points import create_chart_point_router
 from fpd.api.coordinates import create_coordinate_router
 from fpd.api.key_positions import create_key_position_router
 from fpd.api.legs import create_leg_router
@@ -13,6 +14,7 @@ from fpd.api.project_files import create_project_file_router
 from fpd.api.routes import create_router
 from fpd.api.toolbox import create_toolbox_router
 from fpd.api.wind_spiral import create_spiral_router
+from fpd.execution.chart_points import ChartPointError
 from fpd.execution.workspace import ObjectInUseError, ProjectStateError, Workspace
 from fpd.methods.key_positions import KeyPositionInputError
 from fpd.methods.nominal import NominalInputError
@@ -30,6 +32,7 @@ def create_app(project: Project | None = None, file_path: Path | None = None) ->
     workspace = Workspace(project, file_path)
     app.include_router(create_router(workspace))
     app.include_router(create_catalog_router(workspace))
+    app.include_router(create_chart_point_router(workspace))
     app.include_router(create_leg_router(workspace))
     app.include_router(create_project_file_router(workspace))
     app.include_router(create_nominal_router(workspace))
@@ -53,6 +56,7 @@ def create_app(project: Project | None = None, file_path: Path | None = None) ->
         return JSONResponse(status_code=404, content={"detail": str(error)})
 
     @app.exception_handler(KeyPositionInputError)
+    @app.exception_handler(ChartPointError)
     @app.exception_handler(InvalidLegEdit)
     @app.exception_handler(InvalidPathEdit)
     @app.exception_handler(ResultReferenceError)
@@ -60,7 +64,10 @@ def create_app(project: Project | None = None, file_path: Path | None = None) ->
     @app.exception_handler(SpiralInputError)
     async def invalid_edit(
         request: Request,
-        error: KeyPositionInputError | InvalidLegEdit | InvalidPathEdit | ResultReferenceError | NominalInputError | SpiralInputError,
+        error: (
+            ChartPointError | KeyPositionInputError | InvalidLegEdit | InvalidPathEdit
+            | ResultReferenceError | NominalInputError | SpiralInputError
+        ),
     ) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": str(error)})
 
