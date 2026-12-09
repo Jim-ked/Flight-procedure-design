@@ -6,6 +6,7 @@ import { useObjectDrafts } from '../useObjectDrafts'
 
 const props = defineProps({ project: Object, objectId: String, busy: Boolean, procedureId: String })
 const emit = defineEmits(['applied', 'removed', 'busy', 'draft-change'])
+const chartId = computed(() => props.procedureId ? props.project.procedures.find(p => p.id === props.procedureId).chart_id : null)
 const error = ref('')
 const formElement = ref(null)
 const pickSlot = ref(null)
@@ -24,8 +25,8 @@ function setPosition(slot, value) {
 }
 function selectOnMap(selection) {
   if (!pickSlot.value) return false
-  if (selection.reference?.kind === 'result') {
-    error.value = '此工具请选择基础位置。'
+  if (selection.reference?.kind === 'chart_point' && selection.reference.chart_id !== chartId.value) {
+    error.value = '请选择当前程序所属航图的用点。'
     return true
   }
   if (selection.reference) {
@@ -99,7 +100,7 @@ defineExpose({ selectOnMap, picking: pickSlot, cancelPick: () => { pickSlot.valu
             <label>转向<select v-model="draft.turn_direction"><option value="left">左转</option><option value="right">右转</option></select></label>
             <label>终止方式<select :value="draft.end.kind" @change="changeEnd"><option value="turn_angle">指定转角</option><option value="exit_point">连接出口点</option></select></label>
           </div>
-          <PositionPicker v-for="(name, slot) in slots" :key="slot" :label="name" :project="project" :picking="pickSlot === slot"
+          <PositionPicker v-for="(name, slot) in slots" :key="slot" :label="name" :project="project" :chart-id="chartId" :picking="pickSlot === slot"
             :model-value="slot === 'exit_point' ? draft.end.exit_point : draft[slot]" @update:model-value="setPosition(slot, $event)"
             @pick="pickSlot = pickSlot === slot ? null : slot" />
           <div v-if="pickSlot" class="pick-status" role="status">选取{{ slots[pickSlot] }}<button type="button" @click="pickSlot = null">取消</button></div>

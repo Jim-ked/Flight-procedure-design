@@ -31,7 +31,7 @@ function pointMarkers(feature, stroke, color) {
   const white = new Fill({ color: '#ffffff' })
   const circle = radius => new Circle({ radius, fill: white, stroke, declutterMode: 'none' })
   const dataset = feature.get('dataset')
-  if (dataset === 'chart_points' && ['fix', 'departure_tp'].includes(feature.get('reference').kind)) {
+  if (dataset === 'chart_points' && ['fix', 'departure_tp'].includes(feature.get('positionKind'))) {
     const passing = feature.get('passing'), reporting = feature.get('reporting')
     if (!reporting) return [circle(3)]
     const fill = reporting === 'compulsory' ? new Fill({ color }) : white
@@ -76,7 +76,7 @@ function rebuild() {
         geometry = new MultiLineString([item.coordinates, ...lines])
       } else geometry = new Point(item.xy)
       return new Feature({ geometry, mainGeometry, auxGeometry, id: item.id, label: item.label,
-        passing: item.passing, reporting: item.reporting, annotation: item.annotation,
+        positionKind: item.positionKind, passing: item.passing, reporting: item.reporting, annotation: item.annotation,
         reference: item.reference, chartId: definition.chartId, procedureId: item.procedureId ?? definition.procedureId, dataset: definition.dataset, layerId: definition.id })
     })
     const layer = new VectorLayer({ source: new VectorSource({ features, wrapX: false }), declutter: true,

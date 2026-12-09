@@ -1,4 +1,6 @@
 from fpd.execution.key_positions import preview_departure_tp
+from fpd.execution.nominal import calculate_nominal
+from fpd.execution.wind_spiral import calculate_spiral
 from fpd.model.base import find_by_id, new_id
 from fpd.model.coordinates import GeographicPoint
 from fpd.model.data import ChartSourceRef, DepartureTPRef
@@ -6,6 +8,7 @@ from fpd.model.key_positions import DepartureTP, DepartureTPInput
 from fpd.model.procedure import Chart, ChartPoint, ChartPointProperties, ChartPointState
 from fpd.model.project import Project
 from fpd.projects.references import position_label, resolve_position
+from fpd.projects.tool_points import point_users
 from fpd.spatial.local_frame import LocalFrame
 
 
@@ -77,7 +80,23 @@ def apply_departure_tp(
         chart.points.append(point)
     else:
         previous = find_by_id(chart.departure_tps, object_id)
+        candidate = project.model_copy(deep=True)
+        candidate_chart = find_by_id(candidate.charts, chart.id)
+        candidate_chart.departure_tps[chart.departure_tps.index(previous)] = tp
+        turns, spirals = [], []
+        for obj in point_users(project, chart.id, point.id):
+            if obj.method_id == "turn.nominal":
+                updated = calculate_nominal(candidate, obj.id, obj.inputs)
+                turns.append(updated)
+            else:
+                updated = calculate_spiral(candidate, obj.id, obj.inputs)
+                spirals.append(updated)
+            updated.procedure_id = obj.procedure_id
+        # TP 与引用它的两类已实现构造全部计算成功后一起替换。
         chart.departure_tps[chart.departure_tps.index(previous)] = tp
+        for collection, replacements in [(project.nominal_turns, turns), (project.wind_spirals, spirals)]:
+            for updated in replacements:
+                collection[collection.index(find_by_id(collection, updated.id))] = updated
     return point_state(project, chart, point)
 
 

@@ -22,6 +22,13 @@ export function altitudeText(altitude) {
 
 export function positionLabel(project, reference) {
   switch (reference.kind) {
+    case 'chart_point': {
+      const chart = project.charts.find(c => c.id === reference.chart_id)
+      const point = chart.points.find(p => p.id === reference.point_id)
+      if (point.position_ref.kind !== 'departure_tp') return positionLabel(project, point.position_ref)
+      const tp = chart.departure_tps.find(t => t.id === point.position_ref.object_id)
+      return `TP · ${positionLabel(project, tp.inputs.der)} · ${tp.inputs.turn_altitude_m} m`
+    }
     case 'airport': return `${project.airport.icao} ARP`
     case 'fix': return project.datasets.fixes.find(row => row.id === reference.id).label
     case 'obstacle': return project.datasets.obstacles.find(row => row.id === reference.id).ident

@@ -55,7 +55,11 @@ async function adoptTP(inputs, pointId) {
   const id = currentChartId.value
   const state = await request(`/charts/${id}/departure-tps` + (pointId ? `/${pointId}` : ''), pointId ? 'PUT' : 'POST', inputs)
   markDirty()
-  project.value.charts = (await request('/project')).charts
+  const data = await request('/project')
+  project.value.charts = data.charts
+  project.value.nominal_turns = data.nominal_turns
+  project.value.wind_spirals = data.wind_spirals
+  scene.value = await request('/map')
   if (currentChartId.value === id) {
     chartRows.value = await request(`/charts/${id}/points`)
     openChartPoints()
@@ -69,6 +73,10 @@ function editTP(pointId) {
   const point = chart.points.find(p => p.id === pointId)
   tpEdit.value = { pointId, result: chart.departure_tps.find(tp => tp.id === point.position_ref.object_id) }
   cancelPick(); panel.value = 'departure-tp'; rightMode.value = 'tools'; rightOpen.value = true
+}
+function selectChartPoints(ids) {
+  mapSelection.value = { dataset: 'chart_points', ids }
+  if (ids.length === 1) editor.value?.selectOnMap({ reference: { kind: 'chart_point', chart_id: currentChartId.value, point_id: ids[0] } })
 }
 function openChartPoints() {
   openTable({ id: 'chart-points', kind: 'chart-points', name: '本图用点' })
@@ -95,7 +103,7 @@ const viewName = id => id === 'project' ? '工程总览' : (project.value.charts
 const layers = computed(() => {
   if (!project.value || !scene.value) return []
   const items = workspaceLayers(project.value, scene.value, activeId.value === 'project' ? null : activeId.value)
-  if (currentChartId.value) items.unshift({ id: 'chart_points', dataset: 'chart_points', name: '本图用点', group: '航图绘图', chartId: currentChartId.value, visible: true, color: '#146bc2', items: chartRows.value.map(r => ({ ...r.point, label: r.label, xy: r.xy, reference: r.point.position_ref })) })
+  if (currentChartId.value) items.unshift({ id: 'chart_points', dataset: 'chart_points', name: '本图用点', group: '航图绘图', chartId: currentChartId.value, visible: true, color: '#146bc2', items: chartRows.value.map(r => ({ ...r.point, label: r.label, xy: r.xy, positionKind: r.point.position_ref.kind, reference: { kind: 'chart_point', chart_id: currentChartId.value, point_id: r.point.id } })) })
   return items
 })
 const settings = computed(() => project.value?.map_views[activeId.value])
@@ -261,7 +269,7 @@ function selectRecord(dataset, id, owner = procedureId.value) {
 }
 function selectOnMap(selection) {
   if (busy.value) return
-  if (selection.dataset === 'chart_points') { mapSelection.value = selection; openChartPoints(); return }
+  if (selection.dataset === 'chart_points') { mapSelection.value = selection; if (!editor.value?.selectOnMap(selection)) openChartPoints(); return }
   if (legPicking.value) { legEditor.value.selectOnMap(selection); return }
   if (picking.value) { selectRecord(selection.dataset, selection.id); return }
   const kind = Object.keys(methods).find(key => methods[key].collection === selection.dataset)
@@ -458,7 +466,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
                 <KeepAlive>
                   <DatasetView v-if="table.kind === 'dataset'" :key="table.id" :kind="table.dataset" :records="project.datasets[table.dataset]" :selected="selections[table.id]"
                     @select="selectRecord(table.dataset, $event)" @locate="locate({ dataset: table.dataset, id: $event })" />
-                  <ChartPoints v-else-if="table.kind === 'chart-points' && currentChartId" :key="currentChartId" :project="project" :chart-id="currentChartId" :rows="chartRows" :busy="busy" @busy="busy = $event" @updated="refreshChartPoints" @edit-tp="editTP" @select="mapSelection = { dataset: 'chart_points', ids: $event }" @locate="locate({ dataset: 'chart_points', ids: $event })" />
+                  <ChartPoints v-else-if="table.kind === 'chart-points' && currentChartId" :key="currentChartId" :project="project" :chart-id="currentChartId" :rows="chartRows" :busy="busy" @busy="busy = $event" @updated="refreshChartPoints" @edit-tp="editTP" @select="selectChartPoints" @locate="locate({ dataset: 'chart_points', ids: $event })" />
                   <PointSequence v-else-if="table.kind === 'sequence'" :key="table.procedureId" :procedure-id="table.procedureId" :points="chartRows" :busy="busy" @busy="busy = $event" @updated="updateSequence" @locate="locate({ dataset: 'chart_points', id: $event })" />
                   <LegTable ref="legEditor" v-else-if="table.kind === 'legs'" :key="'legs:' + (table.procedureId || table.chartId)" :project="project" :scene="scene" :chart-id="table.chartId" :procedure-id="table.procedureId" :selection="mapSelection" :busy="busy"
                     @new-turn="openView(table.procedureId); newDesign('nominal')" @edit-turn="openObject('nominal', $event)"

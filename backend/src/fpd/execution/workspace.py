@@ -12,6 +12,7 @@ from fpd.model.procedure import Chart, Procedure
 from fpd.model.project import Project
 from fpd.model.wind_spiral import SingleSpiralInput, SpiralPreview, SpiralState
 from fpd.projects.storage import load_project, save_project
+from fpd.projects.tool_points import input_points, valid_owner
 from fpd.spatial.local_frame import LocalFrame
 from fpd.spatial.nominal_display import display_track
 from fpd.spatial.spiral_display import display_spiral
@@ -61,6 +62,8 @@ class Workspace:
         turns = self.project.nominal_turns
         previous = find_by_id(turns, object_id) if object_id is not None else None
         owner = previous.procedure_id if previous else procedure_id
+        if not valid_owner(self.project, inputs, owner):
+            raise ObjectInUseError("航图用点只能用于所属航图内的程序构造")
         if owner is not None:
             self.procedure(owner)
         turn = calculate_nominal(self.project, object_id if previous else new_id(), inputs)
@@ -92,6 +95,8 @@ class Workspace:
         spirals = self.project.wind_spirals
         previous = find_by_id(spirals, object_id) if object_id is not None else None
         owner = previous.procedure_id if previous else procedure_id
+        if not valid_owner(self.project, inputs, owner):
+            raise ObjectInUseError("航图用点只能用于所属航图内的程序构造")
         if owner is not None:
             self.procedure(owner)
         spiral = calculate_spiral(self.project, object_id if previous else new_id(), inputs)
@@ -137,7 +142,9 @@ class Workspace:
     def assign_chart(self, procedure_id: str, chart_id: str) -> Procedure:
         self.chart(chart_id)
         procedure = self.procedure(procedure_id)
-        if procedure.chart_id != chart_id and (procedure.leg_uses or procedure.point_sequence):
+        uses_chart_points = any(obj.procedure_id == procedure_id and input_points(obj.inputs)
+                                for obj in [*self.project.nominal_turns, *self.project.wind_spirals])
+        if procedure.chart_id != chart_id and (procedure.leg_uses or procedure.point_sequence or uses_chart_points):
             raise ObjectInUseError("程序仍引用当前航图的用点或航段，请先移除引用再更换航图")
         procedure.chart_id = chart_id
         return procedure
