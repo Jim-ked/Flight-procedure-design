@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { api } from './workspace'
+import { showContents } from './workspace'
 
 const position = longitude => ({ latitude_deg: 0, longitude_deg: longitude, definition: { kind: 'coordinate' } })
 const sample = { id: 'tp-project', name: 'TP 工具算例', airport: { id: 'arp', icao: 'TEST', name: '算例', arp: position(0) },
@@ -18,6 +19,28 @@ async function open(page) {
   await expect(tool(page).getByLabel('PDG (%)')).toHaveValue('3.3')
   await tool(page).getByLabel('目标转弯标高 (m)').fill('1120')
 }
+
+test('TP 直接采用到本图，保存并重新打开', async ({ page, request }) => {
+  await request.post(api + '/project/load', { data: { ...sample, charts: [{ id: 'c', name: '离场试验图' }] } })
+  await page.goto('/'); await showContents(page, '程序')
+  await page.getByTitle('离场试验图', { exact: true }).click()
+  await page.getByRole('button', { name: '关键位置计算', exact: true }).click()
+  await tool(page).getByLabel('跑道方向').selectOption({ label: '09/27 · 09' })
+  await expect(tool(page).getByLabel('PDG (%)')).toHaveValue('3.3')
+  await tool(page).getByLabel('目标转弯标高 (m)').fill('1120')
+  await tool(page).getByRole('button', { name: '采用到本图' }).click()
+  await expect(tool(page).getByRole('button', { name: '已采用' })).toBeDisabled()
+  await expect(page.getByRole('region', { name: '本图用点表' }).getByText('1 条', { exact: true })).toBeVisible()
+  const saved = await (await request.get(api + '/project/file')).json()
+  expect(saved.charts[0].departure_tps).toHaveLength(1)
+  expect(saved.charts[0].points[0].role).toBe('TP')
+  expect(saved.datasets.fixes).toEqual([])
+  await request.post(api + '/project/load', { data: saved })
+  await page.reload(); await showContents(page, '程序')
+  await page.getByTitle('离场试验图', { exact: true }).click()
+  await page.getByRole('navigation', { name: '程序目录' }).getByRole('button', { name: '本图用点' }).click()
+  await expect(page.getByRole('region', { name: '本图用点表' }).getByText('1 条', { exact: true })).toBeVisible()
+})
 
 test('工具默认条件、临时图面预览、参数修改与窗格收起', async ({ page, request }, testInfo) => {
   const before = await (await request.get(api + '/project')).json()
