@@ -115,12 +115,3 @@ class DepartureTPRef(Model):
 
 
 ChartPointRef = Annotated[ChartSourceRef | DepartureTPRef, Field(discriminator="kind")]
-
-
-class ResultPointRef(Model):
-    kind: Literal["result"] = "result"
-    object_id: str
-    part_key: Literal["turn_exit"] = "turn_exit"
-
-
-PointUseRef = Annotated[PositionRef | ResultPointRef, Field(discriminator="kind")]

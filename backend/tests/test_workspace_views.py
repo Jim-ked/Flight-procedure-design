@@ -57,20 +57,9 @@ def test_result_owner_survives_update_and_reload(workspace, kind):
         assert restored[collection][0] == updated
 
 
-def test_view_settings_and_procedure_points_do_not_copy_or_change_source_data(workspace):
+def test_view_settings_do_not_change_source_data(workspace):
     with TestClient(create_app(workspace.project, workspace.file_path)) as client:
         before = client.get("/api/project").json()["datasets"]
-        reference = {"kind": "fix", "id": "fix"}
-        state = client.post(
-            "/api/procedures/procedure/paths/path/occurrences",
-            json={
-                "position_ref": reference,
-                "use": {"role": "IF"},
-            },
-        ).json()
-        assert state["map_points"][0]["reference"] == reference
-        assert state["map_points"][0]["id"] == state["point_uses"][0]["id"]
-        assert client.get("/api/map").json()["procedure_points"]["procedure"] == state["map_points"]
         views = {
             "project": {
                 "layers": {"fixes": {"visible": False, "labels": True, "color": "#112233"}},

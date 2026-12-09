@@ -2,26 +2,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from fpd.execution.map_scene import map_scene, procedure_points
+from fpd.execution.map_scene import map_scene
 from fpd.execution.nominal import calculate_nominal
 from fpd.execution.wind_spiral import calculate_spiral
 from fpd.model.base import find_by_id, new_id
-from fpd.model.data import PointUseRef, ResultPointRef
 from fpd.model.map import MapScene
 from fpd.model.nominal import NominalInput, NominalPreview, NominalState
-from fpd.model.procedure import (
-    AltitudeEvent,
-    Chart,
-    Constraints,
-    PointUse,
-    PointUseProperties,
-    Procedure,
-    ProcedurePath,
-)
+from fpd.model.procedure import Chart, Procedure
 from fpd.model.project import Project
 from fpd.model.wind_spiral import SingleSpiralInput, SpiralPreview, SpiralState
-from fpd.procedures import paths
-from fpd.projects.references import resolve_position, resolve_result_turn
 from fpd.projects.storage import load_project, save_project
 from fpd.spatial.local_frame import LocalFrame
 from fpd.spatial.nominal_display import display_track
@@ -82,15 +71,6 @@ class Workspace:
             turns.append(turn)
         else:
             turns[turns.index(previous)] = turn
-        state.procedure_points = {
-            procedure.id: procedure_points(self.project, procedure)
-            for procedure in self.project.procedures
-            if any(
-                isinstance(use.position_ref, ResultPointRef)
-                and use.position_ref.object_id == turn.id
-                for use in procedure.point_uses
-            )
-        }
         return state
 
     def preview_nominal(self, inputs: NominalInput) -> NominalPreview:
@@ -101,19 +81,6 @@ class Workspace:
     def remove_nominal(self, object_id: str) -> None:
         turns = self.project.nominal_turns
         turn = find_by_id(turns, object_id)
-        owners = [
-            procedure.name
-            for procedure in self.project.procedures
-            if any(
-                isinstance(use.position_ref, ResultPointRef)
-                and use.position_ref.object_id == object_id
-                for use in procedure.point_uses
-            )
-        ]
-        if owners:
-            raise ObjectInUseError(
-                f"转弯出口仍被程序用点引用：{'、'.join(owners)}；请先删除对应用点"
-            )
         turns.remove(turn)
 
     def apply_spiral(
@@ -170,8 +137,8 @@ class Workspace:
     def assign_chart(self, procedure_id: str, chart_id: str) -> Procedure:
         self.chart(chart_id)
         procedure = self.procedure(procedure_id)
-        if procedure.chart_id != chart_id and procedure.leg_uses:
-            raise ObjectInUseError("程序仍引用当前航图的航段，请先移除这些引用再更换航图")
+        if procedure.chart_id != chart_id and (procedure.leg_uses or procedure.point_sequence):
+            raise ObjectInUseError("程序仍引用当前航图的用点或航段，请先移除引用再更换航图")
         procedure.chart_id = chart_id
         return procedure
 
@@ -193,88 +160,3 @@ class Workspace:
                 self.remove_procedure(procedure.id)
         self.project.charts.remove(chart)
         self.project.map_views.pop(chart_id, None)
-
-    def path(self, procedure_id: str, path_id: str) -> ProcedurePath:
-        return find_by_id(self.procedure(procedure_id).paths, path_id)
-
-    def add_point(
-        self,
-        procedure_id: str,
-        path_id: str,
-        position_ref: PointUseRef,
-        role: str,
-        constraints: Constraints,
-        passing: Literal["fly_by", "fly_over"] | None = None,
-        after_occurrence_id: str | None = None,
-        reporting: Literal["compulsory", "on_request"] | None = None,
-        annotation: str = "",
-    ) -> None:
-        if isinstance(position_ref, ResultPointRef):
-            resolve_result_turn(self.project, position_ref, procedure_id)
-        else:
-            resolve_position(self.project, position_ref)
-        paths.add_point(
-            self.procedure(procedure_id),
-            self.path(procedure_id, path_id),
-            position_ref,
-            role,
-            constraints,
-            passing,
-            after_occurrence_id,
-            reporting,
-            annotation,
-        )
-
-    def update_point_use(
-        self, procedure_id: str, point_use_id: str, properties: PointUseProperties
-    ) -> PointUse:
-        uses = self.procedure(procedure_id).point_uses
-        previous = find_by_id(uses, point_use_id)
-        updated = PointUse.model_validate(previous.model_dump() | properties.model_dump())
-        uses[uses.index(previous)] = updated
-        return updated
-
-    def remove_point_use(self, procedure_id: str, point_use_id: str) -> None:
-        procedure = self.procedure(procedure_id)
-        use = find_by_id(procedure.point_uses, point_use_id)
-        references = [
-            path.name
-            for path in procedure.paths
-            if any(
-                occurrence.anchor.kind == "point_use"
-                and occurrence.anchor.point_use_id == point_use_id
-                for occurrence in path.occurrences
-            )
-        ]
-        if references:
-            raise ObjectInUseError(f"用点仍被路径引用：{'、'.join(references)}；请先移除路径引用")
-        procedure.point_uses.remove(use)
-
-    def reference_point_use(
-        self,
-        procedure_id: str,
-        path_id: str,
-        point_use_id: str,
-        after_occurrence_id: str | None = None,
-    ) -> None:
-        paths.reference_point_use(
-            self.procedure(procedure_id),
-            self.path(procedure_id, path_id),
-            point_use_id,
-            after_occurrence_id,
-        )
-
-    def add_event(
-        self,
-        procedure_id: str,
-        path_id: str,
-        event: AltitudeEvent,
-        after_occurrence_id: str | None = None,
-    ) -> None:
-        paths.add_event(self.path(procedure_id, path_id), event, after_occurrence_id)
-
-    def reorder(self, procedure_id: str, path_id: str, occurrence_ids: list[str]) -> None:
-        paths.reorder(self.path(procedure_id, path_id), occurrence_ids)
-
-    def remove_occurrence(self, procedure_id: str, path_id: str, occurrence_id: str) -> None:
-        paths.remove_occurrence(self.path(procedure_id, path_id), occurrence_id)

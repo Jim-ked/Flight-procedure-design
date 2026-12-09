@@ -6,7 +6,7 @@ import ConstructionList from './ConstructionList.vue'
 import CatalogEditor from './CatalogEditor.vue'
 
 const props = defineProps({ project: Object, activeId: String, section: String, selection: Object, busy: Boolean })
-defineEmits(['chart-points', 'dataset', 'view', 'path', 'object', 'catalog-updated', 'busy'])
+defineEmits(['sequence', 'chart-points', 'dataset', 'view', 'path', 'object', 'catalog-updated', 'busy'])
 const editor = ref(null)
 const projectTarget = computed(() => ({ kind: 'project', id: props.project.id, name: props.project.name }))
 const groups = computed(() => [
@@ -34,6 +34,7 @@ const target = procedure => ({ ...procedure, kind: 'procedure' })
       <div class="catalog-toolbar" aria-label="当前对象操作">
         <button :disabled="busy" @click="editor.edit('addChart', projectTarget)">＋ 航图</button>
         <button :disabled="!project.charts.some(c => c.id === activeId || c.id === activeProcedure?.chart_id)" @click="$emit('chart-points')">本图用点</button>
+        <button :disabled="!activeProcedure" @click="$emit('sequence')">点序</button>
       </div>
       <details v-for="group in groups" :key="group.id ?? 'unassigned'" open class="chart-node">
         <summary v-if="group.id" @contextmenu="editor.openMenu($event, group)">

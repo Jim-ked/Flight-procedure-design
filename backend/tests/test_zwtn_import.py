@@ -108,7 +108,7 @@ def test_import_keeps_catalog_points_separate_from_colocated_navaids(tmp_path):
     assert fix.position == navaid.position
     assert fix.position is not navaid.position
     assert fix.position.longitude_deg == position["longitude_deg"]
-    assert all(use.position_ref.kind == "fix" for use in project.procedures[0].point_uses)
+    assert project.procedures == []
     assert json.loads(source_path.read_text(encoding="utf-8")) == data
     project_path = tmp_path / "project.fpd.json"
     save_project(project, project_path)

@@ -8,7 +8,7 @@ from fpd.execution.chart_points import (
     point_state,
     remove_point,
 )
-from fpd.execution.workspace import Workspace
+from fpd.execution.workspace import ObjectInUseError, Workspace
 from fpd.model.base import Model
 from fpd.model.data import ChartSourceRef
 from fpd.model.key_positions import DepartureTPInput
@@ -44,6 +44,10 @@ def create_chart_point_router(workspace: Workspace) -> APIRouter:
 
     @router.delete("/points/{point_id}", status_code=204)
     async def remove(chart_id: str, point_id: str) -> None:
+        users = [p.name for p in workspace.project.procedures if p.chart_id == chart_id
+                 and any(item.chart_point_id == point_id for item in p.point_sequence)]
+        if users:
+            raise ObjectInUseError(f"用点仍被程序引用：{'、'.join(users)}；请先移除点序引用")
         remove_point(workspace.chart(chart_id), point_id)
 
     @router.post("/departure-tps", status_code=201, operation_id="position.departure_tp.create")

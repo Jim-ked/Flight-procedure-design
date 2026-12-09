@@ -46,7 +46,7 @@ test('本图选入、表内编辑、批量属性和保存重开', async ({ page,
   expect(saved.charts[0].points).toHaveLength(3)
   expect(saved.charts[0].points[0].role).toBe('IAF')
   expect(saved.charts[0].points.every(p => p.constraints.max_ias_kt === 205 && p.constraints.altitude.value_m === 1500.25)).toBe(true)
-  expect(saved.procedures[0].point_uses).toEqual([])
+  expect(saved.procedures[0].point_sequence).toEqual([])
   await request.post(api + '/project/load', { data: saved })
   await page.reload(); await showContents(page, '程序')
   await page.getByTitle('试验航图', { exact: true }).click()

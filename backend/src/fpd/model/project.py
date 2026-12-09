@@ -28,6 +28,12 @@ class Project(Entity):
             if len({leg.id for leg in chart.legs}) != len(chart.legs):
                 raise ValueError("同一航图内的航段 ID 不能重复")
         for procedure in self.procedures:
+            if procedure.point_sequence:
+                chart = charts.get(procedure.chart_id)
+                if chart is None or any(item.chart_point_id not in {p.id for p in chart.points} for item in procedure.point_sequence):
+                    raise ValueError("程序点序只能引用所属航图的用点")
+                if len({item.id for item in procedure.point_sequence}) != len(procedure.point_sequence):
+                    raise ValueError("点序中每次经过的 ID 不能重复")
             if not procedure.leg_uses:
                 continue
             chart = charts.get(procedure.chart_id)

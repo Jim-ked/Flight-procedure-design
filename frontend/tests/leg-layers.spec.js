@@ -7,7 +7,7 @@ import { workspaceLayers } from '../src/workspaceLayers'
     { id: 'b', name: '乙', chart_id: 'chart', leg_uses: [{ id: 'u3', leg_id: 'shared' }, { id: 'u4', leg_id: 'unique' }] },
   ], nominal_turns: [], wind_spirals: [] }
   const scene = { leg_tracks: [{ id: 'shared', chart_id: 'chart' }, { id: 'unique', chart_id: 'chart' }],
-    procedure_points: { a: [], b: [] }, nominal_tracks: [], wind_spirals: [], navaids: [], fixes: [], obstacles: [], arp: {}, runways: [] }
+    nominal_tracks: [], wind_spirals: [], navaids: [], fixes: [], obstacles: [], arp: {}, runways: [] }
   const tracks = view => workspaceLayers(project, scene, view).filter(l => l.dataset === 'leg_tracks')
   expect(tracks('chart')[0].items.map(i => i.id)).toEqual(['shared', 'unique'])
   expect(tracks('a')[0].items.map(i => i.id)).toEqual(['shared'])
@@ -21,7 +21,7 @@ test('航段图层在现有地图显示并可隐藏', async ({ page, request }, 
   project.charts = [{ id: 'display-chart', name: '显示检查', number: '', legs: [] }]
   project.procedures = []
   project.nominal_turns = []; project.wind_spirals = []; project.map_views = {}
-  scene.nominal_tracks = []; scene.wind_spirals = []; scene.procedure_points = {}
+  scene.nominal_tracks = []; scene.wind_spirals = []
   scene.leg_tracks = [{ id: 'line', chart_id: 'display-chart', label: '大地线显示算例',
     coordinates: [[0, 0], [1000, 600], [2000, 1200]], key_points: [[0, 0], [2000, 1200]],
     distance_m: 2332, initial_true_bearing_deg: 59 }]

@@ -1,4 +1,3 @@
-import { positionLabel } from './display'
 
 export function workspaceLayers(project, scene, viewId) {
   const layers = []
@@ -28,8 +27,6 @@ export function workspaceLayers(project, scene, viewId) {
   for (const procedure of procedures) {
     const prefix = chart ? procedure.id + ':' : ''
     const group = chart ? procedure.name : '程序绘图'
-    add(prefix + 'procedure_points', '程序用点', group, 'procedure_points',
-      scene.procedure_points[procedure.id].map(point => ({ ...point, procedureId: procedure.id, label: positionLabel(project, point.reference) })), '#146bc2', true, procedure.id)
     results(procedure.id, group, prefix)
   }
   if (!viewId) {
