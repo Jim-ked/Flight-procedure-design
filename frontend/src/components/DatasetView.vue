@@ -4,15 +4,15 @@ import DataTable from './DataTable.vue'
 import PositionDetails from './PositionDetails.vue'
 import { datasetNames, valueText } from '../display'
 
-const props = defineProps({ kind: String, records: Array, selected: String })
+const props = defineProps({ kind: String, records: Array, selected: String, scene: Object })
 defineEmits(['select', 'locate'])
 const query = ref('')
 const sortKey = ref({ obstacles: 'ident', fixes: 'label', runways: 'name', navaids: 'ident' }[props.kind])
 const descending = ref(false)
 const detailsOpen = ref(false)
 const coordinates = [
-  { key: 'latitude', label: '纬度 (°)', numeric: true },
-  { key: 'longitude', label: '经度 (°)', numeric: true },
+  { key: 'x', label: 'X / E (m)', numeric: true, decimals: 2 },
+  { key: 'y', label: 'Y / N (m)', numeric: true, decimals: 2 },
 ]
 const columns = {
   obstacles: [
@@ -30,10 +30,11 @@ const columns = {
     { key: 'channel', label: '波道' }, ...coordinates,
   ],
 }[props.kind]
+const mapRecords = computed(() => new Map(props.scene[props.kind].map(record => [record.id, record])))
 const rows = computed(() => props.records.map(record => ({
   ...record,
-  latitude: record.position?.latitude_deg,
-  longitude: record.position?.longitude_deg,
+  x: props.kind === 'runways' ? undefined : mapRecords.value.get(record.id).xy[0],
+  y: props.kind === 'runways' ? undefined : mapRecords.value.get(record.id).xy[1],
   directionsText: record.directions?.map(direction => direction.designator).join(' / '),
   frequencyText: record.frequency && `${record.frequency.value} ${record.frequency.unit}`,
 })).filter(row => columns.some(column => String(row[column.key] ?? '').toLowerCase().includes(query.value.trim().toLowerCase())))
@@ -81,13 +82,13 @@ function runwayLocations(runway, direction) {
                 <dt>磁方位 (°)</dt><dd>{{ direction.magnetic_bearing_deg }}</dd></dl>
               <div v-for="location in runwayLocations(record, direction)" :key="location.id">
                 <h4>{{ location.label }}</h4>
-                <PositionDetails :position="location.position" />
+                <PositionDetails :position="location.position" :xy="mapRecords.get(record.id).positions[location.id]" />
                 <dl><dt>标高 (m)</dt><dd>{{ valueText(location.elevation_m) }}</dd></dl>
               </div>
             </section>
           </template>
           <template v-else>
-            <PositionDetails :position="record.position" />
+            <PositionDetails :position="record.position" :xy="mapRecords.get(record.id).xy" />
             <dl v-if="kind === 'obstacles'">
               <dt>顶标高 (m)</dt><dd>{{ valueText(record.top_elevation_m) }}</dd>
               <dt>地面标高 (m)</dt><dd>{{ valueText(record.ground_elevation_m) }}</dd>

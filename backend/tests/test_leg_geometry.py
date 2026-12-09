@@ -47,6 +47,7 @@ def test_geodesic_definition_precision_shared_update_and_copy(workspace):
 
 def test_invalid_definition_preserves_previous_and_no_implicit_track(workspace):
     workspace.project.datasets.fixes.append(Fix(id='same', label='同址点', position=workspace.project.datasets.fixes[0].position.model_copy(deep=True)))
+    workspace.project.datasets.fixes.append(Fix(id='short', label='近点', position=Position(latitude_deg=0, longitude_deg=117.346, definition={'kind': 'coordinate'})))
     with TestClient(create_app(workspace.project)) as client:
         chart = client.post('/api/charts', json={'name': '边界算例'}).json()
         base = '/api/charts/' + chart['id']
@@ -55,7 +56,6 @@ def test_invalid_definition_preserves_previous_and_no_implicit_track(workspace):
         assert client.get('/api/map').json()['leg_tracks'] == []
         same = {'start': {'kind': 'fix', 'id': 'fix'}, 'end': {'kind': 'fix', 'id': 'same'}}
         assert client.put(url, json=same).status_code == 422
-        workspace.project.datasets.fixes.append(Fix(id='short', label='近点', position=Position(latitude_deg=0, longitude_deg=117.346, definition={'kind': 'coordinate'})))
         valid = {**same, 'end': {'kind': 'fix', 'id': 'short'}}
         response = client.put(url, json=valid)
         assert response.status_code == 200

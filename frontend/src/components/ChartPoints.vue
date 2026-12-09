@@ -14,6 +14,8 @@ const theme = themeQuartz.withParams({ fontFamily: '"Segoe UI", "Microsoft YaHei
 const choices = { passing: { '': '未指定', fly_by: '旁切', fly_over: '飞越' }, reporting: { '': '未指定', compulsory: '强制报告', on_request: '按要求报告' } }
 const columns = computed(() => adding.value ? [{ field: 'label', headerName: '点名', flex: 1 }, { field: 'kind', headerName: '类型', width: 90 }] : [
   { field: 'label', headerName: '点名', pinned: 'left', width: 170 },
+  { field: 'x', headerName: 'X / E (m)', width: 125, valueFormatter: p => p.value.toFixed(2) },
+  { field: 'y', headerName: 'Y / N (m)', width: 135, valueFormatter: p => p.value.toFixed(2) },
   ...['role', 'passing', 'reporting', 'annotation'].map((key, index) => ({ field: key, headerName: ['角色', '通过方式', '报告要求', '注记'][index], width: index === 3 ? 160 : 105, editable: () => !props.busy,
     ...(choices[key] ? { cellEditor: 'agSelectCellEditor', cellEditorParams: { values: Object.keys(choices[key]) }, valueFormatter: p => choices[key][p.value] } : {}) })),
   { field: 'altitude', headerName: '高度约束 (m)', width: 150, valueFormatter: p => p.value ? `${relations[p.value.relation]} ${p.value.value_m}` : '' },
@@ -22,7 +24,7 @@ const columns = computed(() => adding.value ? [{ field: 'label', headerName: '�
 const data = computed(() => adding.value ? [
   ...props.project.datasets.fixes.map(p => ({ id: 'fix:' + p.id, label: p.label, kind: '定位点', reference: { kind: 'fix', id: p.id } })),
   ...props.project.datasets.navaids.map(p => ({ id: 'navaid:' + p.id, label: p.ident || p.name, kind: '导航台', reference: { kind: 'navaid', id: p.id } })),
-] : props.rows.map(row => ({ id: row.point.id, label: row.label, ...row.point.constraints, ...Object.fromEntries(['role', 'passing', 'reporting', 'annotation'].map(k => [k, row.point[k] ?? ''])) })))
+] : props.rows.map(row => ({ id: row.point.id, label: row.label, x: row.xy[0], y: row.xy[1], ...row.point.constraints, ...Object.fromEntries(['role', 'passing', 'reporting', 'annotation'].map(k => [k, row.point[k] ?? ''])) })))
 function mode(add) { adding.value = add; selected.value = []; query.value = ''; error.value = ''; grid.value.deselectAll() }
 async function run(action) {
   emit('busy', true); error.value = ''

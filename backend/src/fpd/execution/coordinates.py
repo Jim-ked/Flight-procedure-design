@@ -10,9 +10,8 @@ from fpd.model.coordinates import (
     ProjectionInverseInput,
 )
 from fpd.model.project import Project
-from fpd.projects.references import resolve_position
+from fpd.projects.references import resolve_drawing_xy, resolve_position
 from fpd.spatial import geodesic
-from fpd.spatial.project_projection import ProjectProjection
 
 
 def resolve_coordinate(project: Project, source: CoordinateSource) -> GeographicPoint:
@@ -22,13 +21,13 @@ def resolve_coordinate(project: Project, source: CoordinateSource) -> Geographic
 
 def projection_forward(project: Project, inputs: ProjectionForwardInput) -> ProjectionCoordinateResult:
     point = resolve_coordinate(project, inputs.position)
-    frame = ProjectProjection(project.airport.arp)
-    xy = frame.project(point)
+    frame = project.grid.projection
+    xy = frame.project(point) if isinstance(inputs.position, CoordinateInput) else resolve_drawing_xy(project, inputs.position)
     return ProjectionCoordinateResult(frame=frame.description, xy=xy, position=point)
 
 
 def projection_inverse(project: Project, inputs: ProjectionInverseInput) -> ProjectionCoordinateResult:
-    frame = ProjectProjection(project.airport.arp)
+    frame = project.grid.projection
     longitude, latitude = frame.unproject(inputs.east_m, inputs.north_m)
     return ProjectionCoordinateResult(
         frame=frame.description,

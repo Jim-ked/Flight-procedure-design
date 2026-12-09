@@ -19,8 +19,7 @@ from fpd.model.navaid_tolerance import (
     VorDmeHomingFixPreview,
 )
 from fpd.model.project import Project
-from fpd.projects.references import position_label, resolve_position
-from fpd.spatial.project_projection import ProjectProjection
+from fpd.projects.references import position_label, resolve_drawing_xy
 
 
 def _dme_station(project: Project, station_id: str) -> Navaid:
@@ -53,13 +52,13 @@ def preview_vor_angular(project: Project, inputs: VorAngularInput) -> VorAngular
     station = find_by_id(project.datasets.navaids, inputs.station.id)
     if station.facility_type not in ("VOR", "VOR/DME"):
         raise NavaidToleranceInputError("本方法只接受 VOR 或 VOR/DME 导航台")
-    frame = ProjectProjection(project.airport.arp)
+    frame = project.grid.projection
     return VorAngularPreview(
         inputs=inputs,
         frame=frame.description,
         result=vor_angular_tolerance(
-            frame.project(station.position),
-            frame.project(resolve_position(project, inputs.target)),
+            resolve_drawing_xy(project, inputs.station),
+            resolve_drawing_xy(project, inputs.target),
             inputs.provides_track_guidance,
         ),
     )

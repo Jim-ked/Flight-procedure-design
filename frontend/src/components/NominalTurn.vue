@@ -4,7 +4,7 @@ import { request } from '../api'
 import PositionPicker from './PositionPicker.vue'
 import { useObjectDrafts } from '../useObjectDrafts'
 
-const props = defineProps({ project: Object, objectId: String, busy: Boolean, procedureId: String, previewResult: Object })
+const props = defineProps({ project: Object, scene: Object, objectId: String, busy: Boolean, procedureId: String, previewResult: Object })
 const emit = defineEmits(['applied', 'removed', 'busy', 'draft-change'])
 const chartId = computed(() => props.procedureId ? props.project.procedures.find(p => p.id === props.procedureId).chart_id : null)
 const error = ref('')
@@ -101,7 +101,7 @@ defineExpose({ selectOnMap, picking: pickSlot, cancelPick: () => { pickSlot.valu
             <label>转向<select v-model="draft.turn_direction"><option value="left">左转</option><option value="right">右转</option></select></label>
             <label>终止方式<select :value="draft.end.kind" @change="changeEnd"><option value="turn_angle">指定转角</option><option value="exit_point">连接出口点</option></select></label>
           </div>
-          <PositionPicker v-for="(name, slot) in slots" :key="slot" :label="name" :project="project" :chart-id="chartId" :picking="pickSlot === slot"
+          <PositionPicker v-for="(name, slot) in slots" :key="slot" :label="name" :project="project" :scene="scene" :chart-id="chartId" :picking="pickSlot === slot"
             :model-value="slot === 'exit_point' ? draft.end.exit_point : draft[slot]" @update:model-value="setPosition(slot, $event)"
             @pick="pickSlot = pickSlot === slot ? null : slot" />
           <div v-if="pickSlot" class="pick-status" role="status">选取{{ slots[pickSlot] }}<button type="button" @click="pickSlot = null">取消</button></div>

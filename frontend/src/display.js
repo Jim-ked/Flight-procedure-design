@@ -9,6 +9,24 @@ export const passingNames = { fly_by: '旁切', fly_over: '飞越' }
 export const reportingNames = { compulsory: '强制报告', on_request: '按要求报告' }
 export const runwayRoles = { threshold: '入口', der: 'DER', physical_end: '物理端' }
 
+export function positionXY(project, scene, reference) {
+  if (reference.kind === 'grid_point') return reference.xy
+  if (reference.kind === 'airport') return scene.arp.xy
+  if (reference.kind === 'chart_point') {
+    const chart = project.charts.find(c => c.id === reference.chart_id)
+    const point = chart.points.find(p => p.id === reference.point_id)
+    if (point.position_ref.kind === 'departure_tp') return chart.departure_tps.find(tp => tp.id === point.position_ref.object_id).xy
+    return positionXY(project, scene, point.position_ref)
+  }
+  if (reference.kind === 'runway') {
+    const runway = project.datasets.runways.find(r => r.id === reference.id)
+    const direction = runway.directions.find(d => d.id === reference.direction_id)
+    const id = direction[{ der: 'departure_end_id', threshold: 'threshold_id', physical_end: 'physical_end_id' }[reference.role]]
+    return scene.runways.find(r => r.id === runway.id).positions[id]
+  }
+  return scene[{ fix: 'fixes', navaid: 'navaids', obstacle: 'obstacles' }[reference.kind]].find(p => p.id === reference.id).xy
+}
+
 export function valueText(value) {
   return value == null || value === '' ? '—' : String(value)
 }
