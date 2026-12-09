@@ -172,7 +172,7 @@ function selectCatalog(id) {
 function openLegs(chartId, owner = null) {
   const target = owner ? procedure(owner) : project.value.charts.find(c => c.id === chartId)
   openView(target.id)
-  const entry = { id: 'legs', kind: 'legs', chartId, procedureId: owner, name: target.name + ' · 航段' }
+  const entry = { id: 'legs', kind: 'legs', chartId, procedureId: owner, name: target.name + ' · 航迹构造' }
   const previous = tables.value.find(item => item.id === 'legs')
   if (previous) Object.assign(previous, entry)
   openTable(entry)
@@ -455,6 +455,9 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
                   <ProcedurePoints v-else-if="table.kind === 'points'" ref="pointTable" :key="table.id" :project="project" :procedure="procedure(table.procedureId)" :selected="selectedPoints" :picking="picking"
                     @select="selectPoints($event, table.procedureId)" @locate="locatePoints" @properties="showPointProperties" />
                   <LegTable ref="legEditor" v-else-if="table.kind === 'legs'" :key="'legs:' + (table.procedureId || table.chartId)" :project="project" :scene="scene" :chart-id="table.chartId" :procedure-id="table.procedureId" :selection="mapSelection" :busy="busy"
+                    @new-turn="openView(table.procedureId); newDesign('nominal')" @edit-turn="openObject('nominal', $event)"
+                    @select-turn="openView(table.procedureId || table.chartId); mapSelection = { dataset: 'nominal_turns', id: $event }"
+                    @locate-turn="locate({ dataset: 'nominal_turns', id: $event })"
                     @updated="applyLeg" @busy="busy = $event" @picking="pickLeg" @draft-change="legDraft = $event" @select="openView(table.procedureId || table.chartId); mapSelection = { dataset: 'leg_tracks', id: $event }"
                     @locate="openView(table.procedureId || table.chartId); locate({ dataset: 'leg_tracks', id: $event })" />
                   <PathEditor v-else :key="table.id" :project="project" :procedure="procedure(table.procedureId)" :path="procedure(table.procedureId).paths.find(item => item.id === table.pathId)"

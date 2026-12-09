@@ -6,7 +6,7 @@ import { request } from '../api'
 import { legLabel, positionLabel, runwayRoles } from '../display'
 
 const props = defineProps({ project: Object, scene: Object, chartId: String, procedureId: String, selection: Object, busy: Boolean })
-const emit = defineEmits(['updated', 'busy', 'select', 'locate', 'picking', 'draft-change'])
+const emit = defineEmits(['updated', 'busy', 'select', 'locate', 'picking', 'draft-change', 'new-turn', 'edit-turn', 'select-turn', 'locate-turn'])
 const owner = computed(() => props.project.procedures.find(p => p.id === props.procedureId))
 const chart = computed(() => props.project.charts.find(c => c.id === (owner.value?.chart_id ?? props.chartId)))
 const grid = shallowRef(null)
@@ -17,24 +17,31 @@ const titles = { reference: '引用已有航段', remove: '删除航段' }
 const users = legId => props.project.procedures.filter(p => p.chart_id === chart.value.id && p.leg_uses.some(u => u.leg_id === legId)).map(p => p.name)
 const rows = computed(() => {
   if (!chart.value) return []
-  const items = owner.value ? owner.value.leg_uses.map((use, i) => ({ id: use.id, leg: chart.value.legs.find(l => l.id === use.leg_id), order: i + 1 })) : chart.value.legs.map(leg => ({ id: leg.id, leg }))
-  return items.map(({ id, leg, order }) => {
+  const items = owner.value ? owner.value.leg_uses.map(use => ({ id: use.id, leg: chart.value.legs.find(l => l.id === use.leg_id) })) : chart.value.legs.map(leg => ({ id: leg.id, leg }))
+  const lines = items.map(({ id, leg }) => {
     const geometry = props.scene.leg_tracks.find(t => t.chart_id === chart.value.id && t.id === leg.id)
-    return { id, leg, order, name: legLabel(props.project, leg), start: leg.definition ? positionLabel(props.project, leg.definition.start) : '—',
+    return { id, leg, kind: '直线', name: legLabel(props.project, leg), start: leg.definition ? positionLabel(props.project, leg.definition.start) : '—',
       end: leg.definition ? positionLabel(props.project, leg.definition.end) : '—',
       distance: geometry?.distance_m, bearing: geometry?.initial_true_bearing_deg, users: users(leg.id).join('、') || '未引用' }
   })
+  const turns = props.project.nominal_turns.filter(t => owner.value ? t.procedure_id === owner.value.id
+    : props.project.procedures.some(p => p.chart_id === chart.value.id && p.id === t.procedure_id))
+  return [...lines, ...turns.map(turn => ({ id: 'turn:' + turn.id, turn, kind: '局部标称转弯',
+    turnPoint: positionLabel(props.project, turn.inputs.turn_point), name: turn.inputs.name, start: positionLabel(props.project, turn.inputs.start),
+    end: turn.inputs.end.kind === 'exit_point' ? positionLabel(props.project, turn.inputs.end.exit_point) : '转角 ' + turn.inputs.end.angle_deg + '°',
+    users: props.project.procedures.find(p => p.id === turn.procedure_id).name }))]
 })
 const selected = computed(() => rows.value.find(r => r.id === selectedId.value))
 watch(selectedId, () => grid.value?.redrawRows())
 watch(() => props.selection, selection => {
-  if (selection?.dataset === 'leg_tracks' && selected.value?.leg.id !== selection.id) selectedId.value = rows.value.find(r => r.leg.id === selection.id)?.id ?? null
+  if (selection?.dataset === 'leg_tracks' && selected.value?.leg?.id !== selection.id) selectedId.value = rows.value.find(r => r.leg?.id === selection.id)?.id ?? null
+  if (selection?.dataset === 'nominal_turns') selectedId.value = 'turn:' + selection.id
 }, { immediate: true })
-const selectedIndex = computed(() => rows.value.findIndex(r => r.id === selectedId.value))
 const columns = computed(() => [
-  ...(owner.value ? [{ field: 'order', headerName: '顺序', width: 50, pinned: 'left' }] : []),
+  { field: 'kind', headerName: '构造', width: 120, pinned: 'left' },
   { field: 'start', headerName: '起点', width: 110, pinned: 'left' },
-  { field: 'end', headerName: '终点', width: 100 },
+  { field: 'turnPoint', headerName: '转弯起点', width: 110, valueFormatter: p => p.value ?? '—' },
+  { field: 'end', headerName: '终点 / 终止条件', width: 145 },
   { field: 'distance', headerName: '距离 (m)', width: 110, cellClass: 'numeric', valueFormatter: p => p.value == null ? '—' : p.value.toFixed(2) },
   { field: 'bearing', headerName: '起始真航向 (°)', width: 130, cellClass: 'numeric', valueFormatter: p => p.value == null ? '—' : p.value.toFixed(3) },
   { field: 'users', headerName: '使用程序', width: 180 },
@@ -50,10 +57,10 @@ const endpoints = computed(() => {
     group('导航台', data.navaids.map(n => ({ kind: 'navaid', id: n.id }))),
     group('跑道位置', data.runways.flatMap(r => r.directions.flatMap(d => Object.keys(runwayRoles).map(role => ({ kind: 'runway', id: r.id, direction_id: d.id, role }))))) ]
 })
-const shared = computed(() => selected.value && props.project.procedures
+const shared = computed(() => selected.value?.leg && props.project.procedures
   .filter(p => p.chart_id === chart.value.id)
   .reduce((count, p) => count + p.leg_uses.filter(u => u.leg_id === selected.value.leg.id).length, 0) > 1)
-const actions = computed(() => [
+const actions = computed(() => selected.value?.turn ? [{ id: 'define', label: '编辑标称转弯…' }] : [
   { id: 'define', label: '编辑直线…' },
   ...(owner.value ? [...(shared.value ? [{ id: 'independent', label: '改为独用' }] : []),
     { id: 'detach', label: '移除本次使用' }] : [{ id: 'remove', label: '删除航段…' }]),
@@ -61,7 +68,7 @@ const actions = computed(() => [
 function choose(id) {
   if (props.busy || mode.value) return
   selectedId.value = id
-  if (selected.value) emit('select', selected.value.leg.id)
+  if (selected.value) emit(selected.value.turn ? 'select-turn' : 'select', selected.value.turn?.id ?? selected.value.leg.id)
 }
 async function openMenu(event) {
   event.event.preventDefault()
@@ -90,13 +97,13 @@ function selectOnMap(selection) {
   if (pickSlot.value === 'start') { start.value = JSON.stringify(reference); pickSlot.value = 'end' }
   else {
     end.value = JSON.stringify(reference)
-    if (mode.value === 'add') submit()
-    else pickSlot.value = null
+    pickSlot.value = null
   }
 }
 async function edit(action) {
   if (props.busy) return
   menu.value = null; error.value = ''
+  if (action === 'define' && selected.value?.turn) { emit('edit-turn', selected.value.turn.id); return }
   const uses = '/procedures/' + encodeURIComponent(owner.value?.id) + '/leg-uses/' + encodeURIComponent(selectedId.value)
   if (action === 'detach') return apply(action, 'DELETE', uses)
   if (action === 'independent') return apply(action, 'POST', uses + '/independent', {})
@@ -112,15 +119,13 @@ function close() { finish() }
 onDeactivated(() => { menu.value = null; mode.value = null; pickSlot.value = null })
 defineExpose({ selectOnMap, finish })
 async function apply(action, method, suffix, body) {
-  const change = { action, chartId: chart.value.id, procedureId: owner.value?.id, id: selectedId.value, legId: selected.value?.leg.id }
+  const change = { action, chartId: chart.value.id, procedureId: owner.value?.id, id: selectedId.value, legId: selected.value?.leg?.id }
   emit('busy', true); error.value = ''
   try {
     const state = await request(suffix, method, body)
     emit('updated', { ...change, state })
-    if (action === 'add') {
-      selectedId.value = state.use?.id ?? state.leg.id
-      start.value = end.value; end.value = ''; pickSlot.value = 'end'
-    } else { mode.value = null; pickSlot.value = null }
+    mode.value = null; pickSlot.value = null
+    if (action === 'add') selectedId.value = state.use?.id ?? state.leg.id
     if (action === 'reference') selectedId.value = state.id
     if (['remove', 'detach'].includes(action)) selectedId.value = null
   } catch (failure) { error.value = failure.message }
@@ -128,7 +133,7 @@ async function apply(action, method, suffix, body) {
 }
 function submit() {
   const base = '/charts/' + encodeURIComponent(chart.value.id) + '/legs'
-  const leg = base + '/' + encodeURIComponent(selected.value?.leg.id)
+  const leg = base + '/' + encodeURIComponent(selected.value?.leg?.id)
   const uses = '/procedures/' + encodeURIComponent(owner.value?.id) + '/leg-uses'
   const action = mode.value
   if (action === 'add') return apply(action, 'POST', owner.value ? '/procedures/' + encodeURIComponent(owner.value.id) + '/legs' : base,
@@ -137,27 +142,18 @@ function submit() {
   if (action === 'define') return apply(action, 'PUT', leg, { definition: { kind: 'geodesic', start: JSON.parse(start.value), end: JSON.parse(end.value) } })
   return apply(action, 'DELETE', leg)
 }
-function move(offset) {
-  const ids = owner.value.leg_uses.map(use => use.id)
-  const i = selectedIndex.value
-  ;[ids[i], ids[i + offset]] = [ids[i + offset], ids[i]]
-  apply('order', 'PUT', '/procedures/' + encodeURIComponent(owner.value.id) + '/leg-uses/order', { use_ids: ids })
-}
 </script>
 
 <template>
-  <section class="workspace-view leg-table" :aria-label="owner ? '程序航段表' : '航图航段表'">
+  <section class="workspace-view leg-table" :aria-label="owner ? '程序航迹构造表' : '航图航迹构造表'">
     <div class="attribute-tools">
+      <button v-if="owner" :disabled="busy || !!mode" @click="$emit('new-turn')">局部标称转弯</button>
       <button :disabled="busy || !!mode" @click="edit('add')">绘制直线</button>
       <button v-if="owner" :disabled="busy || !!mode" @click="edit('reference')">引用已有</button>
       <button :disabled="busy || !!mode || !selected" @click="edit('define')">编辑</button>
-      <button :disabled="!selected?.leg.definition" @click="$emit('locate', selected.leg.id)">定位</button>
-      <template v-if="owner"><span class="tool-divider" />
-        <button :disabled="busy || !!mode || selectedIndex <= 0" @click="move(-1)">上移</button>
-        <button :disabled="busy || !!mode || selectedIndex < 0 || selectedIndex === rows.length - 1" @click="move(1)">下移</button>
-      </template>
+      <button :disabled="!selected?.turn && !selected?.leg?.definition" @click="$emit(selected.turn ? 'locate-turn' : 'locate', selected.turn?.id ?? selected.leg.id)">定位</button>
       <span class="toolbar-end" />
-      <button :disabled="busy || !!mode || !selected" @click="edit(owner ? 'detach' : 'remove')">{{ owner ? '移除使用' : '删除' }}</button>
+      <button v-if="!selected?.turn" :disabled="busy || !!mode || !selected" @click="edit(owner ? 'detach' : 'remove')">{{ owner ? '移除使用' : '删除' }}</button>
     </div>
     <form v-if="['add', 'define'].includes(mode)" class="line-inputs" aria-label="直线绘制" @submit.prevent="submit">
       <label v-for="slot in ['start', 'end']" :key="slot">{{ slot === 'start' ? '起点' : '终点' }}
@@ -177,9 +173,9 @@ function move(offset) {
       :default-col-def="{ resizable: true, sortable: false, minWidth: 55, suppressHeaderMenuButton: true, tooltipValueGetter: p => p.value }"
       :scrollbar-width="12" :get-row-id="p => p.data.id" :animate-rows="false" :suppress-context-menu="true" :prevent-default-on-context-menu="true"
       :row-class-rules="{ 'leg-selected': p => p.data.id === selectedId }" @grid-ready="grid = $event.api"
-      :locale-text="{ noRowsToShow: '无航段' }" @cell-clicked="choose($event.data.id)" @cell-context-menu="openMenu"
+      :locale-text="{ noRowsToShow: '无航迹构造' }" @cell-clicked="choose($event.data.id)" @cell-context-menu="openMenu"
  />
-    <footer class="attribute-status"><span>{{ rows.length }} {{ owner ? '次使用' : '个航段' }}</span><span v-if="selected">{{ selected.name }}</span></footer>
+    <footer class="attribute-status"><span>{{ rows.length }} 项构造</span><span v-if="selected">{{ selected.name }}</span></footer>
     <Teleport to="body">
       <div v-if="menu" class="leg-menu-cover" @pointerdown.self="menu = null" @contextmenu.prevent.self="menu = null" @keydown.esc="menu = null">
         <div ref="menuElement" class="leg-menu" role="menu" aria-label="航段操作" :style="{ left: menu.x + 'px', top: menu.y + 'px' }">
