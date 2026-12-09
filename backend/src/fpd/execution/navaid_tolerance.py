@@ -3,6 +3,7 @@ from fpd.methods.navaid_tolerance import (
     dme_distance_tolerance,
     dme_slant_correction,
     vor_angular_tolerance,
+    vor_dme_homing_fix,
 )
 from fpd.model.base import find_by_id
 from fpd.model.data import ChartPointInput, Navaid
@@ -15,6 +16,7 @@ from fpd.model.navaid_tolerance import (
     VorAngularConstruction,
     VorAngularInput,
     VorAngularPreview,
+    VorDmeHomingFixPreview,
 )
 from fpd.model.project import Project
 from fpd.projects.references import position_label, resolve_position
@@ -59,6 +61,21 @@ def preview_vor_angular(project: Project, inputs: VorAngularInput) -> VorAngular
             frame.project(station.position),
             frame.project(resolve_position(project, inputs.target)),
             inputs.provides_track_guidance,
+        ),
+    )
+
+
+def preview_vor_dme_homing_fix(
+    project: Project, inputs: DmeSlantCorrectionInput,
+) -> VorDmeHomingFixPreview:
+    station = find_by_id(project.datasets.navaids, inputs.station.id)
+    if station.facility_type != "VOR/DME":
+        raise NavaidToleranceInputError("本方法只接受同址 VOR/DME 导航台")
+    calculation = calculate_dme_slant_correction(project, inputs)
+    return VorDmeHomingFixPreview(
+        inputs=inputs, distance_tolerance=calculation.result, correction=calculation.correction,
+        result=vor_dme_homing_fix(
+            calculation.correction.horizontal_range_m, calculation.result.tolerance_m,
         ),
     )
 

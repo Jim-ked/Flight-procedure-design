@@ -114,3 +114,5 @@ DME 距离容差使用 `codex/dme-distance-tolerance`，依赖 `codex/vor-constr
 DME 同栏面板使用 `codex/dme-tolerance-panel`，依赖 `codex/dme-distance-tolerance`；在原容差窗格切换 VOR／DME，接入斜距单位显示、明确选台、计算结果及生命周期，不新增窗口或专业公式。
 
 DME 斜距改正使用 `codex/dme-slant-correction`，依赖 `codex/dme-tolerance-panel`；读取导航台天线标高，按航空器绝对高度求名义水平距离，原窗格勾选调用。结果为局部水平距离，不直接用作格网半径；容差几何后续接入。
+
+向台 VOR/DME 定位容差使用 `codex/vor-dme-homing-fix`，依赖 `codex/dme-slant-correction`；按明确场景条款接入三弧、径向边界和精确交点的局部后端几何。图面放置与前端后续接入，不扩展完整等待保护区。

@@ -1,8 +1,15 @@
 from math import cos, hypot, radians, sin, sqrt
 
-from fpd.model.geometry import Line
+from fpd.model.geometry import Arc, Line
 from fpd.model.map import XY
-from fpd.model.navaid_tolerance import DmeDistanceResult, DmeSlantCorrectionResult, VorAngularResult
+from fpd.model.navaid_tolerance import (
+    DmeDistanceResult,
+    DmeSlantCorrectionResult,
+    VorAngularResult,
+    VorDmeFixPoints,
+    VorDmeHomingFixResult,
+)
+from fpd.spatial.curves import polar
 
 
 class NavaidToleranceInputError(ValueError):
@@ -53,4 +60,31 @@ def vor_angular_tolerance(
         reference_axis=Line(start=station, end=target),
         left_boundary=boundary(1),
         right_boundary=boundary(-1),
+    )
+
+
+def vor_dme_homing_fix(horizontal_range_m: float, dme_tolerance_m: float) -> VorDmeHomingFixResult:
+    inner, outer = horizontal_range_m - dme_tolerance_m, horizontal_range_m + dme_tolerance_m
+    if inner <= 0:
+        raise NavaidToleranceInputError("向台 VOR/DME 定位容差要求名义水平距离大于 DME 容差")
+    center = (0.0, 0.0)
+    # 局部 +X 从台站指向标称定位点，+Y 为该径向线左侧；与航空器向台方向相反。
+    angular = vor_angular_tolerance(center, (outer, 0.0), provides_track_guidance=True)
+    accuracy = angular.system_accuracy_deg
+
+    def arc(radius: float) -> Arc:
+        return Arc(center=center, radius_m=radius, start_angle_deg=-accuracy, sweep_deg=2 * accuracy)
+
+    return VorDmeHomingFixResult(
+        system_accuracy_deg=accuracy,
+        reference_axis=angular.reference_axis,
+        left_radial=angular.left_boundary, right_radial=angular.right_boundary,
+        nominal_arc=arc(horizontal_range_m), inner_arc=arc(inner), outer_arc=arc(outer),
+        points=VorDmeFixPoints(
+            nominal=(horizontal_range_m, 0.0),
+            left_inner=polar(center, inner, radians(accuracy)),
+            left_outer=angular.left_boundary.end,
+            right_inner=polar(center, inner, radians(-accuracy)),
+            right_outer=angular.right_boundary.end,
+        ),
     )

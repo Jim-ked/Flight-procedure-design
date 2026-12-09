@@ -4,8 +4,8 @@ from pydantic import Field
 
 from fpd.model.base import Entity, Model
 from fpd.model.data import RecordRef, ToolPositionRef
-from fpd.model.geometry import Line
-from fpd.model.map import MapVorTolerance, ProjectionFrame
+from fpd.model.geometry import Arc, Line
+from fpd.model.map import XY, MapVorTolerance, ProjectionFrame
 
 
 class NavaidRef(RecordRef):
@@ -75,3 +75,32 @@ class DmeSlantCorrectionCalculation(Model):
     inputs: DmeSlantCorrectionInput
     result: DmeDistanceResult
     correction: DmeSlantCorrectionResult
+
+
+class VorDmeFixPoints(Model):
+    nominal: XY
+    left_inner: XY
+    left_outer: XY
+    right_inner: XY
+    right_outer: XY
+
+
+class VorDmeHomingFixResult(Model):
+    role: Literal["fix_tolerance"] = "fix_tolerance"
+    rule_id: Literal["AC-97-FS-005R1:I-4-3:AppC:3.3.4.1.1.2"] = "AC-97-FS-005R1:I-4-3:AppC:3.3.4.1.1.2"
+    coordinate_space: Literal["station_radial_local_m"] = "station_radial_local_m"
+    system_accuracy_deg: float
+    reference_axis: Line
+    left_radial: Line
+    right_radial: Line
+    nominal_arc: Arc
+    inner_arc: Arc
+    outer_arc: Arc
+    points: VorDmeFixPoints
+
+
+class VorDmeHomingFixPreview(Model):
+    inputs: DmeSlantCorrectionInput
+    distance_tolerance: DmeDistanceResult
+    correction: DmeSlantCorrectionResult
+    result: VorDmeHomingFixResult
