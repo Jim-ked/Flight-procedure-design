@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, onUnmounted, ref, watch } from 'vue'
+import Overlay from 'ol/Overlay.js'
 import Map from 'ol/Map.js'
 import View from 'ol/View.js'
 import Feature from 'ol/Feature.js'
@@ -18,12 +19,12 @@ import { Circle, Fill, RegularShape, Stroke, Style, Text } from 'ol/style.js'
 import 'ol/ol.css'
 
 const props = defineProps({ scene: Object, layers: Array, settings: Object, viewId: String,
-  picking: Boolean, selection: Object, focusRequest: Object })
+  picking: Boolean, selection: Object, focusRequest: Object, preview: Object })
 const emit = defineEmits(['select'])
-const target = ref(null)
+const target = ref(null), previewMarker = ref(null)
 const cursor = ref('')
 const resolution = ref(1)
-let map, observer, highlight
+let map, observer, highlight, previewOverlay
 let drawingLayers = []
 
 function pointMarkers(feature, stroke, color) {
@@ -112,6 +113,11 @@ function fitLayer(id) {
   const layer = drawingLayers.find(layer => layer.get('definitionId') === id)
   map.getView().fit(buffer(layer.getSource().getExtent(), 600), { padding: [35, 40, 35, 40] })
 }
+function fitPreview() {
+  map.updateSize()
+  if (props.preview) map.getView().fit(buffer(new Point(props.preview.xy).getExtent(), 600), { padding: [35, 40, 35, 40] })
+}
+watch(() => props.preview, value => previewOverlay?.setPosition(value?.xy), { flush: 'post' })
 function getCamera() { return { center: map.getView().getCenter(), resolution: map.getView().getResolution() } }
 function restoreView() {
   if (!map) return
@@ -153,6 +159,9 @@ onMounted(() => {
     controls: controls({ rotate: false, attribution: false }).extend([new ScaleLine({ units: 'metric' })]),
     interactions: interactions({ altShiftDragRotate: false, pinchRotate: false }),
   })
+  previewOverlay = new Overlay({ element: previewMarker.value, positioning: 'center-center', stopEvent: false })
+  map.addOverlay(previewOverlay)
+  previewOverlay.setPosition(props.preview?.xy)
   rebuild()
   map.on('singleclick', event => {
     const feature = map.forEachFeatureAtPixel(event.pixel, feature =>
@@ -167,14 +176,20 @@ onMounted(() => {
   restoreView()
 })
 onUnmounted(() => { observer.disconnect(); map.dispose() })
-defineExpose({ fitAll, fitAirport, fitLayer, getCamera })
+defineExpose({ fitAll, fitAirport, fitLayer, fitPreview, getCamera })
 </script>
 <template>
   <section class="design-map" aria-label="设计图面">
     <div class="map-container">
       <div ref="target" class="map-canvas" tabindex="0" aria-label="地图，可拖动平移和滚轮缩放" :data-resolution="resolution" :data-selected-count="selection?.ids?.length ?? (selection ? 1 : 0)" />
+      <div ref="previewMarker" class="tp-preview-marker" aria-label="TP 图面预览"><span>TP（预览）</span></div>
       <div class="north-arrow" aria-hidden="true">N<span>↑</span></div>
     </div>
     <footer class="map-footer"><span>ARP 局部平面 · m</span><span>{{ cursor }}</span></footer>
   </section>
 </template>
+
+<style scoped>
+.tp-preview-marker { width: 10px; height: 10px; box-sizing: border-box; border: 2px solid #d47900; border-radius: 50%; background: white; pointer-events: none; }
+.tp-preview-marker span { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); white-space: nowrap; color: #854d00; background: #fffffff0; padding: 1px 3px; font-size: 12px; }
+</style>

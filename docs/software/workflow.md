@@ -84,3 +84,5 @@ Git 提交记录保存开发过程；Release 面向用户说明可用功能与�
 直接绘图使用 `codex/draw-legs-without-names`，临时依赖 `codex/direct-leg-workflow`，参考风标的参数—取点—绘制流程，取消航段强制命名并接入连续取点；共用关系仍由后端维护。
 
 常规离场 TP 后端使用 `codex/departure-tp-tool`，依赖设计规格 `codex/chart-points-tool-spec`；只接距离、位置和无写入预览，不同步重构航图数据或前端。
+
+常规离场 TP 面板使用 `codex/departure-tp-panel`，依赖 `codex/departure-tp-tool`；接入同栏参数、方法默认值和临时地图标记，不创建基础点或航图用点。

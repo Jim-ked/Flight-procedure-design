@@ -43,10 +43,11 @@ def test_default_and_changed_gradient_use_der_height_without_writing(tp_workspac
     disk = tp_workspace.file_path.read_bytes()
     before = tp_workspace.project.model_dump()
     with TestClient(create_app(tp_workspace.project, tp_workspace.file_path)) as client:
+        defaults = client.get("/api/key-positions/departure-tp/defaults").json()
         response = client.post(URL, json=INPUT)
         assert response.status_code == 200
         result = response.json()
-        assert result["inputs"]["pdg_percent"] == 3.3
+        assert result["inputs"]["pdg_percent"] == defaults["pdg_percent"] == 3.3
         assert result["der_elevation_m"] == 1000
         assert result["initial_height_m"] == 5
         assert result["distance_m"] == pytest.approx(3484.848484848485, abs=1e-9)

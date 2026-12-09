@@ -18,6 +18,7 @@ import PointUseProperties from './components/PointUseProperties.vue'
 import PathEditor from './components/PathEditor.vue'
 import LegTable from './components/LegTable.vue'
 import DesignMap from './components/DesignMap.vue'
+import DepartureTP from './components/DepartureTP.vue'
 import TurnPerformance from './components/TurnPerformance.vue'
 import NominalTurn from './components/NominalTurn.vue'
 import SingleWindSpiral from './components/SingleWindSpiral.vue'
@@ -35,6 +36,8 @@ const tableOpen = ref(true), tableMaximized = ref(false), mapPanel = ref(null)
 const activeArea = ref('map'), pointTable = ref(null), pointSelections = reactive({})
 const rightMode = ref('tools'), propertiesOwner = ref(null), propertiesDirty = ref(false)
 const panel = ref('catalog'), windAction = ref('spiral')
+const tpPreview = ref(null)
+const visibleTP = computed(() => rightOpen.value && rightMode.value === 'tools' && panel.value === 'departure-tp' ? tpPreview.value : null)
 const turnEditor = ref(null), spiralEditor = ref(null)
 const drafts = reactive({ nominal: false, spiral: false })
 const tasks = reactive({ nominal: { id: 'new:project', procedureId: null }, spiral: { id: 'new:project', procedureId: null } })
@@ -123,7 +126,7 @@ async function activateProject({ project: data, scene: geometry, unsaved = false
   activeTable.value = 'data:fixes'
   tables.value = [{ id: 'data:fixes', kind: 'dataset', dataset: 'fixes', name: '定位点' }]
   for (const state of [selections, pointSelections]) for (const key of Object.keys(state)) delete state[key]
-  mapSelection.value = null; focusRequest.value = null
+  mapSelection.value = null; focusRequest.value = null; tpPreview.value = null
   propertiesOwner.value = null; propertiesDirty.value = false
   rightMode.value = 'tools'; panel.value = 'catalog'; windAction.value = 'spiral'; windParameter.value = null
   for (const kind of Object.keys(tasks)) { tasks[kind] = { id: 'new:project', procedureId: null }; drafts[kind] = false }
@@ -268,7 +271,13 @@ async function newDesign(kind = windAction.value) {
   activeEditor.value.setParameters(parameters)
 }
 function switchAction(kind) { if (kind !== windAction.value) newDesign(kind) }
-function openTool() {
+async function locateTP() {
+  tableMaximized.value = false
+  await nextTick()
+  mapPanel.value.fitPreview()
+}
+function openTool(id = 'wind_spiral') {
+  if (id === 'key_positions') { cancelPick(); panel.value = 'departure-tp'; rightMode.value = 'tools'; rightOpen.value = true; return }
   rightMode.value = 'tools'; rightOpen.value = true
   if (tasks[windAction.value].id.startsWith('new:') && !drafts[windAction.value]) newDesign()
   else panel.value = 'wind'
@@ -438,7 +447,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
           <Splitpanes horizontal class="map-table-panes" :maximize-panes="false">
             <Pane :size="tableMaximized ? 0 : tableOpen ? 100 - tableSize : 100" :min-size="tableMaximized ? 0 : 20">
               <DesignMap ref="mapPanel" :scene="scene" :layers="layers" :settings="settings" :view-id="activeId"
-                :picking="picking" :selection="mapSelection" :focus-request="focusRequest" @select="selectOnMap" @pointerdown="activeArea = 'map'" />
+                :preview="visibleTP" :picking="picking" :selection="mapSelection" :focus-request="focusRequest" @select="selectOnMap" @pointerdown="activeArea = 'map'" />
             </Pane>
             <Pane v-if="tableOpen && table" :size="tableMaximized ? 100 : tableSize" :min-size="20">
               <section class="table-pane" @focusin="activeArea = 'table'" @pointerdown="activeArea = 'table'">
@@ -470,12 +479,14 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
         </main>
       <template #tools>
         <aside class="task-pane">
-          <header class="pane-heading"><strong>{{ rightMode === 'properties' ? '属性' : panel === 'catalog' ? '工具箱' : '风螺旋' }}</strong>
+          <header class="pane-heading"><strong>{{ rightMode === 'properties' ? '属性' : panel === 'catalog' ? '工具箱' : panel === 'departure-tp' ? '关键位置计算' : '风螺旋' }}</strong>
             <button aria-label="收起工具窗格" @click="rightOpen = false; cancelPick()"><UiIcon name="close" /></button></header>
           <PointUseProperties v-if="propertiesOwner" v-show="rightMode === 'properties'" :project="project" :procedure="procedure(propertiesOwner)"
             :selected="pointSelections[propertiesOwner] ?? []" :busy="busy" @updated="applyPointUse" @removed="removePointUse"
             @source="openObject('nominal', $event)" @busy="busy = $event" @draft-change="propertiesDirty = $event" />
           <ToolCatalog v-show="rightMode === 'tools' && panel === 'catalog'" :groups="toolGroups" @open="openTool" />
+          <DepartureTP v-if="panel === 'departure-tp'" v-show="rightMode === 'tools'" :key="activeId" :project="project" :busy="busy"
+            @busy="busy = $event" @preview="tpPreview = $event" @locate="locateTP" @back="panel = 'catalog'" />
           <section v-show="rightMode === 'tools' && panel === 'wind'" class="wind-workspace" aria-label="风螺旋工具">
             <div class="task-context"><button aria-label="返回工具目录" @click="panel = 'catalog'; cancelPick()"><UiIcon name="back" /></button><span>{{ taskOwner }}</span>
               <button :disabled="busy" @click="newDesign(windAction)">新建</button></div>
