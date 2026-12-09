@@ -37,7 +37,14 @@ def resolve_position(project: Project, reference: PositionRef | ChartPointInput)
     return find_by_id(records, reference.id).position
 
 
-def position_label(project: Project, reference: PositionRef) -> str:
+def position_label(project: Project, reference: PositionRef | ChartPointInput) -> str:
+    if isinstance(reference, ChartPointInput):
+        chart = find_by_id(project.charts, reference.chart_id)
+        point = find_by_id(chart.points, reference.point_id)
+        if isinstance(point.position_ref, DepartureTPRef):
+            tp = find_by_id(chart.departure_tps, point.position_ref.object_id)
+            return f"TP · {position_label(project, tp.inputs.der)} · {tp.inputs.turn_altitude_m:g} m"
+        return position_label(project, point.position_ref)
     if reference.kind == "fix":
         return find_by_id(project.datasets.fixes, reference.id).label
     if reference.kind == "navaid":

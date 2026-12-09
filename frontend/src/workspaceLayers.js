@@ -12,6 +12,12 @@ export function workspaceLayers(project, scene, viewId) {
     if (turns.size) add(prefix + 'nominal_turns', '局部标称航迹', group, 'nominal_turns', scene.nominal_tracks.filter(item => turns.has(item.id)), '#007acc', visible)
     if (spirals.size) add(prefix + 'wind_spirals', '风螺旋构造', group, 'wind_spirals', scene.wind_spirals.filter(item => spirals.has(item.id)), '#8861b7', visible)
   }
+  function tolerances(chartId, group, prefix = '', visible = true) {
+    const items = scene.vor_tolerances.filter(item => item.chart_id === chartId)
+    if (items.length) add(prefix + 'vor_tolerances', 'VOR 角容差', group, 'vor_tolerances', items, '#ad6c16', visible, null, chartId)
+  }
+  const chartId = chart?.id || procedures[0]?.chart_id
+  if (chartId) tolerances(chartId, '航图构造')
   const legTracks = scene.leg_tracks
   if (chart) {
     add('leg_tracks', '航段大地线', '航图绘图', 'leg_tracks', legTracks.filter(item => item.chart_id === chart.id), '#007acc', true, null, chart.id)
@@ -30,6 +36,8 @@ export function workspaceLayers(project, scene, viewId) {
     results(procedure.id, group, prefix)
   }
   if (!viewId) {
+    tolerances(null, '工程构造')
+    for (const owner of project.charts) tolerances(owner.id, owner.name, owner.id + ':', false)
     results(null, '工程构造')
     for (const procedure of project.procedures) results(procedure.id, '程序结果 · ' + procedure.name, procedure.id + ':', false)
   }

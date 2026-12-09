@@ -22,6 +22,7 @@ const symbols = {
   airport: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v10M7 12h10',
   runways: 'M3 8h18v8H3Z', nominal_turns: 'M2 19h8a9 9 0 0 0 9-9V2',
   leg_tracks: 'M3 20L21 4',
+  vor_tolerances: 'M21 5L3 12L21 19M3 12H21',
   wind_spirals: 'M2 19C8 2 22 1 22 12S8 25 7 15S17 7 17 13',
 }
 </script>

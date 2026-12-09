@@ -55,9 +55,13 @@ function style(feature, selected = false) {
     geometry: feature.get('mainGeometry') || feature.getGeometry(),
   })
   const auxiliary = feature.get('auxGeometry')
+  const toleranceLabel = feature.get('dataset') === 'vor_tolerances'
+    ? new Style({ geometry: auxiliary, text: main.getText() }) : null
+  if (toleranceLabel) main.setText(undefined)
   return [
     ...(auxiliary ? [new Style({ geometry: auxiliary, stroke: new Stroke({ color, width: 1, lineDash: [5, 4] }) })] : []),
     ...markers.slice(0, -1).map(image => new Style({ image })), main,
+    ...(toleranceLabel ? [toleranceLabel] : []),
   ]
 }
 function rebuild() {
@@ -69,6 +73,11 @@ function rebuild() {
       let geometry, mainGeometry, auxGeometry
       if (definition.dataset === 'runways') geometry = new Polygon([item.ring])
       else if (['nominal_turns', 'leg_tracks'].includes(definition.dataset)) geometry = new LineString(item.coordinates)
+      else if (definition.dataset === 'vor_tolerances') {
+        mainGeometry = new MultiLineString(item.boundaries)
+        auxGeometry = new LineString(item.reference_axis)
+        geometry = new MultiLineString([...item.boundaries, item.reference_axis])
+      }
       else if (definition.dataset === 'wind_spirals') {
         const lines = [item.base_circle, item.start_edge, item.end_edge].filter(value => value !== null)
         mainGeometry = new LineString(item.coordinates)
@@ -187,7 +196,7 @@ onMounted(() => {
   rebuild()
   map.on('singleclick', event => {
     const feature = map.forEachFeatureAtPixel(event.pixel, feature =>
-      props.picking && ['nominal_turns', 'wind_spirals', 'leg_tracks'].includes(feature.get('dataset')) ? undefined : feature,
+      props.picking && ['nominal_turns', 'wind_spirals', 'leg_tracks', 'vor_tolerances'].includes(feature.get('dataset')) ? undefined : feature,
     { hitTolerance: 6, layerFilter: layer => layer !== drawingPreviewLayer })
     if (feature) emit('select', { dataset: feature.get('dataset'), id: feature.get('id'), reference: feature.get('reference'), chartId: feature.get('chartId'), procedureId: feature.get('procedureId') })
   })

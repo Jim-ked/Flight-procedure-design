@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fpd.app import create_app
-from fpd.model.data import Fix, Position, Runway
+from fpd.model.data import Fix, Navaid, Position, Runway
 
 
 @pytest.fixture
@@ -38,6 +38,10 @@ INPUT = {"der": {"kind": "runway", "id": "runway", "direction_id": "09"},
 
 
 def test_chart_point_tool_inputs_recompute_together_and_reject_failed_update(tp_workspace):
+    tp_workspace.project.datasets.navaids.append(Navaid(
+        id='vor', ident='VOR', name='参考台', facility_type='VOR', facility_group='VOR',
+        position=tp_workspace.project.airport.arp,
+    ))
     with TestClient(create_app(tp_workspace.project, tp_workspace.file_path)) as client:
         chart = client.post('/api/charts', json={'name': '离场图'}).json()
         chart_url = f"/api/charts/{chart['id']}"
@@ -57,14 +61,21 @@ def test_chart_point_tool_inputs_recompute_together_and_reject_failed_update(tp_
         assert first.status_code == 200
         first_spiral = client.post('/api/wind-spirals?procedure_id=procedure', json=spiral)
         assert first_spiral.status_code == 200
+        tolerance = client.post('/api/navaid-tolerances/vor-angular?chart_id=' + chart['id'], json={
+            'station': {'kind': 'navaid', 'id': 'vor'}, 'target': ref, 'provides_track_guidance': True,
+        })
+        assert tolerance.status_code == 200
         before = client.get('/api/project').json()
         endpoint = chart_url + '/departure-tps/' + point['id']
         assert client.put(endpoint, json=INPUT | {'pdg_percent': 5}).status_code == 200
         after = client.get('/api/project').json()
-        for collection in ['nominal_turns', 'wind_spirals']:
+        for collection in ['nominal_turns', 'wind_spirals', 'vor_tolerances']:
             old, updated = before[collection][0], after[collection][0]
             assert updated['id'] == old['id'] and updated['inputs'] == old['inputs']
-            assert updated['procedure_id'] == 'procedure'
+            if collection == 'vor_tolerances':
+                assert updated['chart_id'] == chart['id']
+            else:
+                assert updated['procedure_id'] == 'procedure'
             assert updated['result'] != old['result']
         assert after['datasets'] == before['datasets']
         assert client.delete(chart_url + '/points/' + point['id']).status_code == 409

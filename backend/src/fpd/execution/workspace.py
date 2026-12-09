@@ -3,10 +3,12 @@ from pathlib import Path
 from typing import Literal
 
 from fpd.execution.map_scene import map_scene
+from fpd.execution.navaid_tolerance import calculate_vor_construction, map_vor_construction
 from fpd.execution.nominal import calculate_nominal
 from fpd.execution.wind_spiral import calculate_spiral
 from fpd.model.base import find_by_id, new_id
 from fpd.model.map import MapScene
+from fpd.model.navaid_tolerance import VorAngularInput, VorAngularState
 from fpd.model.nominal import NominalInput, NominalPreview, NominalState
 from fpd.model.procedure import Chart, Procedure
 from fpd.model.project import Project
@@ -118,6 +120,26 @@ class Workspace:
     def procedure(self, procedure_id: str) -> Procedure:
         return find_by_id(self.project.procedures, procedure_id)
 
+    def apply_vor(
+        self, inputs: VorAngularInput, object_id: str | None = None, chart_id: str | None = None,
+    ) -> VorAngularState:
+        records = self.project.vor_tolerances
+        previous = find_by_id(records, object_id) if object_id is not None else None
+        construction = calculate_vor_construction(
+            self.project, previous.id if previous else new_id(), inputs,
+            previous.chart_id if previous else chart_id,
+        )
+        state = VorAngularState(object=construction, map_construction=map_vor_construction(self.project, construction))
+        if previous is None:
+            records.append(construction)
+        else:
+            records[records.index(previous)] = construction
+        return state
+
+    def remove_vor(self, object_id: str) -> None:
+        records = self.project.vor_tolerances
+        records.remove(find_by_id(records, object_id))
+
     def chart(self, chart_id: str) -> Chart:
         return find_by_id(self.project.charts, chart_id)
 
@@ -161,4 +183,5 @@ class Workspace:
             if procedure.chart_id == chart_id:
                 self.remove_procedure(procedure.id)
         self.project.charts.remove(chart)
+        self.project.vor_tolerances = [item for item in self.project.vor_tolerances if item.chart_id != chart_id]
         self.project.map_views.pop(chart_id, None)

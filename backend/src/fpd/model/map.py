@@ -47,7 +47,16 @@ class LegGeometry(MapCurve):
     initial_true_bearing_deg: float
 
 
+class MapVorTolerance(Model):
+    id: str
+    label: str
+    chart_id: str | None
+    reference_axis: list[XY]
+    boundaries: list[list[XY]]
+
+
 class MapScene(Model):
+    vor_tolerances: list[MapVorTolerance] = Field(default_factory=list)
     leg_tracks: list[LegGeometry] = Field(default_factory=list)
     frame: ProjectionFrame
     arp: MapPoint

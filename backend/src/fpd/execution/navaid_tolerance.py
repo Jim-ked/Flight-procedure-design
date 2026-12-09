@@ -1,8 +1,10 @@
 from fpd.methods.navaid_tolerance import NavaidToleranceInputError, vor_angular_tolerance
 from fpd.model.base import find_by_id
-from fpd.model.navaid_tolerance import VorAngularInput, VorAngularPreview
+from fpd.model.data import ChartPointInput
+from fpd.model.map import MapVorTolerance
+from fpd.model.navaid_tolerance import VorAngularConstruction, VorAngularInput, VorAngularPreview
 from fpd.model.project import Project
-from fpd.projects.references import resolve_position
+from fpd.projects.references import position_label, resolve_position
 from fpd.spatial.project_projection import ProjectProjection
 
 
@@ -19,4 +21,29 @@ def preview_vor_angular(project: Project, inputs: VorAngularInput) -> VorAngular
             frame.project(resolve_position(project, inputs.target)),
             inputs.provides_track_guidance,
         ),
+    )
+
+
+def calculate_vor_construction(
+    project: Project, object_id: str, inputs: VorAngularInput, chart_id: str | None,
+) -> VorAngularConstruction:
+    if chart_id is not None:
+        find_by_id(project.charts, chart_id)
+    if isinstance(inputs.target, ChartPointInput) and inputs.target.chart_id != chart_id:
+        raise NavaidToleranceInputError("本图用点只能用于所属航图的角容差构造")
+    preview = preview_vor_angular(project, inputs)
+    return VorAngularConstruction(id=object_id, chart_id=chart_id, **preview.model_dump())
+
+
+def vor_label(project: Project, construction: VorAngularConstruction) -> str:
+    inputs = construction.inputs
+    return f"{position_label(project, inputs.station)} → {position_label(project, inputs.target)}"
+
+
+def map_vor_construction(project: Project, construction: VorAngularConstruction) -> MapVorTolerance:
+    result = construction.result
+    return MapVorTolerance(
+        id=construction.id, label=vor_label(project, construction), chart_id=construction.chart_id,
+        reference_axis=[result.reference_axis.start, result.reference_axis.end],
+        boundaries=[[line.start, line.end] for line in (result.left_boundary, result.right_boundary)],
     )

@@ -1,6 +1,7 @@
 from math import hypot
 
 from fpd.execution.legs import leg_geometry
+from fpd.execution.navaid_tolerance import map_vor_construction
 from fpd.model.base import find_by_id
 from fpd.model.data import Position, Runway
 from fpd.model.map import MapPoint, MapRunway, MapScene
@@ -34,6 +35,7 @@ def map_scene(project: Project) -> MapScene:
 
     data = project.datasets
     return MapScene(
+        vor_tolerances=[map_vor_construction(project, item) for item in project.vor_tolerances],
         frame=frame.description,
         leg_tracks=[leg_geometry(project, chart.id, leg.id, leg.name, leg.definition)
                     for chart in project.charts for leg in chart.legs if leg.definition is not None],

@@ -14,6 +14,7 @@ const groups = computed(() => [
   ...(props.project.procedures.some(p => !p.chart_id) ? [{ id: null, name: '未归入航图', procedures: props.project.procedures.filter(p => !p.chart_id) }] : []),
 ])
 const activeProcedure = computed(() => props.project.procedures.find(p => p.id === props.activeId))
+const activeChartId = computed(() => activeProcedure.value?.chart_id || props.project.charts.find(c => c.id === props.activeId)?.id || null)
 const target = procedure => ({ ...procedure, kind: 'procedure' })
 </script>
 <template>
@@ -52,8 +53,8 @@ const target = procedure => ({ ...procedure, kind: 'procedure' })
           <button class="node-menu" :aria-label="procedure.name + ' 操作'" :disabled="busy" @click="editor.openMenu($event, target(procedure))">…</button>
         </div>
       </details>
-      <ConstructionList v-if="activeProcedure && (project.nominal_turns.some(item => item.procedure_id === activeProcedure.id) || project.wind_spirals.some(item => item.procedure_id === activeProcedure.id))"
-        class="current-constructions" :project="project" :owner="activeProcedure.id" :selection="selection" :busy="busy"
+      <ConstructionList v-if="activeChartId || activeProcedure"
+        class="current-constructions" :project="project" :owner="activeProcedure?.id || null" :chart-id="activeChartId" :selection="selection" :busy="busy"
         @open="(kind, id) => $emit('object', kind, id)" />
     </template>
     <CatalogEditor ref="editor" :project="project" :busy="busy" @updated="$emit('catalog-updated', $event)" @busy="$emit('busy', $event)" />
