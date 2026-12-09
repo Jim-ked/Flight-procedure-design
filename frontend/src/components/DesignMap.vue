@@ -19,13 +19,22 @@ import { Circle, Fill, RegularShape, Stroke, Style, Text } from 'ol/style.js'
 import 'ol/ol.css'
 
 const props = defineProps({ scene: Object, layers: Array, settings: Object, viewId: String,
-  picking: Boolean, selection: Object, focusRequest: Object, preview: Object, drawingPreview: Object })
+  picking: Boolean, drawingPointPick: Boolean, drawingPositions: Array,
+  selection: Object, focusRequest: Object, preview: Object, drawingPreview: Object })
 const emit = defineEmits(['select'])
 const target = ref(null), previewMarker = ref(null)
 const cursor = ref('')
 const resolution = ref(1)
-let map, observer, highlight, previewOverlay, drawingPreviewLayer
+let map, observer, highlight, previewOverlay, drawingPreviewLayer, drawingPositionLayer
 let drawingLayers = []
+
+function showDrawingPositions() {
+  if (!drawingPositionLayer) return
+  const source = drawingPositionLayer.getSource()
+  source.clear()
+  source.addFeatures(props.drawingPositions.map(xy => new Feature(new Point(xy))))
+}
+watch(() => props.drawingPositions, showDrawingPositions, { deep: true })
 
 function pointMarkers(feature, stroke, color) {
   const white = new Fill({ color: '#ffffff' })
@@ -184,7 +193,11 @@ onMounted(() => {
   const projection = new Projection({ code: props.scene.frame.id, units: 'm', getPointResolution: value => value })
   highlight = new VectorLayer({ source: new VectorSource(), style: feature => style(feature, true) })
   drawingPreviewLayer = new VectorLayer({ source: new VectorSource(), zIndex: 110 })
-  map = new Map({ target: target.value, layers: [highlight, drawingPreviewLayer],
+  drawingPositionLayer = new VectorLayer({ source: new VectorSource(), zIndex: 120,
+    style: new Style({ image: new Circle({ radius: 4, fill: new Fill({ color: '#ffffff' }), stroke: new Stroke({ color: '#d47900', width: 2 }) }) }),
+  })
+  showDrawingPositions()
+  map = new Map({ target: target.value, layers: [highlight, drawingPreviewLayer, drawingPositionLayer],
     view: new View({ projection, center: [0, 0], resolution: 20, minResolution: 0.1, maxResolution: 2000, enableRotation: false }),
     controls: controls({ rotate: false, attribution: false }).extend([new ScaleLine({ units: 'metric' })]),
     interactions: interactions({ altShiftDragRotate: false, pinchRotate: false }),
@@ -197,8 +210,9 @@ onMounted(() => {
   map.on('singleclick', event => {
     const feature = map.forEachFeatureAtPixel(event.pixel, feature =>
       props.picking && ['nominal_turns', 'wind_spirals', 'leg_tracks', 'vor_tolerances'].includes(feature.get('dataset')) ? undefined : feature,
-    { hitTolerance: 6, layerFilter: layer => layer !== drawingPreviewLayer })
+    { hitTolerance: 6, layerFilter: layer => layer !== drawingPreviewLayer && layer !== drawingPositionLayer })
     if (feature) emit('select', { dataset: feature.get('dataset'), id: feature.get('id'), reference: feature.get('reference'), chartId: feature.get('chartId'), procedureId: feature.get('procedureId') })
+    else if (props.drawingPointPick) emit('select', { reference: { kind: 'grid_point', xy: event.coordinate } })
   })
   map.on('pointermove', event => { cursor.value = `E ${event.coordinate[0].toFixed(1)}  N ${event.coordinate[1].toFixed(1)} m` })
   map.on('moveend', () => { resolution.value = map.getView().getResolution() })
@@ -212,7 +226,7 @@ defineExpose({ fitAll, fitAirport, fitLayer, fitPreview, fitDrawingPreview, getC
 <template>
   <section class="design-map" aria-label="设计图面">
     <div class="map-container">
-      <div ref="target" class="map-canvas" tabindex="0" aria-label="地图，可拖动平移和滚轮缩放" :data-resolution="resolution" :data-selected-count="selection?.ids?.length ?? (selection ? 1 : 0)" />
+      <div ref="target" class="map-canvas" :class="{ 'picking-position': drawingPointPick }" tabindex="0" aria-label="地图，可拖动平移和滚轮缩放" :data-resolution="resolution" :data-selected-count="selection?.ids?.length ?? (selection ? 1 : 0)" />
       <div ref="previewMarker" class="tp-preview-marker" aria-label="TP 图面预览"><span>TP（预览）</span></div>
       <div class="north-arrow" aria-label="格网北">GN<span>↑</span></div>
     </div>
@@ -221,6 +235,7 @@ defineExpose({ fitAll, fitAirport, fitLayer, fitPreview, fitDrawingPreview, getC
 </template>
 
 <style scoped>
+.picking-position { cursor: crosshair; }
 .tp-preview-marker { width: 10px; height: 10px; box-sizing: border-box; border: 2px solid #d47900; border-radius: 50%; background: white; pointer-events: none; }
 .tp-preview-marker span { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); white-space: nowrap; color: #854d00; background: #fffffff0; padding: 1px 3px; font-size: 12px; }
 </style>

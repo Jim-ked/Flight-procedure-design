@@ -3,7 +3,7 @@ from typing import Literal
 from pydantic import Field
 
 from fpd.model.base import Entity, Model
-from fpd.model.data import ToolPositionRef
+from fpd.model.data import DrawingPosition
 from fpd.model.geometry import Circle
 from fpd.model.map import XY, MapSpiral, ProjectionFrame
 from fpd.model.performance import TasInput, TurnResult
@@ -17,8 +17,8 @@ class SpiralOutputOptions(Model):
 
 class SingleSpiralInput(TasInput):
     name: str = Field(min_length=1)
-    start: ToolPositionRef
-    direction_point: ToolPositionRef
+    start: DrawingPosition
+    direction_point: DrawingPosition
     direction_mode: Literal["start_edge", "inbound"]
     bank_deg: float = Field(gt=0, lt=90)
     wind_kt: float = Field(ge=0)

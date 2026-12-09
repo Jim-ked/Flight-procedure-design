@@ -3,11 +3,23 @@ from fpd.model.data import (
     AirportRef,
     ChartPointInput,
     DepartureTPRef,
+    DrawingPosition,
+    GridPoint,
     Position,
     PositionRef,
     RunwayRef,
 )
+from fpd.model.map import XY
 from fpd.model.project import Project
+from fpd.spatial.project_projection import ProjectProjection
+
+
+def resolve_drawing_xy(
+    project: Project, reference: DrawingPosition, frame: ProjectProjection,
+) -> XY:
+    if isinstance(reference, GridPoint):
+        return reference.xy
+    return frame.project(resolve_position(project, reference))
 
 
 def resolve_position(project: Project, reference: PositionRef | ChartPointInput) -> Position:

@@ -22,6 +22,7 @@ export function altitudeText(altitude) {
 
 export function positionLabel(project, reference) {
   switch (reference.kind) {
+    case 'grid_point': return `E ${reference.xy[0].toFixed(2)} / N ${reference.xy[1].toFixed(2)} m`
     case 'chart_point': {
       const chart = project.charts.find(c => c.id === reference.chart_id)
       const point = chart.points.find(p => p.id === reference.point_id)
