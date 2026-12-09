@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { api, openProcedure, openWind } from './workspace'
 
-const position = longitude_deg => ({ latitude_deg: 0, longitude_deg, definition: { kind: 'coordinate' } })
+const position = longitude_deg => ({ latitude_deg: 0, longitude_deg: 117 + longitude_deg, definition: { kind: 'coordinate' } })
 const sample = { id: 'preview-project', name: '预览算例',
   airport: { id: 'arp', icao: 'TEST', name: '算例', arp: position(0) },
   datasets: { fixes: [{ id: 'a', label: 'A', position: position(0) }, { id: 'b', label: 'B', position: position(0.03) }], navaids: [], runways: [], obstacles: [] },

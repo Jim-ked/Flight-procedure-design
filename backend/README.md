@@ -32,6 +32,8 @@
 
 新建项目不自动保存，不填默认 ARP，不复制基础数据、程序或图形。经纬度保持输入数值精度；机场标高和磁差暂为空。旧的 `POST /api/project/open`、`POST /api/project/save` 路径接口继续用于本机开发与由启动命令打开的文件。新建或浏览器打开后，没有后端文件路径的直接 save 请求返回 409，不覆盖上一个项目。
 
+文件 `format_version` 为 2。旧版投影结果及视图坐标不兼容，不增加迁移或转换入口；本机 ZWTN 开发工程由已整理的原始输入重新导入。
+
 ## 后端工具箱
 
 五组、29 个任务入口由 Python 统一定义，Vue 只保留实际面板的接线。目前坐标工具提供 4 个动作，风螺旋工具包含已实现的 TAS、转弯性能、局部标称和单螺旋 4 个动作，关键位置计算提供常规离场 TP 预览；其余工具仍为待实现。完整职责与后续批次见[工具箱审查](../docs/software/toolbox-review.md)。
@@ -40,8 +42,8 @@
 | --- | --- |
 | 完整工具目录 | `GET /api/tools` |
 | 一个工具的动作、真实调用路径和契约链接 | `GET /api/tools/{tool_id}`，例如 `coordinates`、`wind_spiral` |
-| 经纬度/位置引用 → ARP 局部坐标 | `POST /api/coordinates/local-forward` |
-| ARP 局部坐标 → 经纬度 | `POST /api/coordinates/local-inverse` |
+| 经纬度/位置引用 → 项目投影 XY | `POST /api/coordinates/projection-forward` |
+| 项目投影 XY → 经纬度 | `POST /api/coordinates/projection-inverse` |
 | 真方位与椭球距离 → 位置 | `POST /api/coordinates/geodesic-direct` |
 | 两位置 → 真方位与椭球距离 | `POST /api/coordinates/geodesic-inverse` |
 | 局部标称预览 | `POST /api/nominal-turns/preview` |
@@ -49,9 +51,9 @@
 
 工具详情中的 `openapi_ref` 指向 `/openapi.json` 的真实操作定义，包括 body、query、path 和响应模型，不复制另一份字段 schema。计算和创建/更新使用各自端点，不增加一套通用执行端点。目录可用状态是后端范围；坐标工具四项动作已接入 Vue 同一停靠面板。
 
-坐标输入可用基础位置引用、`{kind: "chart_point", chart_id, point_id}` 或 `{"kind":"coordinate","latitude_deg":…, "longitude_deg":…}`。航图用点由后端解析，包括本图 TP，不复制其坐标到输入或基础点库。`local-forward` 的槽名是 `position`；`local-inverse` 输入 `east_m`、`north_m`；`geodesic-direct` 输入 `origin`、`true_bearing_deg`、`distance_m`；`geodesic-inverse` 输入 `start`、`end`。结果只返回坐标/距离，不登记基础记录；不自动转换磁方位、斜距或来源基准，保留当前 WGS84 开发假设。
+坐标输入可用基础位置引用、`{kind: "chart_point", chart_id, point_id}` 或 `{"kind":"coordinate","latitude_deg":…, "longitude_deg":…}`。航图用点由后端解析，包括本图 TP，不复制其坐标到输入或基础点库。`projection-forward` 的槽名是 `position`；`projection-inverse` 输入 `east_m`、`north_m`；`geodesic-direct` 输入 `origin`、`true_bearing_deg`、`distance_m`；`geodesic-inverse` 输入 `start`、`end`。结果只返回坐标/距离，不登记基础记录；不自动转换磁方位、斜距或来源基准。投影动作采用项目 CGCS2000 框架，椭球动作保留 WGS84 计算假设。
 
-预览与创建接收相同输入，返回 `result` 及 ARP 平面的 `map_track`/`map_spiral`，不返回已登记对象，不分配业务 ID 或写文件。显示 ID `preview:…` 仅用于临时覆盖层。正式创建不依赖预览，更新继续使用已有对象 ID；正式结果保存仍由“保存工程”触发。
+预览与创建接收相同输入，返回 `result` 及 项目投影平面的 `map_track`/`map_spiral`，不返回已登记对象，不分配业务 ID 或写文件。显示 ID `preview:…` 仅用于临时覆盖层。正式创建不依赖预览，更新继续使用已有对象 ID；正式结果保存仍由“保存工程”触发。
 
 ## 安装和运行
 
@@ -111,7 +113,7 @@ python -m venv .venv
 | `projects/tool_points.py` | 两类构造的航图用点引用与归属检查 |
 | `execution/workspace.py` | 一个工程的操作入口 |
 | `api/`、`app.py` | 请求类型、路由和服务组装 |
-| `spatial/local_frame.py` | ARP 局部展示坐标转换 |
+| `spatial/project_projection.py` | 项目 CGCS2000 三度带投影转换 |
 | `execution/map_scene.py` | 基础点、跑道轮廓与记录身份的图面装配 |
 | `methods/performance.py` | 真空速、转弯及可选风参数的纯计算；类型放在 `model/performance.py` |
 | `api/performance.py` | 两个不依赖工程状态的标量接口 |
@@ -126,9 +128,13 @@ python -m venv .venv
 
 `GET /api/map` 返回一个 `MapScene`：`frame` 明确投影定义与米单位；`arp`、`obstacles`、`fixes`、`navaids` 返回 `id + label + xy`；`runways` 返回 `id + label + ring`。响应内所有几何共用该 frame，ID 对应原始基础记录。它是本机展示接口，不作为经纬度 GeoJSON 导出。
 
-本轮采用 ARP 为中心的椭球方位等距投影（AEQD）。pyproj 使用 `always_xy=True`，输入经度、纬度，输出东、北坐标，未改写源位置。WGS84 是本次 ZWTN 开发展示的明确假定，资料中的原始大地基准仍保持未确认。跑道轮廓使用已保存物理端位置及宽度；像素描边只是显示样式。[pyproj 轴序](https://pyproj4.github.io/pyproj/stable/api/transformer.html)、[PROJ AEQD](https://proj.org/en/stable/operations/projections/aeqd.html)
+全项目采用 CGCS2000 三度带 CM 高斯—克吕格投影，与旧 fpd 的 `Cgcs2000Projection.cs` 约定一致。按 ARP 经度计算带号 `floor((lon + 1.5) / 3)`，中央经线为带号乘 3，EPSG 为 `4509 + 带号`。当前接受 ARP 经度 `[73.5°, 136.5°)`；不支持的项目明确拒绝，不回退到其他投影。所有点共用项目中央经线，跨带点也不单独换带。
 
-本机 ZWTN 的 163 个原始位置核对结果：最远约 396.76 km；采样位置的最大局部尺度偏差约 646.42 ppm（0.646 m/km）；正反算最大数值差约 2.14×10⁻¹⁴ 度。正反算数值差不代表源资料精度，也不表示两点间平面距离没有投影变形。因此该框架当前用于展示；专业计算接入时另按方法范围确定计算框架与距离含义，不直接将展示距离作为大地距离。
+绘图 X=E、Y=N，假东距 500000 m，假北距 0 m，比例因子 1；使用 `always_xy=True` 明确经纬度与东、北轴顺序。ARP 只用于选带，不作为 XY 零点。ZWTN 使用 CM81E、EPSG:4536，现有 ARP 数值投影为 E=398921.804510 m、N=4101368.810886 m。图面向上为格网北（GN），不能直接视为真北。[EPSG:4536](https://epsg.io/4536)、[pyproj 轴序](https://pyproj4.github.io/pyproj/stable/api/transformer.html)
+
+现有经纬度数值在 CGCS2000 椭球上投影，不执行 WGS84→CGCS2000 等基准转换，也不把未确认的资料基准改写成 CGCS2000。椭球正反算、TP 和大地线继续使用已明确的 WGS84 椭球计算；投影距离与椭球距离分别保留含义。标称转弯和风螺旋在同一项目平面构造、采样及显示，移除了逐对象 AEQD 和二次转换。
+
+投影正反算对照旧 fpd 的独立 PROJ 参考值，覆盖固定中央经线的跨带点；ZWTN 另核对 TN806→TN804 的标称转弯与同条件风螺旋起点、圆心衔接。数值一致性不代表源资料精度或投影变形为零。
 
 图面请求不会创建工程对象或修改文件；缩放、平移、选择、显隐和标注均由前端处理，不重复请求展示几何。程序路径没有连线冒充标称航迹，高度事件仍无计算位置。
 
@@ -171,7 +177,7 @@ radius_m = 1000 × TAS_kmh / (20 × π × rate)
 
 已接入 `turn.nominal`：由起点与转弯点确定入航线，按性能半径接圆弧；可指定转角或连接圆外出口点。`POST /api/nominal-turns` 新建、`PUT /api/nominal-turns/{id}` 更新、`DELETE /api/nominal-turns/{id}` 删除。新建/更新返回 `{object, map_track}`；`GET /api/map` 的 `nominal_tracks` 返回展示点列和关键点。源数据保持不变。
 
-`model/nominal.py` 定义实际输入/结果，`methods/nominal.py` 只构造局部几何，`execution/nominal.py` 装配引用及性能条件，`execution/workspace.py` 在完整成功后应用对象变更，`spatial/nominal_display.py` 生成展示近似，API 只绑定请求。以转弯点为计算原点，结果及坐标框架随工程保存；不拿 ARP 展示平面直接计算全部转弯。
+`model/nominal.py` 定义实际输入/结果，`methods/nominal.py` 只构造局部几何，`execution/nominal.py` 装配引用及性能条件，`execution/workspace.py` 在完整成功后应用对象变更，`spatial/nominal_display.py` 生成展示近似，API 只绑定请求。直接在项目投影 XY 中构造，结果及同一投影框架随工程保存；显示采样不再重投影。
 
 构造证据、坐标精度、接口字段和当前范围见[局部转弯说明](../docs/software/nominal-turn.md)。尚未接入程序目标绑定、保护区或 CAD 输出。
 
@@ -210,7 +216,7 @@ radius_m = 1000 × TAS_kmh / (20 × π × rate)
 
 解析 `departure_end_id` 指向的显式 DER 位置及标高，不推断物理跑道端，也不以机场或入口标高补缺。提供净空道时，基础数据需已表达正确 DER 及其标高；本工具不自动修正跑道数据。
 
-响应包括实际输入（含默认 PDG）、条款标识、DER 标高、5 m 起算高、真方位、未舍入距离、DER/TP 经纬度、ARP 展示框架及 TP 的 `xy`。距离依照 `(目标标高 - DER标高 - 5) / (PDG / 100)` 计算；TP 在明确 DER 处按所选真方位进行 WGS84 椭球正算，展示坐标另行投影。沿用当前开发坐标基准假定，不改写基础坐标。
+响应包括实际输入（含默认 PDG）、条款标识、DER 标高、5 m 起算高、真方位、未舍入距离、DER/TP 经纬度、项目投影框架及 TP 的 `xy`。距离依照 `(目标标高 - DER标高 - 5) / (PDG / 100)` 计算；TP 在明确 DER 处按所选真方位进行 WGS84 椭球正算，展示坐标另行投影。沿用当前开发坐标基准假定，不改写基础坐标。
 
 预览无写入：不创建基础点、航图用点或程序对象，不保存文件，也不返回保护区或完整标称航迹。Vue 已接入参数面板及临时 TP 标记；航图采用结果及持久化已有下述后端接口，前端已接采用、更新与移除。`GET /api/key-positions/departure-tp/defaults` 从本方法输入模型返回 `pdg_percent` 默认值，前端不复制默认常量，没有另建全局默认条件配置。
 
@@ -222,7 +228,7 @@ radius_m = 1000 × TAS_kmh / (20 × π × rate)
 
 | 接口 | 输入与行为 |
 | --- | --- |
-| `GET /api/charts/{chart_id}/points` | 返回用点属性、派生显示名称、经纬度、当前 ARP 平面 `xy` |
+| `GET /api/charts/{chart_id}/points` | 返回用点属性、派生显示名称、经纬度、项目投影平面 `xy` |
 | `POST /api/charts/{chart_id}/points/adopt` | `position_refs` 批量选入定位点、导航台、ARP 或明确角色的跑道位置；重复引用返回已有用点，不覆盖属性 |
 | `PATCH /api/charts/{chart_id}/points` | `point_ids`、`changes`；只改指定属性，`constraints` 中高度与限速分别更新，传 `null` 清空允许为空的字段 |
 | `DELETE /api/charts/{chart_id}/points/{point_id}` | 移除本图用点；若为 TP，同时移除其计算结果，不删除项目基础记录 |

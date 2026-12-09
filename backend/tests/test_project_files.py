@@ -28,7 +28,8 @@ def test_empty_start_and_new_project_use_only_supplied_airport_values():
         assert project['airport']['arp']['longitude_deg'] == NEW_PROJECT['longitude_deg']
         assert all(not rows for rows in project['datasets'].values())
         assert project['charts'] == project['procedures'] == project['nominal_turns'] == []
-        assert state['scene']['arp']['xy'] == [0, 0]
+        assert state['scene']['arp']['xy'][0] > 0
+        assert state['scene']['frame']['epsg'] == 4536
         assert client.post('/api/project/save', json={}).status_code == 409
 
 

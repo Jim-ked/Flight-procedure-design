@@ -5,7 +5,7 @@ from fpd.projects.zwtn import import_zwtn
 
 
 def test_import_keeps_catalog_points_separate_from_colocated_navaids(tmp_path):
-    position = {"latitude_deg": 0, "longitude_deg": 12.34567891, "conversion": "format_only"}
+    position = {"latitude_deg": 0, "longitude_deg": 117.34567891, "conversion": "format_only"}
     catalog_source = {"file": "zwtn-01w.pdf"}
     chart_source = {"file": "approach.pdf"}
     point = {

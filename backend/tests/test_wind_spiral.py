@@ -8,7 +8,7 @@ from fpd.methods.nominal import construct_turn
 from fpd.methods.performance import calculate_turn
 from fpd.methods.wind_spiral import SpiralInputError, construct_spiral
 from fpd.model.data import Fix, Position
-from fpd.model.map import DisplayFrame
+from fpd.model.map import ProjectionFrame
 from fpd.model.performance import TurnInput
 from fpd.model.wind_spiral import SingleSpiralInput, SpiralCurve
 from fpd.spatial.wind_spiral import sample_spiral, spiral_point
@@ -77,7 +77,7 @@ def test_anchor_placement_drift_and_only_requested_auxiliary_parts():
     performance = calculate_turn(
         TurnInput(ias_kt=205, altitude_m=2700, isa_deviation_c=15, bank_deg=25, wind_kt=60)
     )
-    frame = DisplayFrame(proj_definition="local test plane")
+    frame = ProjectionFrame(id="test-grid", epsg=4548, central_meridian_deg=117, proj_definition="test grid")
     result = construct_spiral((0, 0), (1000, 0), parameters, performance, frame)
     assert result.curve.center == pytest.approx((performance.radius_m, 0), abs=1e-8)
     assert result.curve.start_angle_deg == performance.wind.drift_deg
@@ -93,7 +93,7 @@ def test_anchor_placement_drift_and_only_requested_auxiliary_parts():
 
 
 def test_inbound_reference_aligns_base_circle_with_nominal_turn():
-    frame = DisplayFrame(proj_definition="local test plane")
+    frame = ProjectionFrame(id="test-grid", epsg=4548, central_meridian_deg=117, proj_definition="test grid")
     # A south-west inbound leg; the old radial interpretation rotates the base circle by 90°.
     for direction in ["left", "right"]:
         performance = calculate_turn(
@@ -125,7 +125,7 @@ def test_curve_is_tangent_to_elapsed_time_wind_circles():
     performance = calculate_turn(
         TurnInput(ias_kt=205, altitude_m=2700, isa_deviation_c=15, bank_deg=25, wind_kt=60)
     )
-    frame = DisplayFrame(proj_definition="local test plane")
+    frame = ProjectionFrame(id="test-grid", epsg=4548, central_meridian_deg=117, proj_definition="test grid")
     for direction in ["left", "right"]:
         sign = 1 if direction == "left" else -1
         result = construct_spiral(
@@ -163,7 +163,7 @@ def test_spiral_update_replaces_auxiliaries_and_save_reopens_parametric_result(w
             id="direction",
             label="方向点",
             position=Position(
-                latitude_deg=0, longitude_deg=12.4, definition={"kind": "coordinate"}
+                latitude_deg=0, longitude_deg=117.4, definition={"kind": "coordinate"}
             ),
         )
     )
@@ -177,6 +177,9 @@ def test_spiral_update_replaces_auxiliaries_and_save_reopens_parametric_result(w
         assert response.status_code == 200
         state = response.json()
         object_id = state["object"]["id"]
+        scene = client.get("/api/map").json()
+        assert state["object"]["result"]["frame"] == scene["frame"]
+        assert state["map_spiral"]["coordinates"][0] == pytest.approx(scene["fixes"][0]["xy"], rel=0, abs=1e-8)
         assert state["object"]["result"]["curve"]["role"] == "construction"
         assert all(
             state["map_spiral"][key] is not None

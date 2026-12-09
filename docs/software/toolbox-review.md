@@ -30,7 +30,7 @@
 
 | 组 | 工具 | 当前后端及后续实现范围 |
 | --- | --- | --- |
-| 通用 | 坐标转换 | 已接 ARP 局部投影正反算、椭球正反算。替代旧 CAD WCS/中央经线交互；不批量改写基础位置 |
+| 通用 | 坐标转换 | 已接 项目投影正反算、椭球正反算。替代旧 CAD WCS/中央经线交互；不批量改写基础位置 |
 | 通用 | 关键位置计算 | 常规指定高度离场 TP 已接入后端预览、航图采用及更新，Vue 已接参数、临时标记及航图采用/更新；其后逐项接入 FAF/IF、两类 SOC、复飞 TP、C。先分清距离和位置输出、THR/DER 引用、绝对/相对高度、时间与起算高，再接已有公式 |
 | 通用 | 导航设施定位容差 | 下一批：单台、DME、过台盲区。设施类型读取导航台；角精度与距离精度按方法取值，输出容差部件；不假设旧版有双台交会 |
 | 通用 | PBN 定位容差 | 定义导航规范与阶段下的 XTT/ATT 等输入输出，供 PBN 方法共用，不做任意半宽缓冲 |
@@ -69,7 +69,7 @@
 | `model/toolbox.py`、`execution/toolbox.py` | 固定任务目录、稳定工具 ID、动作和结果类别；没有动态插件发现或脚本执行 |
 | `api/toolbox.py` | 目录查询；按已注册接口的 OpenAPI 提供真实路径与契约位置 |
 | `model/coordinates.py`、`execution/coordinates.py` | 坐标工具输入输出、工程引用解析 |
-| `spatial/local_frame.py`、`spatial/geodesic.py` | pyproj 投影与椭球正反算，返回未舍入的值 |
+| `spatial/project_projection.py`、`spatial/geodesic.py` | pyproj 投影与椭球正反算，返回未舍入的值 |
 | `methods/` | 已有专业数值与几何方法，继续按计算主题增加 |
 | `execution/workspace.py` | 预览不写入，创建/更新应用工程状态，保存另行落盘 |
 | Vue `ToolCatalog.vue` | 显示后端目录，按实际已接入的编辑器开启入口；不把“后端可调用”当成“前端面板已做好” |
@@ -80,7 +80,7 @@
 
 标量计算与坐标工具不产生工程对象。预览返回结果和显示几何，`preview:…` 仅为临时图元 ID，不进入工程；正式创建无需提交预览 ID 或先预览。更新仍用已有对象 ID，保持工程/程序归属。预览和正式应用调用同一计算函数；前端已接标称转弯与单风螺旋的显式预览和定位，修改参数会清除旧预览，正式写入仍由生成/更新触发。
 
-坐标工具沿用已有 ARP 等距投影框架。源资料基准未确认这一事实没有因增加接口而改变；WGS84 是当前开发计算假设，不是对资料基准的重新认定。椭球动作明确使用真方位和米，不自动换磁方位，不接 DME 斜距；重合两点返回零距离和空方位。数值不经显示舍入再写回，结果也不自动加入基础点库。[pyproj Geod](https://pyproj4.github.io/pyproj/stable/api/geod.html)、[轴顺序与 Transformer](https://pyproj4.github.io/pyproj/stable/api/transformer.html)
+坐标工具共用项目 CGCS2000 三度带 CM 投影，ARP 只确定中央经线，不作为 XY 原点。源资料基准保持原状，不自动进行基准转换；椭球动作仍采用 WGS84 计算假设。椭球动作明确使用真方位和米，不自动换磁方位，不接 DME 斜距；重合两点返回零距离和空方位。数值不经显示舍入再写回，结果也不自动加入基础点库。[pyproj Geod](https://pyproj4.github.io/pyproj/stable/api/geod.html)、[轴顺序与 Transformer](https://pyproj4.github.io/pyproj/stable/api/transformer.html)
 
 ## 每个方法开发前先明确的内容
 

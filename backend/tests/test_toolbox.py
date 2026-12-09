@@ -40,13 +40,14 @@ def test_catalog_operations_resolve_to_real_openapi_contracts(workspace):
 def test_coordinate_reference_roundtrip_keeps_precision_and_source_data(workspace):
     original = workspace.project.model_dump()
     with TestClient(create_app(workspace.project, workspace.file_path)) as client:
-        zero = client.post("/api/coordinates/local-forward", json={"position": {"kind": "airport"}})
+        zero = client.post("/api/coordinates/projection-forward", json={"position": {"kind": "airport"}})
         assert zero.status_code == 200
-        assert zero.json()["xy"] == pytest.approx([0, 0], abs=1e-8)
-        source = {"kind": "coordinate", "longitude_deg": 12.456789123, "latitude_deg": 0.123456789}
-        forward = client.post("/api/coordinates/local-forward", json={"position": source}).json()
+        assert zero.json()["xy"][0] > 500000
+        assert zero.json()["xy"][1] == pytest.approx(0)
+        source = {"kind": "coordinate", "longitude_deg": 117.456789123, "latitude_deg": 0.123456789}
+        forward = client.post("/api/coordinates/projection-forward", json={"position": source}).json()
         inverse = client.post(
-            "/api/coordinates/local-inverse",
+            "/api/coordinates/projection-inverse",
             json={
                 "east_m": forward["xy"][0],
                 "north_m": forward["xy"][1],
@@ -56,7 +57,7 @@ def test_coordinate_reference_roundtrip_keeps_precision_and_source_data(workspac
             {key: source[key] for key in ("latitude_deg", "longitude_deg")}, abs=1e-10
         )
         assert inverse["frame"] == forward["frame"]
-        assert "source datum not confirmed" in forward["frame"]["datum_assumption"]
+        assert forward["frame"]["epsg"] == 4548
         assert client.get("/api/project").json() == original
         assert not workspace.file_path.exists()
 
@@ -92,14 +93,14 @@ def test_geodesic_uses_true_bearing_metres_and_explicit_zero_distance(workspace)
         assert same["true_bearing_deg"] is None
         assert (
             client.post(
-                "/api/coordinates/local-forward",
+                "/api/coordinates/projection-forward",
                 json={"position": {"kind": "fix", "id": "missing"}},
             ).status_code
             == 404
         )
         assert (
             client.post(
-                "/api/coordinates/local-forward", json={"position": origin | {"latitude_deg": 95}}
+                "/api/coordinates/projection-forward", json={"position": origin | {"latitude_deg": 95}}
             ).status_code
             == 422
         )
@@ -112,7 +113,7 @@ def test_preview_does_not_replace_objects_or_save_and_matches_apply(workspace, k
             id="direction",
             label="方向点",
             position=Position(
-                latitude_deg=0, longitude_deg=12.4, definition={"kind": "coordinate"}
+                latitude_deg=0, longitude_deg=117.4, definition={"kind": "coordinate"}
             ),
         )
     )

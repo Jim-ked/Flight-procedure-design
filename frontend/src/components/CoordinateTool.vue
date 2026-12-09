@@ -6,16 +6,16 @@ import UiIcon from './UiIcon.vue'
 
 const props = defineProps({ project: Object, chartId: String, actions: Array, active: Boolean, busy: Boolean })
 defineEmits(['back'])
-const action = ref('coordinates.local_forward')
+const action = ref('coordinates.projection_forward')
 const definitions = {
-  'coordinates.local_forward': { path: '/local-forward', slots: { position: '位置' } },
-  'coordinates.local_inverse': { path: '/local-inverse', slots: {} },
+  'coordinates.projection_forward': { path: '/projection-forward', slots: { position: '位置' } },
+  'coordinates.projection_inverse': { path: '/projection-inverse', slots: {} },
   'coordinates.geodesic_direct': { path: '/geodesic-direct', slots: { origin: '起算点' } },
   'coordinates.geodesic_inverse': { path: '/geodesic-inverse', slots: { start: '起点', end: '终点' } },
 }
 const drafts = reactive({
-  'coordinates.local_forward': { position: null },
-  'coordinates.local_inverse': { east_m: null, north_m: null },
+  'coordinates.projection_forward': { position: null },
+  'coordinates.projection_inverse': { east_m: null, north_m: null },
   'coordinates.geodesic_direct': { origin: null, true_bearing_deg: null, distance_m: null },
   'coordinates.geodesic_inverse': { start: null, end: null },
 })
@@ -63,7 +63,7 @@ defineExpose({ selectOnMap, picking: pickSlot, cancelPick: () => { pickSlot.valu
           <CoordinatePosition v-for="(label, slot) in definition.slots" :key="action + slot" v-model="inputs[slot]" :label="label" :project="project" :chart-id="chartId" :picking="pickSlot === slot"
             @update:model-value="pickSlot = null" @pick="pickSlot = pickSlot === slot ? null : slot" />
           <div v-if="pickSlot" class="pick-status" role="status">选取{{ definition.slots[pickSlot] }}<button type="button" @click="pickSlot = null">取消</button></div>
-          <template v-if="action === 'coordinates.local_inverse'">
+          <template v-if="action === 'coordinates.projection_inverse'">
             <label>东坐标 E (m)<input v-model.number="inputs.east_m" type="number" step="any" required /></label>
             <label>北坐标 N (m)<input v-model.number="inputs.north_m" type="number" step="any" required /></label>
           </template>
@@ -75,6 +75,7 @@ defineExpose({ selectOnMap, picking: pickSlot, cancelPick: () => { pickSlot.valu
         <p v-if="error" role="alert" class="error-message">{{ error }}</p>
         <dl v-if="result" class="coordinate-result" aria-label="坐标计算结果">
           <template v-if="result.xy">
+            <div><dt>投影</dt><dd>CGCS2000 · CM{{ result.frame.central_meridian_deg }}E</dd></div>
             <div><dt>东坐标 E</dt><dd>{{ result.xy[0].toFixed(3) }} m</dd></div>
             <div><dt>北坐标 N</dt><dd>{{ result.xy[1].toFixed(3) }} m</dd></div>
           </template>

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { api } from './workspace'
 import { showContents } from './workspace'
 
-const position = longitude => ({ latitude_deg: 0, longitude_deg: longitude, definition: { kind: 'coordinate' } })
+const position = longitude => ({ latitude_deg: 0, longitude_deg: 117 + longitude, definition: { kind: 'coordinate' } })
 const sample = { id: 'tp-project', name: 'TP 工具算例', airport: { id: 'arp', icao: 'TEST', name: '算例', arp: position(0) },
   datasets: { obstacles: [], fixes: [], navaids: [], runways: [{ id: 'r', name: '09/27', length_m: 2226.39, width_m: 45,
     positions: [{ id: 'west', position: position(0), elevation_m: 900 }, { id: 'east', position: position(0.02), elevation_m: 950 },

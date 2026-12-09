@@ -10,7 +10,7 @@ from fpd.model.project import Project
 def workspace(tmp_path):
     position = Position(
         latitude_deg=0,
-        longitude_deg=12.34567891,
+        longitude_deg=117.34567891,
         definition={"kind": "coordinate"},
         published={"latitude_raw": "N000000", "elevation_ft_published": 1234},
     )

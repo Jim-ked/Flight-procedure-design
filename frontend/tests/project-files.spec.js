@@ -102,7 +102,7 @@ test('项目新建、文件读写、另存为、取消与跨项目状态清理',
   await expect(page.getByRole('alert')).toContainText('422')
   expect((await (await request.get(api + '/project')).json()).name).toBe('写入后名称')
   const second = { ...created, name: '乙项目', airport: { ...created.airport, name: '乙机场', icao: 'DEMO',
-    arp: { ...created.airport.arp, latitude_deg: 20, longitude_deg: 10 } } }
+    arp: { ...created.airport.arp, latitude_deg: 20, longitude_deg: 110 } } }
   await writeDiskFile('beta.fpd.json', second)
   await openWind(page, '风螺旋')
   await page.getByRole('region', { name: '风螺旋工具', exact: true }).getByRole('textbox', { name: '名称', exact: true }).fill('未应用草稿')
@@ -117,7 +117,7 @@ test('项目新建、文件读写、另存为、取消与跨项目状态清理',
   await expect(page.getByRole('status').first()).toHaveText('已载入')
   await openWind(page, '风螺旋')
   await expect(page.getByRole('region', { name: '风螺旋工具', exact: true }).getByRole('textbox', { name: '名称', exact: true })).not.toHaveValue('未应用草稿')
-  expect((await (await request.get(api + '/project')).json()).airport.arp.longitude_deg).toBe(10)
+  expect((await (await request.get(api + '/project')).json()).airport.arp.longitude_deg).toBe(110)
   await renameProject('乙项目已保存')
   await page.evaluate(() => { window.fileTest.open = 'alpha.fpd.json' })
   await fileAction('打开项目…')

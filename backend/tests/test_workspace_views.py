@@ -13,7 +13,7 @@ def test_result_owner_survives_update_and_reload(workspace, kind):
             label="第二点",
             position=Position(
                 latitude_deg=0,
-                longitude_deg=12.4,
+                longitude_deg=117.4,
                 definition={"kind": "coordinate"},
             ),
         )

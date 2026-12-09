@@ -13,7 +13,6 @@ from fpd.model.project import Project
 from fpd.model.wind_spiral import SingleSpiralInput, SpiralPreview, SpiralState
 from fpd.projects.storage import load_project, save_project
 from fpd.projects.tool_points import input_points, valid_owner
-from fpd.spatial.local_frame import LocalFrame
 from fpd.spatial.nominal_display import display_track
 from fpd.spatial.spiral_display import display_spiral
 
@@ -68,8 +67,7 @@ class Workspace:
             self.procedure(owner)
         turn = calculate_nominal(self.project, object_id if previous else new_id(), inputs)
         turn.procedure_id = owner
-        frame = LocalFrame(self.project.airport.arp)
-        state = NominalState(object=turn, map_track=display_track(turn, frame.description))
+        state = NominalState(object=turn, map_track=display_track(turn))
         if previous is None:
             turns.append(turn)
         else:
@@ -78,8 +76,7 @@ class Workspace:
 
     def preview_nominal(self, inputs: NominalInput) -> NominalPreview:
         turn = calculate_nominal(self.project, "preview:turn.nominal", inputs)
-        frame = LocalFrame(self.project.airport.arp)
-        return NominalPreview(result=turn.result, map_track=display_track(turn, frame.description))
+        return NominalPreview(result=turn.result, map_track=display_track(turn))
 
     def remove_nominal(self, object_id: str) -> None:
         turns = self.project.nominal_turns
@@ -101,8 +98,7 @@ class Workspace:
             self.procedure(owner)
         spiral = calculate_spiral(self.project, object_id if previous else new_id(), inputs)
         spiral.procedure_id = owner
-        frame = LocalFrame(self.project.airport.arp)
-        state = SpiralState(object=spiral, map_spiral=display_spiral(spiral, frame.description))
+        state = SpiralState(object=spiral, map_spiral=display_spiral(spiral))
         if previous is None:
             spirals.append(spiral)
         else:
@@ -115,9 +111,8 @@ class Workspace:
 
     def preview_spiral(self, inputs: SingleSpiralInput) -> SpiralPreview:
         spiral = calculate_spiral(self.project, "preview:wind_spiral.single", inputs)
-        frame = LocalFrame(self.project.airport.arp)
         return SpiralPreview(
-            result=spiral.result, map_spiral=display_spiral(spiral, frame.description)
+            result=spiral.result, map_spiral=display_spiral(spiral)
         )
 
     def procedure(self, procedure_id: str) -> Procedure:

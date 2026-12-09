@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { api, openProcedure } from './workspace'
 
-const position = longitude_deg => ({ latitude_deg: 0, longitude_deg, definition: { kind: 'coordinate' } })
+const position = longitude_deg => ({ latitude_deg: 0, longitude_deg: 117 + longitude_deg, definition: { kind: 'coordinate' } })
 const sample = { id: 'coordinates', name: '坐标工具算例',
   airport: { id: 'arp', icao: 'TEST', name: '算例', arp: position(0) },
   datasets: { fixes: [{ id: 'a', label: 'A', position: position(0) }, { id: 'b', label: 'B', position: position(0.03) }], navaids: [], runways: [], obstacles: [] },
@@ -34,16 +34,16 @@ test('坐标四动作保持输入精度、区分方位和距离且不写入项�
   try {
     await request.post(api + '/project/load', { data: sample }); await open(page)
     const baseline = await (await request.get(api + '/project/file')).json()
-    const lat = 0.123456789123, lon = 0.234567891234
+    const lat = 0.123456789123, lon = 117.234567891234
     await coordinate(page, '位置', lat, lon)
-    const sent = page.waitForRequest(r => r.url().endsWith('/coordinates/local-forward'))
-    const local = await calculate(page, 'local-forward')
+    const sent = page.waitForRequest(r => r.url().endsWith('/coordinates/projection-forward'))
+    const local = await calculate(page, 'projection-forward')
     expect((await sent).postDataJSON().position).toEqual({ kind: 'coordinate', latitude_deg: lat, longitude_deg: lon })
-    await method(page, 'local_inverse')
+    await method(page, 'projection_inverse')
     await expect(output(page)).toHaveCount(0)
     await tool(page).getByLabel('东坐标 E (m)').fill(String(local.xy[0]))
     await tool(page).getByLabel('北坐标 N (m)').fill(String(local.xy[1]))
-    const reverse = await calculate(page, 'local-inverse')
+    const reverse = await calculate(page, 'projection-inverse')
     expect(reverse.position.latitude_deg).toBeCloseTo(lat, 10)
     expect(reverse.position.longitude_deg).toBeCloseTo(lon, 10)
     await method(page, 'geodesic_direct')
@@ -106,15 +106,15 @@ test('修改输入使迟到响应失效，离开坐标工具清除结果', async
   try {
     await request.post(api + '/project/load', { data: sample }); await open(page)
     const baseline = await (await request.get(api + '/project')).json()
-    await coordinate(page, '位置', 0, 1)
+    await coordinate(page, '位置', 0, 118)
     let received
     const held = new Promise(resolve => { release = resolve }), ready = new Promise(resolve => { received = resolve })
-    await page.route('**/coordinates/local-forward', async route => { const response = await route.fetch(); received(); await held; await route.fulfill({ response }) })
+    await page.route('**/coordinates/projection-forward', async route => { const response = await route.fetch(); received(); await held; await route.fulfill({ response }) })
     await tool(page).getByRole('button', { name: '计算', exact: true }).click(); await ready
-    await tool(page).getByLabel('位置经度 (°)').fill('2')
+    await tool(page).getByLabel('位置经度 (°)').fill('119')
     release(); await page.unrouteAll({ behavior: 'wait' })
     await expect(output(page)).toHaveCount(0)
-    await calculate(page, 'local-forward')
+    await calculate(page, 'projection-forward')
     await tool(page).getByRole('button', { name: '返回工具目录', exact: true }).click()
     await page.getByRole('button', { name: '坐标转换', exact: true }).click()
     await expect(output(page)).toHaveCount(0)

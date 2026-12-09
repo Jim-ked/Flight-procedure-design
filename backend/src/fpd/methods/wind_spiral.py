@@ -1,7 +1,7 @@
 from math import atan2, degrees, dist, pi, radians
 
 from fpd.model.geometry import Circle
-from fpd.model.map import XY, DisplayFrame
+from fpd.model.map import XY, ProjectionFrame
 from fpd.model.performance import TurnResult
 from fpd.model.wind_spiral import SingleSpiralInput, SpiralCurve, SpiralResult
 from fpd.spatial.curves import polar
@@ -17,7 +17,7 @@ def construct_spiral(
     direction_point: XY,
     inputs: SingleSpiralInput,
     performance: TurnResult,
-    frame: DisplayFrame,
+    frame: ProjectionFrame,
 ) -> SpiralResult:
     if dist(start, direction_point) < 1e-6:
         raise SpiralInputError("基准起点与方向点重合，无法确定构造方向")
