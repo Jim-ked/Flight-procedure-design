@@ -19,12 +19,12 @@ import { Circle, Fill, RegularShape, Stroke, Style, Text } from 'ol/style.js'
 import 'ol/ol.css'
 
 const props = defineProps({ scene: Object, layers: Array, settings: Object, viewId: String,
-  picking: Boolean, selection: Object, focusRequest: Object, preview: Object })
+  picking: Boolean, selection: Object, focusRequest: Object, preview: Object, drawingPreview: Object })
 const emit = defineEmits(['select'])
 const target = ref(null), previewMarker = ref(null)
 const cursor = ref('')
 const resolution = ref(1)
-let map, observer, highlight, previewOverlay
+let map, observer, highlight, previewOverlay, drawingPreviewLayer
 let drawingLayers = []
 
 function pointMarkers(feature, stroke, color) {
@@ -117,6 +117,24 @@ function fitPreview() {
   map.updateSize()
   if (props.preview) map.getView().fit(buffer(new Point(props.preview.xy).getExtent(), 600), { padding: [35, 40, 35, 40] })
 }
+function showDrawingPreview() {
+  if (!drawingPreviewLayer) return
+  const source = drawingPreviewLayer.getSource()
+  source.clear()
+  if (!props.drawingPreview) return
+  const geometry = props.drawingPreview.geometry
+  const lines = [geometry.coordinates, ...[geometry.base_circle, geometry.start_edge, geometry.end_edge].filter(Boolean)]
+  source.addFeatures(lines.map((line, index) => {
+    const feature = new Feature({ geometry: new LineString(line) })
+    feature.setStyle(new Style({ stroke: new Stroke({ color: '#b66b00', width: index ? 1 : 2, lineDash: index ? [3, 5] : [8, 4] }) }))
+    return feature
+  }))
+}
+function fitDrawingPreview() {
+  map.updateSize()
+  map.getView().fit(buffer(drawingPreviewLayer.getSource().getExtent(), 300), { padding: [35, 40, 35, 40] })
+}
+watch(() => props.drawingPreview, showDrawingPreview)
 watch(() => props.preview, value => previewOverlay?.setPosition(value?.xy), { flush: 'post' })
 function getCamera() { return { center: map.getView().getCenter(), resolution: map.getView().getResolution() } }
 function restoreView() {
@@ -154,7 +172,8 @@ watch(() => props.focusRequest, request => {
 onMounted(() => {
   const projection = new Projection({ code: props.scene.frame.id, units: 'm', getPointResolution: value => value })
   highlight = new VectorLayer({ source: new VectorSource(), style: feature => style(feature, true) })
-  map = new Map({ target: target.value, layers: [highlight],
+  drawingPreviewLayer = new VectorLayer({ source: new VectorSource(), zIndex: 110 })
+  map = new Map({ target: target.value, layers: [highlight, drawingPreviewLayer],
     view: new View({ projection, center: [0, 0], resolution: 20, minResolution: 0.1, maxResolution: 2000, enableRotation: false }),
     controls: controls({ rotate: false, attribution: false }).extend([new ScaleLine({ units: 'metric' })]),
     interactions: interactions({ altShiftDragRotate: false, pinchRotate: false }),
@@ -162,11 +181,12 @@ onMounted(() => {
   previewOverlay = new Overlay({ element: previewMarker.value, positioning: 'center-center', stopEvent: false })
   map.addOverlay(previewOverlay)
   previewOverlay.setPosition(props.preview?.xy)
+  showDrawingPreview()
   rebuild()
   map.on('singleclick', event => {
     const feature = map.forEachFeatureAtPixel(event.pixel, feature =>
       props.picking && ['nominal_turns', 'wind_spirals', 'leg_tracks'].includes(feature.get('dataset')) ? undefined : feature,
-    { hitTolerance: 6 })
+    { hitTolerance: 6, layerFilter: layer => layer !== drawingPreviewLayer })
     if (feature) emit('select', { dataset: feature.get('dataset'), id: feature.get('id'), reference: feature.get('reference'), chartId: feature.get('chartId'), procedureId: feature.get('procedureId') })
   })
   map.on('pointermove', event => { cursor.value = `E ${event.coordinate[0].toFixed(1)}  N ${event.coordinate[1].toFixed(1)} m` })
@@ -176,7 +196,7 @@ onMounted(() => {
   restoreView()
 })
 onUnmounted(() => { observer.disconnect(); map.dispose() })
-defineExpose({ fitAll, fitAirport, fitLayer, fitPreview, getCamera })
+defineExpose({ fitAll, fitAirport, fitLayer, fitPreview, fitDrawingPreview, getCamera })
 </script>
 <template>
   <section class="design-map" aria-label="设计图面">
@@ -185,7 +205,7 @@ defineExpose({ fitAll, fitAirport, fitLayer, fitPreview, getCamera })
       <div ref="previewMarker" class="tp-preview-marker" aria-label="TP 图面预览"><span>TP（预览）</span></div>
       <div class="north-arrow" aria-hidden="true">N<span>↑</span></div>
     </div>
-    <footer class="map-footer"><span>ARP 局部平面 · m</span><span>{{ cursor }}</span></footer>
+    <footer class="map-footer"><span>ARP 局部平面 · m</span><span v-if="drawingPreview" role="status">{{ drawingPreview.kind === 'nominal' ? '标称航迹预览' : '风螺旋预览' }}</span><span>{{ cursor }}</span></footer>
   </section>
 </template>
 

@@ -78,7 +78,7 @@
 
 `GET /api/tools` 返回完整目录；`GET /api/tools/{tool_id}` 返回已接动作的 HTTP 方法、路径及 `openapi_ref`。输入、输出、路径和 query 参数仍由 FastAPI/Pydantic 生成，目录不维护第二份字段校验。未知工具返回 404，未实现工具返回空动作列表；没有会返回假成功的通用 run 接口。[FastAPI OpenAPI](https://fastapi.tiangolo.com/how-to/extending-openapi/)
 
-标量计算与坐标工具不产生工程对象。预览返回结果和显示几何，`preview:…` 仅为临时图元 ID，不进入工程；正式创建无需提交预览 ID 或先预览。更新仍用已有对象 ID，保持工程/程序归属。预览和正式应用调用同一计算函数，前端后续可用预览接口做参数调整后的显示，目前界面仍采用显式生成/更新。
+标量计算与坐标工具不产生工程对象。预览返回结果和显示几何，`preview:…` 仅为临时图元 ID，不进入工程；正式创建无需提交预览 ID 或先预览。更新仍用已有对象 ID，保持工程/程序归属。预览和正式应用调用同一计算函数；前端已接标称转弯与单风螺旋的显式预览和定位，修改参数会清除旧预览，正式写入仍由生成/更新触发。
 
 坐标工具沿用已有 ARP 等距投影框架。源资料基准未确认这一事实没有因增加接口而改变；WGS84 是当前开发计算假设，不是对资料基准的重新认定。椭球动作明确使用真方位和米，不自动换磁方位，不接 DME 斜距；重合两点返回零距离和空方位。数值不经显示舍入再写回，结果也不自动加入基础点库。[pyproj Geod](https://pyproj4.github.io/pyproj/stable/api/geod.html)、[轴顺序与 Transformer](https://pyproj4.github.io/pyproj/stable/api/transformer.html)
 
