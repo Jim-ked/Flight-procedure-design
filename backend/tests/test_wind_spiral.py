@@ -34,6 +34,7 @@ def inputs(**changes):
         name="单螺旋",
         start={"kind": "fix", "id": "fix"},
         direction_point={"kind": "fix", "id": "direction"},
+        direction_mode="start_edge",
         ias_kt=205,
         altitude_m=2700,
         isa_deviation_c=15,
@@ -191,6 +192,14 @@ def test_spiral_update_replaces_auxiliaries_and_save_reopens_parametric_result(w
         assert updated["map_spiral"]["base_circle"] is None
         assert updated["map_spiral"]["start_edge"] is None
         before = client.get("/api/project").json()
+        missing_mode = parameters.model_dump(exclude={"direction_mode"})
+        for endpoint, method in [(url + "/preview", client.post), (url, client.post),
+                                 (f"{url}/{object_id}", client.put)]:
+            rejected = method(endpoint, json=missing_mode)
+            assert rejected.status_code == 422
+            assert any(item["loc"][-1] == "direction_mode" and item["type"] == "missing"
+                       for item in rejected.json()["detail"])
+        assert client.get("/api/project").json() == before
         invalid = parameters.model_dump() | {"wind_kt": 1000}
         assert client.put(f"{url}/{object_id}", json=invalid).status_code == 422
         assert client.post(url, json=invalid).status_code == 422

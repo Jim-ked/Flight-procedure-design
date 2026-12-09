@@ -333,19 +333,27 @@ async function locate(selection = mapSelection.value, owner = procedureId.value)
   await nextTick()
   focusRequest.value = { ...selection }
 }
-async function newDesign(kind = windAction.value) {
+async function activateDesign(kind, task) {
   const parameters = { ...toolParameters.value }
   windParameter.value = parameters.wind_kt
   cancelPick()
   windAction.value = kind
-  tasks[kind] = { id: 'new:' + activeId.value, procedureId: procedureId.value }
+  tasks[kind] = task
   panel.value = 'wind'
   rightMode.value = 'tools'
   rightOpen.value = true
   await nextTick()
-  activeEditor.value.setParameters(parameters)
+  activeEditor.value.initializeParameters(parameters)
 }
-function switchAction(kind) { if (kind !== windAction.value) newDesign(kind) }
+function newDesign(kind = windAction.value) {
+  return activateDesign(kind, { id: 'new:' + activeId.value, procedureId: procedureId.value })
+}
+function switchAction(kind) {
+  if (kind === windAction.value) return
+  const task = tasks[kind]
+  const viewId = task.id.startsWith('new:') ? task.id.slice(4) : task.procedureId ?? 'project'
+  return viewId === activeId.value ? activateDesign(kind, task) : newDesign(kind)
+}
 async function locateTP() {
   tableMaximized.value = false
   await nextTick()
