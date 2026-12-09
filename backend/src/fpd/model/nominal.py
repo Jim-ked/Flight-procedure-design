@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from fpd.model.base import Entity, Model
-from fpd.model.data import ToolPositionRef
+from fpd.model.data import DrawingPosition
 from fpd.model.geometry import Arc, Line
 from fpd.model.map import XY, MapCurve, ProjectionFrame
 from fpd.model.performance import TasInput, TurnResult
@@ -16,13 +16,13 @@ class AngleEnd(Model):
 
 class PointEnd(Model):
     kind: Literal["exit_point"] = "exit_point"
-    exit_point: ToolPositionRef
+    exit_point: DrawingPosition
 
 
 class NominalInput(TasInput):
     name: str = Field(min_length=1)
-    start: ToolPositionRef
-    turn_point: ToolPositionRef
+    start: DrawingPosition
+    turn_point: DrawingPosition
     bank_deg: float = Field(gt=0, lt=90)
     turn_direction: Literal["left", "right"]
     end: Annotated[AngleEnd | PointEnd, Field(discriminator="kind")]

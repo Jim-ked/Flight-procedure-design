@@ -111,6 +111,16 @@ class ChartPointInput(Model):
 ToolPositionRef = Annotated[PositionRef | ChartPointInput, Field(discriminator="kind")]
 
 
+class GridPoint(Model):
+    """A drawing position in the project's fixed grid, not a registered fix."""
+
+    kind: Literal["grid_point"] = "grid_point"
+    xy: tuple[float, float]
+
+
+DrawingPosition = Annotated[ToolPositionRef | GridPoint, Field(discriminator="kind")]
+
+
 class ChartRecordRef(RecordRef):
     kind: Literal["fix", "navaid"]
 

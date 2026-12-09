@@ -154,6 +154,13 @@ function editParameter(key, value) {
   activeEditor.value.setParameters({ [key]: value })
 }
 const picking = computed(() => legPicking.value || Boolean(editor.value?.picking))
+const drawingPointPick = computed(() => panel.value === 'wind' && Boolean(editor.value?.picking))
+const drawingPositions = computed(() => {
+  if (panel.value !== 'wind' || !editor.value) return []
+  const inputs = editor.value.inputs
+  return [inputs.start, inputs.turn_point, inputs.direction_point, inputs.end?.exit_point]
+    .filter(position => position?.kind === 'grid_point').map(position => position.xy)
+})
 const taskOwner = computed(() => {
   const id = tasks[windAction.value]?.procedureId
   return id ? procedure(id).name : '工程构造'
@@ -312,7 +319,13 @@ function selectOnMap(selection) {
   if (busy.value) return
   if (selection.dataset === 'chart_points') { mapSelection.value = selection; if (!editor.value?.selectOnMap(selection)) openChartPoints(); return }
   if (legPicking.value) { legEditor.value.selectOnMap(selection); return }
-  if (picking.value) { selectRecord(selection.dataset, selection.id); return }
+  if (picking.value) {
+    if (selection.reference?.kind === 'grid_point') {
+      editor.value.selectOnMap(selection)
+      mapSelection.value = null
+    } else selectRecord(selection.dataset, selection.id)
+    return
+  }
   if (selection.dataset === 'vor_tolerances') { openObject('vor', selection.id); return }
   const kind = Object.keys(methods).find(key => methods[key].collection === selection.dataset)
   if (kind) { openObject(kind, selection.id); return }
@@ -528,7 +541,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
           <Splitpanes horizontal class="map-table-panes" :maximize-panes="false">
             <Pane :size="tableMaximized ? 0 : tableOpen ? 100 - tableSize : 100" :min-size="tableMaximized ? 0 : 20">
               <DesignMap ref="mapPanel" :scene="scene" :layers="layers" :settings="settings" :view-id="activeId"
-                :preview="visibleTP" :drawing-preview="drawingPreview" :picking="picking" :selection="mapSelection" :focus-request="focusRequest" @select="selectOnMap" @pointerdown="activeArea = 'map'" />
+                :preview="visibleTP" :drawing-preview="drawingPreview" :picking="picking" :drawing-point-pick="drawingPointPick" :drawing-positions="drawingPositions" :selection="mapSelection" :focus-request="focusRequest" @select="selectOnMap" @pointerdown="activeArea = 'map'" />
             </Pane>
             <Pane v-if="tableOpen && table" :size="tableMaximized ? 100 : tableSize" :min-size="20">
               <section class="table-pane" @focusin="activeArea = 'table'" @pointerdown="activeArea = 'table'">

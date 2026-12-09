@@ -26,6 +26,7 @@ const groups = computed(() => {
       <select :aria-label="label" :value="modelValue ? JSON.stringify(modelValue) : ''" required
         @change="emit('update:modelValue', JSON.parse($event.target.value))">
         <option value="" disabled>选择点位</option>
+        <option v-if="modelValue?.kind === 'grid_point'" :value="JSON.stringify(modelValue)">{{ positionLabel(project, modelValue) }}</option>
         <optgroup v-for="group in groups" :key="group.name" :label="group.name">
           <option v-for="option in group.options" :key="JSON.stringify(option.value)" :value="JSON.stringify(option.value)">{{ option.label }}</option>
         </optgroup>
