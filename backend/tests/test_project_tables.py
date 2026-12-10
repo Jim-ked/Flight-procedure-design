@@ -101,7 +101,8 @@ def test_runway_roles_share_positions_without_guessing_and_navaids_remain_distin
     assert api.get('/api/map').status_code == 200
     response = api.patch(f"/api/project/tables/{table['id']}/records", json=[
         {'record_id': table['records'][1]['id'], 'field': 'longitude_deg', 'value': 80.001}])
-    assert response.status_code == 422 and '位置编号' in response.text
+    assert response.status_code == 200
+    assert all(r['values']['longitude_deg'] == 80.001 for r in response.json()['records'])
     fix = commit(api, payload(api))
     row = {**fix['records'][0]['values'], 'ident': 'AB', 'facility_type': 'VOR/DME',
            'frequency': 113.1, 'frequency_unit': 'MHz', 'channel': '78X', 'antenna_elevation_m': 1431}

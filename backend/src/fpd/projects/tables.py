@@ -68,18 +68,37 @@ def store_table(project: Project, table: ProjectTable) -> None:
     else:
         project.tables[index] = table
     project.__dict__.pop("grid", None)
+    from fpd.projects.chart_data import sync_reference_points
+    for chart in project.charts:
+        sync_reference_points(project, chart)
 
 
 def edit_cells(table: ProjectTable, edits: list[dict]) -> ProjectTable:
     payload = table.model_dump()
     rows = {row["id"]: row for row in payload["records"]}
     fields = {field.name for field in table.fields}
+    assigned = {}
     for edit in edits:
         if edit["record_id"] not in rows:
             raise TableError("记录不存在")
         if edit["field"] not in fields:
             raise TableError(f"字段不存在：{edit['field']}")
-        rows[edit["record_id"]]["values"][edit["field"]] = edit["value"]
+        targets = [rows[edit["record_id"]]]
+        if table.category == "runways":
+            value = targets[0]["values"]
+            same_runway = [r for r in rows.values() if r["values"]["runway"] == value["runway"]]
+            if edit["field"] in {"longitude_deg", "latitude_deg", "elevation_m", "position_id"}:
+                targets = [r for r in same_runway if r["values"]["position_id"] == value["position_id"]]
+            elif edit["field"] in {"length_m", "width_m", "runway"}:
+                targets = same_runway
+            elif edit["field"] in {"true_bearing_deg", "magnetic_bearing_deg"}:
+                targets = [r for r in same_runway if r["values"]["direction"] == value["direction"]]
+        for row in targets:
+            key = (row["id"], edit["field"])
+            if key in assigned and assigned[key] != edit["value"]:
+                raise TableError("同一位置或方向收到不同赋值，请统一后再应用")
+            assigned[key] = edit["value"]
+            row["values"][edit["field"]] = edit["value"]
     return validate_table(payload)
 
 
@@ -124,7 +143,9 @@ def table_users(project: Project, table: ProjectTable, record_ids: set[str] | No
             return any(contains_reference(item) for item in value)
         return False
 
-    users = []
+    users = [chart.name for chart in project.charts if any(
+        ref.table_id == table.id and (record_ids is None or ref.record_ids is None or bool(set(ref.record_ids) & ids))
+        for ref in chart.data_references)]
     objects = [(item, item.name) for item in [*project.charts, *project.procedures]]
     objects.extend((item, item.inputs.name) for item in [*project.nominal_turns, *project.wind_spirals])
     objects.extend((item, f"VOR 角容差 {item.id}") for item in project.vor_tolerances)

@@ -5,11 +5,11 @@ import UiIcon from './UiIcon.vue'
 const props = defineProps({ layers: Array, settings: Object, selection: Object })
 const emit = defineEmits(['changed', 'table', 'locate'])
 const groups = computed(() => [...new Set(props.layers.map(layer => layer.group))])
-const selectedId = ref(props.layers[0].id)
+const selectedId = ref(props.layers[0]?.id)
 const selected = computed(() => props.layers.find(layer => layer.id === selectedId.value))
-const hasTable = computed(() => selected.value.dataset in datasetNames || ['chart_points', 'leg_tracks'].includes(selected.value.dataset))
+const hasTable = computed(() => selected.value && (selected.value.dataset in datasetNames || ['chart_points', 'leg_tracks'].includes(selected.value.dataset)))
 watch(() => props.layers, layers => {
-  if (!layers.some(layer => layer.id === selectedId.value)) selectedId.value = layers[0].id
+  if (!layers.some(layer => layer.id === selectedId.value)) selectedId.value = layers[0]?.id
 }, { flush: 'sync' })
 watch(() => props.selection, selection => {
   const layer = props.layers.find(layer => layer.dataset === selection?.dataset && layer.items.some(item => item.id === selection.id))
@@ -30,7 +30,7 @@ const symbols = {
   <section class="layer-contents" aria-label="图层目录">
     <div class="layer-toolbar">
       <button :disabled="!hasTable" @click="emit('table', selected.dataset, selected.procedureId, selected.chartId)"><UiIcon name="table" />属性表</button>
-      <button :disabled="!selected.items.length" @click="emit('locate', selected.id)"><UiIcon name="locate" />图层定位</button>
+      <button :disabled="!selected?.items.length" @click="emit('locate', selected.id)"><UiIcon name="locate" />图层定位</button>
     </div>
     <div class="layer-list">
       <details v-for="group in groups" :key="group" open>
@@ -48,7 +48,7 @@ const symbols = {
         </div>
       </details>
     </div>
-    <div class="layer-style">
+    <div v-if="selected" class="layer-style">
       <label>颜色<input type="color" :aria-label="selected.name + '颜色'" :value="settings.layers[selected.id].color" @input="change(selected, 'color', $event.target.value)" /></label>
       <label><input type="checkbox" :aria-label="selected.name + '标注'" :checked="settings.layers[selected.id].labels" @change="change(selected, 'labels', $event.target.checked)" />标注</label>
     </div>

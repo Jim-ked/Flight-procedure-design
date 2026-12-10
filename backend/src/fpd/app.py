@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from fpd.api.catalog import create_catalog_router
+from fpd.api.chart_data import create_chart_data_router
 from fpd.api.chart_points import create_chart_point_router
 from fpd.api.coordinates import create_coordinate_router
 from fpd.api.key_positions import create_key_position_router
@@ -36,6 +37,7 @@ def create_app(project: Project | None = None, file_path: Path | None = None) ->
     workspace = Workspace(project, file_path)
     app.include_router(create_router(workspace))
     app.include_router(create_catalog_router(workspace))
+    app.include_router(create_chart_data_router(workspace))
     app.include_router(create_sequence_router(workspace))
     app.include_router(create_chart_point_router(workspace))
     app.include_router(create_leg_router(workspace))

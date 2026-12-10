@@ -64,15 +64,23 @@ class Procedure(Entity):
     published: dict[str, JsonValue] = Field(default_factory=dict)
 
 
+class ChartDataReference(Model):
+    table_id: str
+    record_ids: list[str] | None = None
+
+
 class Chart(Entity):
     name: str
     number: str = ""
+    data_references: list[ChartDataReference] = Field(default_factory=list)
     legs: list[FlightLeg] = Field(default_factory=list)
     points: list[ChartPoint] = Field(default_factory=list)
     departure_tps: list[DepartureTP] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def valid_points(self) -> "Chart":
+        if len({reference.table_id for reference in self.data_references}) != len(self.data_references):
+            raise ValueError("同一航图只能引用同一项目表一次")
         if len({point.id for point in self.points}) != len(self.points):
             raise ValueError("同一航图内的用点 ID 不能重复")
         refs = [point.position_ref for point in self.points]

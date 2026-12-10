@@ -118,3 +118,5 @@ DME 同栏面板使用 `codex/dme-tolerance-panel`，依赖 `codex/dme-distance-
 DME 斜距改正使用 `codex/dme-slant-correction`，依赖 `codex/dme-tolerance-panel`；读取导航台天线标高，按航空器绝对高度求名义水平距离，原窗格勾选调用。结果为局部水平距离，不直接用作格网半径；容差几何后续接入。
 
 向台 VOR/DME 定位容差使用 `codex/vor-dme-homing-fix`，依赖 `codex/dme-slant-correction`；按明确场景条款接入三弧、径向边界和精确交点的局部后端几何。图面放置与前端后续接入，不扩展完整等待保护区。
+
+跑道位置显示与航图数据引用使用 `codex/chart-data-references`，依赖 `codex/project-data-tables`；修正按用途行展示位置的重复，接入整表/指定记录引用与同图用点属性复用。人工导入会话在更新开发服务前单独保存，测试使用独立端口。
