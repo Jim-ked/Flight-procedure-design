@@ -1,6 +1,6 @@
 # 数据、程序与工具后端
 
-当前实现 ZWTN 数据接入、工程读写、航图与程序管理、点序引用编辑、基础数据展示几何，局部标称转弯与单风螺旋，以及风标恢复模型的真空速和转弯性能标量计算。对应的[Vue 工作区](../frontend/README.md)已接入。基础数据暂为只读；共用航段、完整程序航迹与保护区方法随后按需要实现。
+当前项目数据采用多表与类型化字段，已接通 CSV 导入、编辑和文件保存重开。对应的 [Vue 工作区](../frontend/README.md)已接入。既有航图、程序和专业方法继续保留；航图引用与坐标工具按[新设计](../docs/software/chart-coordinate-design.md)分步接入，旧项目投影接口不是新坐标工具的完成状态。
 
 一个项目组织一个机场的多张航图，每张航图组织多个程序。`Project.charts` 保存航图名称和可选图号，`Procedure.chart_id` 表达归属。名称由用户填写，不从机场、跑道或程序类型生成。
 
@@ -24,15 +24,32 @@
 
 | 操作 | 接口与行为 |
 | --- | --- |
-| 新建 | `POST /api/project/new`，输入 `name`、`airport_name`、`icao`、ARP 的 `latitude_deg`/`longitude_deg`；返回 project 和 scene |
-| 从浏览器打开 | `POST /api/project/load`，请求为完整 Project；验证并生成图面后才替换当前工程，返回 project 和 scene |
+| 新建 | `POST /api/project/new`，输入 `name`、`airport_name`、`icao`、ARP 的 `latitude_deg`/`longitude_deg`、`geographic_datum`；返回 project |
+| 从浏览器打开 | `POST /api/project/load`，请求为完整 Project；验证表数据后替换当前工程，返回 project |
 | 导出项目文件内容 | `GET /api/project/file`，由 Python 序列化 JSON；浏览器写入用户选择的文件 |
 | 当前后端文件路径 | `GET /api/project/location`，返回 `{path}`，内存项目为 null |
 | 切换到浏览器文件 | `POST /api/project/browser-file`，清除后端旧路径，避免另存后再次写回原文件 |
 
-新建项目不自动保存，不填默认 ARP，不复制基础数据、程序或图形。经纬度保持输入数值精度；机场标高和磁差暂为空。旧的 `POST /api/project/open`、`POST /api/project/save` 路径接口继续用于本机开发与由启动命令打开的文件。新建或浏览器打开后，没有后端文件路径的直接 save 请求返回 409，不覆盖上一个项目。
+项目新建、打开及基础表编辑不触发绘图或坐标计算；图面在进入航图工作区后单独请求。新建项目不自动保存，不填默认 ARP，不复制基础数据、程序或图形。经纬度保持输入数值精度；机场标高和磁差暂为空。旧的 `POST /api/project/open`、`POST /api/project/save` 路径接口继续用于本机开发与由启动命令打开的文件。新建或浏览器打开后，没有后端文件路径的直接 save 请求返回 409，不覆盖上一个项目。
 
-文件 `format_version` 为 2。旧版投影结果及视图坐标不兼容，不增加迁移或转换入口；本机 ZWTN 开发工程由已整理的原始输入重新导入。
+文件 `format_version` 为 3；`tables` 保存字段定义和经纬度记录，地理基准明确选择 WGS84、CGCS2000 或 Beijing1954。旧格式不读取、不迁移。`Project.datasets` 仅为计算模块读取的业务对象视图，不序列化、不接收写入；编辑必须通过项目表操作。
+
+## 项目表接口
+
+| 操作 | 接口 |
+| --- | --- |
+| 标准字段/CSV 空模板 | `GET /api/project/tables/schema/{category}`、`template/{category}` |
+| 读取 CSV 表头和前 20 行 | `POST /api/project/tables/inspect` |
+| 全文件校验，不写入 | `POST /api/project/tables/preview` |
+| 新建表/追加 | `POST /api/project/tables/import`，追加时指定 `target_id` |
+| 修改单元格/批量/粘贴 | `PATCH /api/project/tables/{id}/records`，`[{record_id, field, value}]` |
+| 新增/删除记录 | `POST .../{id}/records`、`POST .../{id}/remove-records` |
+| 编辑字段 | `PUT .../{id}/fields`，字段定义、显式重命名映射、删除有值字段确认 |
+| 重命名/删除表 | `PATCH /api/project/tables/{id}`、`DELETE /api/project/tables/{id}` |
+
+类别为 `fixes/obstacles/navaids/runways`。导入请求包含 `category/name/datum/content/fields/target_id?`；要求输入地理基准与项目一致，未实现跨基准转换。可空标准列也保留表头，缺值留空；追加使用目标表的完整字段集合，包括自定义列。外部编号每表唯一，内部记录身份独立生成。批量先在副本完成校验，再替换整表；不自动覆盖重复编号或跳过错误行。
+
+删除检查当前使用关系。空间字段尚未接入已有成果重算时，已使用记录不能直接改动这些字段；普通文字和自定义列可编辑。数据导入不建立航图引用。
 
 ## 后端工具箱
 
@@ -72,13 +89,13 @@ python -m venv .venv
 将已整理数据导入独立工程文件，目标文件夹需已存在：
 
 ```powershell
-.venv/Scripts/python -m fpd import-zwtn '完整路径/ZWTN基础数据.json' '完整路径/zwtn.fpd.json'
+.venv/Scripts/python -m fpd import-zwtn '完整路径/ZWTN基础数据.json' '完整路径/zwtn.fpd.json' --geographic-datum WGS84
 .venv/Scripts/python -m fpd serve '完整路径/zwtn.fpd.json' --port 8000
 ```
 
 服务只监听本机 `127.0.0.1`。启动后在 `http://127.0.0.1:8000/docs` 调试接口；终端 Ctrl+C 停止。本阶段使用单进程，不启用多 worker。接口处理短小的本机读写和路径操作，尚未加入耗时计算。
 
-`import-zwtn` 只接受已整理数据的确定结构，不读取原始 PDF，不猜字段、不补默认坐标。它保留原始公布值和推导记录，直接采用既有坐标；跑道位置按已确认的 ZWTN 端点关系归并。导入仅建立四类基础数据，不预建程序、点序、航迹或保护区。
+`import-zwtn` 仅供开发人员从已整理的 ZWTN 源结构重建算例，须明确提供地理基准；命令中的 WGS84 仅演示参数，不代表源资料已声明该基准。它保留规范业务字段和既有坐标，不读 PDF、不猜坐标，不预建航图和程序。正常界面通过目录导入 CSV，新项目不内置 ZWTN。
 
 基础定位点只装载 `sources` 中明确列有 `zwtn-01w.pdf` 的记录，其他航图局部位置留在输入资料中。输入应保留 01W 的全部 42 条点记录，包括 YUF 点；旧整理文件曾移除 YUF 点，需使用修订后的本机输入。导入器不会从导航台自动补造定位点。YUF 点与 YUF VOR/DME 台分别保存在 `fixes`、`navaids`，同址不合并，工具引用包含对象类型。本机候选的现有程序属性和构造结果已保留。
 

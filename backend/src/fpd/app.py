@@ -14,6 +14,7 @@ from fpd.api.performance import router as performance_router
 from fpd.api.project_files import create_project_file_router
 from fpd.api.routes import create_router
 from fpd.api.sequence import create_sequence_router
+from fpd.api.tables import create_table_router
 from fpd.api.toolbox import create_toolbox_router
 from fpd.api.wind_spiral import create_spiral_router
 from fpd.execution.chart_points import ChartPointError
@@ -25,6 +26,7 @@ from fpd.methods.performance import PerformanceInputError
 from fpd.methods.wind_spiral import SpiralInputError
 from fpd.model.base import MissingObject
 from fpd.model.project import Project
+from fpd.model.table import TableError
 from fpd.procedures.legs import InvalidLegEdit
 from fpd.spatial.project_projection import ProjectionInputError
 
@@ -38,6 +40,7 @@ def create_app(project: Project | None = None, file_path: Path | None = None) ->
     app.include_router(create_chart_point_router(workspace))
     app.include_router(create_leg_router(workspace))
     app.include_router(create_project_file_router(workspace))
+    app.include_router(create_table_router(workspace))
     app.include_router(create_nominal_router(workspace))
     app.include_router(create_spiral_router(workspace))
     app.include_router(performance_router)
@@ -60,6 +63,7 @@ def create_app(project: Project | None = None, file_path: Path | None = None) ->
         return JSONResponse(status_code=404, content={"detail": str(error)})
 
     @app.exception_handler(KeyPositionInputError)
+    @app.exception_handler(TableError)
     @app.exception_handler(NavaidToleranceInputError)
     @app.exception_handler(ProjectionInputError)
     @app.exception_handler(ChartPointError)

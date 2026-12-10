@@ -17,12 +17,13 @@ def main() -> None:
     importer = commands.add_parser("import-zwtn", help="读取已整理的 ZWTN 数据并保存工程")
     importer.add_argument("source", type=Path)
     importer.add_argument("output", type=Path)
+    importer.add_argument("--geographic-datum", required=True, choices=["WGS84", "CGCS2000", "Beijing1954"])
     server = commands.add_parser("serve", help="启动本机接口，可选打开一个项目")
     server.add_argument("project", type=Path, nargs="?")
     server.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     if args.command == "import-zwtn":
-        project = import_zwtn(args.source)
+        project = import_zwtn(args.source, args.geographic_datum)
         save_project(project, args.output)
         print(f"已保存：{args.output}")
     else:

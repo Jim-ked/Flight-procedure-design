@@ -1,108 +1,100 @@
 <script setup>
-import { computed, ref } from 'vue'
-import DataTable from './DataTable.vue'
-import PositionDetails from './PositionDetails.vue'
-import { datasetNames, valueText } from '../display'
-
-const props = defineProps({ kind: String, records: Array, selected: String, scene: Object })
-defineEmits(['select', 'locate'])
-const query = ref('')
-const sortKey = ref({ obstacles: 'ident', fixes: 'label', runways: 'name', navaids: 'ident' }[props.kind])
-const descending = ref(false)
-const detailsOpen = ref(false)
-const coordinates = [
-  { key: 'x', label: 'X / E (m)', numeric: true, decimals: 2 },
-  { key: 'y', label: 'Y / N (m)', numeric: true, decimals: 2 },
-]
-const columns = {
-  obstacles: [
-    { key: 'ident', label: '编号' }, { key: 'name', label: '名称' },
-    { key: 'top_elevation_m', label: '顶标高 (m)', numeric: true }, ...coordinates,
-  ],
-  fixes: [{ key: 'label', label: '点名' }, ...coordinates],
-  runways: [
-    { key: 'name', label: '跑道' }, { key: 'length_m', label: '长度 (m)', numeric: true },
-    { key: 'width_m', label: '宽度 (m)', numeric: true }, { key: 'directionsText', label: '方向' },
-  ],
-  navaids: [
-    { key: 'ident', label: '识别码' }, { key: 'name', label: '名称' },
-    { key: 'facility_type', label: '类型' }, { key: 'frequencyText', label: '频率' },
-    { key: 'channel', label: '波道' }, ...coordinates,
-  ],
-}[props.kind]
-const mapRecords = computed(() => new Map(props.scene[props.kind].map(record => [record.id, record])))
-const rows = computed(() => props.records.map(record => ({
-  ...record,
-  x: props.kind === 'runways' ? undefined : mapRecords.value.get(record.id).xy[0],
-  y: props.kind === 'runways' ? undefined : mapRecords.value.get(record.id).xy[1],
-  directionsText: record.directions?.map(direction => direction.designator).join(' / '),
-  frequencyText: record.frequency && `${record.frequency.value} ${record.frequency.unit}`,
-})).filter(row => columns.some(column => String(row[column.key] ?? '').toLowerCase().includes(query.value.trim().toLowerCase())))
-  .sort((a, b) => {
-    const first = a[sortKey.value], second = b[sortKey.value]
-    const order = typeof first === 'number' && typeof second === 'number'
-      ? first - second : String(first ?? '').localeCompare(String(second ?? ''), 'zh-CN', { numeric: true })
-    return descending.value ? -order : order
-  }))
-const record = computed(() => props.records.find(row => row.id === props.selected))
-const selectedVisible = computed(() => rows.value.some(row => row.id === props.selected))
-
-function sort(key) {
-  descending.value = sortKey.value === key && !descending.value
-  sortKey.value = key
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { AgGridVue } from 'ag-grid-vue3'
+import { AllCommunityModule, themeQuartz } from 'ag-grid-community'
+import { request } from '../api'
+import TableFields from './TableFields.vue'
+const props = defineProps({ table: Object, busy: Boolean, showFields: Boolean })
+const emit = defineEmits(['updated', 'busy', 'draft-change', 'append'])
+const grid = shallowRef(null), mode = ref('records'), query = ref(''), selected = ref([]), error = ref('')
+const protectedNames = ref([]), batchField = ref(''), batchValue = ref(''), draft = ref(null), fieldsDirty = ref(false)
+const theme = themeQuartz.withParams({ fontFamily: '"Segoe UI", "Microsoft YaHei", sans-serif', fontSize: 13, rowHeight: 25, headerHeight: 28, spacing: 4, borderRadius: 0, wrapperBorderRadius: 0 })
+const columns = computed(() => props.table.fields.map(field => ({ field: field.name, headerName: field.alias + (field.unit ? ` (${field.unit})` : ''), width: field.type === 'text' ? 140 : 132,
+  cellDataType: false, cellEditor: 'agTextCellEditor', editable: () => !props.busy,
+  valueFormatter: p => p.value == null ? '' : typeof p.value === 'number' && field.decimals != null ? p.value.toFixed(field.decimals) : String(p.value),
+})))
+const rows = computed(() => props.table.records.map(row => ({ __record_id: row.id, ...row.values })))
+watch(() => props.showFields, value => { if (value) mode.value = 'fields' }, { immediate: true })
+watch([draft, fieldsDirty], () => emit('draft-change', Boolean(draft.value || fieldsDirty.value)))
+onMounted(async () => { try { protectedNames.value = (await request(`/project/tables/schema/${props.table.category}`)).map(f => f.name) } catch (failure) { error.value = failure.message } })
+async function apply(action) {
+  emit('busy', true); error.value = ''
+  try { const table = await action(); emit('updated', table); return true }
+  catch (failure) { error.value = failure.message; grid.value?.refreshCells({ force: true }); return false }
+  finally { emit('busy', false) }
 }
-
-function runwayLocations(runway, direction) {
-  const entries = [
-    ['入口', direction.threshold_id], ['物理端', direction.physical_end_id], ['DER', direction.departure_end_id],
-  ]
-  return runway.positions.filter(position => entries.some(([, id]) => id === position.id))
-    .map(position => ({ ...position, label: entries.filter(([, id]) => id === position.id).map(([label]) => label).join(' / ') }))
+function edit(edits) { return apply(() => request(`/project/tables/${props.table.id}/records`, 'PATCH', edits)) }
+function assign() { return edit(selected.value.map(id => ({ record_id: id, field: batchField.value, value: batchValue.value }))) }
+async function saveFields({ fields, renames, deleted }) {
+  const affected = deleted.map(name => ({ name, count: props.table.records.filter(r => r.values[name] != null).length })).filter(f => f.count)
+  if (affected.length && !window.confirm('删除字段将清除已有值：' + affected.map(f => `${f.name}（${f.count} 条）`).join('、'))) return
+  if (await apply(() => request(`/project/tables/${props.table.id}/fields`, 'PUT', { fields, renames, confirm_delete: affected.length > 0 }))) {
+    fieldsDirty.value = false; mode.value = 'records'; batchField.value = ''
+  }
+}
+async function removeRows() {
+  if (!window.confirm(`删除所选 ${selected.value.length} 条项目记录？`)) return
+  if (await apply(() => request(`/project/tables/${props.table.id}/remove-records`, 'POST', selected.value))) selected.value = []
+}
+function newRow() { draft.value = Object.fromEntries(props.table.fields.map(f => [f.name, ''])) }
+async function saveRow() {
+  if (await apply(() => request(`/project/tables/${props.table.id}/records`, 'POST', { values: draft.value }))) draft.value = null
+}
+function paste(event) {
+  if (!grid.value || props.busy || mode.value !== 'records') return
+  const content = event.clipboardData.getData('text/plain')
+  if (event.target.matches('input, textarea') && !/[\t\r\n]/.test(content)) return
+  const cell = grid.value.getFocusedCell()
+  if (!cell) return
+  const fields = grid.value.getAllDisplayedColumns().map(c => c.getColId()).filter(id => props.table.fields.some(f => f.name === id))
+  const start = fields.indexOf(cell.column.getColId())
+  if (start < 0) return
+  event.preventDefault()
+  const matrix = content.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').map(line => line.split('\t'))
+  const edits = []
+  for (let r = 0; r < matrix.length; r++) {
+    const row = grid.value.getDisplayedRowAtIndex(cell.rowIndex + r)
+    if (!row || start + matrix[r].length > fields.length) { error.value = '粘贴区域超出当前表的记录或字段范围'; return }
+    for (let c = 0; c < matrix[r].length; c++) edits.push({ record_id: row.data.__record_id, field: fields[start + c], value: matrix[r][c] })
+  }
+  edit(edits)
 }
 </script>
-
 <template>
-  <section class="workspace-view">
-    <div class="toolbar">
-      <input v-model="query" class="search" type="search" :aria-label="`搜索${datasetNames[kind]}`" placeholder="搜索当前表" />
-      <span class="muted">{{ rows.length }} / {{ records.length }} 条</span>
-      <button :disabled="!record" @click="$emit('locate', record.id)">图面定位</button>
-      <button :aria-pressed="detailsOpen" @click="detailsOpen = !detailsOpen">属性</button>
+  <section class="workspace-view" aria-label="项目属性表" @paste.capture="paste">
+    <div class="attribute-tools">
+      <button :aria-pressed="mode === 'records'" :disabled="fieldsDirty" @click="mode = 'records'">属性表</button>
+      <button :aria-pressed="mode === 'fields'" :disabled="!!draft" @click="mode = 'fields'">字段</button>
+      <template v-if="mode === 'records'">
+        <button :disabled="busy || !!draft" @click="newRow">新增记录</button><button :disabled="busy || !selected.length" @click="removeRows">删除记录</button>
+        <button :disabled="busy || !!draft" @click="$emit('append', table)">追加…</button>
+        <input v-model="query" type="search" aria-label="搜索当前表" placeholder="查找" /><span>{{ table.records.length }} 条 · 已选 {{ selected.length }}</span>
+      </template>
     </div>
-    <div class="data-body" :class="{ 'with-details': detailsOpen }">
-      <DataTable :columns="columns" :rows="rows" :selected="selected" :sort-key="sortKey"
-        :descending="descending" @select="$emit('select', $event)" @sort="sort" />
-      <aside v-if="detailsOpen" class="details" aria-label="记录属性">
-        <template v-if="record">
-          <h2>{{ record.label ?? record.name }}</h2>
-          <template v-if="kind === 'runways'">
-            <section v-for="direction in record.directions" :key="direction.id" class="detail-section">
-              <h3>{{ direction.designator }}</h3>
-              <dl><dt>真方位 (°)</dt><dd>{{ direction.true_bearing_deg }}</dd>
-                <dt>磁方位 (°)</dt><dd>{{ direction.magnetic_bearing_deg }}</dd></dl>
-              <div v-for="location in runwayLocations(record, direction)" :key="location.id">
-                <h4>{{ location.label }}</h4>
-                <PositionDetails :position="location.position" :xy="mapRecords.get(record.id).positions[location.id]" />
-                <dl><dt>标高 (m)</dt><dd>{{ valueText(location.elevation_m) }}</dd></dl>
-              </div>
-            </section>
-          </template>
-          <template v-else>
-            <PositionDetails :position="record.position" :xy="mapRecords.get(record.id).xy" />
-            <dl v-if="kind === 'obstacles'">
-              <dt>顶标高 (m)</dt><dd>{{ valueText(record.top_elevation_m) }}</dd>
-              <dt>地面标高 (m)</dt><dd>{{ valueText(record.ground_elevation_m) }}</dd>
-              <dt>自身高度 (m)</dt><dd>{{ valueText(record.own_height_m) }}</dd>
-            </dl>
-            <dl v-if="kind === 'navaids'">
-              <dt>台站分组</dt><dd>{{ record.facility_group }}</dd>
-              <dt>DME 天线标高 (m)</dt><dd>{{ valueText(record.dme_antenna_elevation_m) }}</dd>
-            </dl>
-          </template>
-        </template>
-        <p v-else class="muted empty-selection">未选中记录</p>
-      </aside>
-    </div>
-    <footer class="view-footer">{{ record ? `已选：${record.label ?? record.ident ?? record.name}` : '未选择' }}<span v-if="record && !selectedVisible"> · 不在筛选结果中</span></footer>
+    <p v-if="error" role="alert" class="error-message table-error">{{ error }}</p>
+    <TableFields v-if="mode === 'fields'" :fields="table.fields" :protected-names="protectedNames" :busy="busy" @change="fieldsDirty = true" @cancel="fieldsDirty = false; mode = 'records'" @save="saveFields" />
+    <template v-else>
+      <form v-if="selected.length && !draft" class="attribute-tools" @submit.prevent="assign">
+        <select v-model="batchField" required aria-label="批量字段"><option disabled value="">选择字段</option><option v-for="field in table.fields" :key="field.name" :value="field.name">{{ field.alias }}</option></select>
+        <input v-model="batchValue" aria-label="批量值" /><button :disabled="busy || !batchField">应用到所选 {{ selected.length }} 条</button>
+      </form>
+      <form v-if="draft" class="new-row" @submit.prevent="saveRow">
+        <div><label v-for="field in table.fields" :key="field.name">{{ field.alias }}{{ field.nullable ? '' : ' *' }}<input v-model="draft[field.name]" :aria-label="'新增 ' + field.alias" :required="!field.nullable" /></label></div>
+        <footer><button type="button" @click="draft = null">取消</button><button class="primary" :disabled="busy">添加记录</button></footer>
+      </form>
+      <AgGridVue v-else class="attribute-grid" :modules="[AllCommunityModule]" :theme="theme" :column-defs="columns" :row-data="rows" :get-row-id="p => p.data.__record_id"
+        :default-col-def="{ resizable: true, sortable: true }" :row-selection="{ mode: 'multiRow', enableClickSelection: false }" :selection-column-def="{ pinned: 'left', width: 34, minWidth: 34 }"
+        :quick-filter-text="query" :read-only-edit="true" :stop-editing-when-cells-lose-focus="true"
+        @grid-ready="grid = $event.api" @selection-changed="selected = $event.api.getSelectedRows().map(r => r.__record_id)"
+        @cell-edit-request="edit([{ record_id: $event.data.__record_id, field: $event.colDef.field, value: $event.newValue }])" />
+    </template>
   </section>
 </template>
+<style scoped>
+.attribute-tools { flex-wrap:wrap; } .attribute-tools input { width:125px; min-width:0; } .attribute-tools select { max-width:160px; }
+.table-error { margin:0; padding:4px 8px; max-height:72px; overflow:auto; flex-shrink:0; }
+.new-row { display:flex; flex:1; min-height:0; flex-direction:column; }
+.new-row > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; padding:8px; overflow:auto; }
+.new-row label { display:grid; gap:3px; } .new-row input { min-width:0; width:100%; box-sizing:border-box; }
+.new-row footer { display:flex; justify-content:flex-end; padding:6px; gap:6px; margin-top:auto; }
+</style>

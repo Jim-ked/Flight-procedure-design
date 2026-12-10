@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+from tests.table_fixtures import add_record
 
 from fpd.app import create_app
 from fpd.model.data import Navaid
@@ -6,8 +7,8 @@ from fpd.model.data import Navaid
 
 def test_batch_adoption_keeps_identity_and_chart_properties(workspace):
     # 同址、同 ID 的点与台依然是两个基础对象；两张航图的采用也互不干扰。
-    workspace.project.datasets.navaids.append(Navaid(
-        id="fix", ident="FIX", name="同址台", facility_type="VOR", facility_group="VOR",
+    add_record(workspace.project, Navaid(
+        id="navaid", ident="FIX", name="同址台", facility_type="VOR", facility_group="VOR",
         position=workspace.project.datasets.fixes[0].position,
     ))
     before = workspace.project.model_dump()
@@ -15,7 +16,7 @@ def test_batch_adoption_keeps_identity_and_chart_properties(workspace):
         charts = [client.post("/api/charts", json={"name": name}).json() for name in ("图甲", "图乙")]
         url = f"/api/charts/{charts[0]['id']}/points"
         other = f"/api/charts/{charts[1]['id']}/points"
-        references = [{"kind": "fix", "id": "fix"}, {"kind": "navaid", "id": "fix"}]
+        references = [{"kind": "fix", "id": "fix"}, {"kind": "navaid", "id": "navaid"}]
         selected = client.post(url + "/adopt", json={"position_refs": references * 2}).json()
         ids = [row["point"]["id"] for row in selected]
         assert len(set(ids)) == 2
@@ -41,7 +42,7 @@ def test_batch_adoption_keeps_identity_and_chart_properties(workspace):
         }}).json()[0]["point"]
         assert cleared["passing"] is None and cleared["constraints"]["altitude"] is None
         assert cleared["constraints"]["max_ias_kt"] == 205
-        assert client.get("/api/project").json()["datasets"] == before["datasets"]
+        assert client.get("/api/project").json()["tables"] == before["tables"]
         assert client.get("/api/project").json()["procedures"] == before["procedures"]
 
 
@@ -86,4 +87,4 @@ def test_chart_points_save_and_delete_without_changing_project_sources(workspace
         assert client.delete(url + "/points/" + point["point"]["id"]).status_code == 204
         assert client.get(url + "/points").json() == []
         assert client.delete(url).status_code == 204
-        assert client.get("/api/project").json()["datasets"] == before["datasets"]
+        assert client.get("/api/project").json()["tables"] == before["tables"]

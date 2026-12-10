@@ -1,5 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
+from tests.table_fixtures import add_record, first_row
 
 from fpd.app import create_app
 from fpd.model.data import Fix, Position
@@ -7,10 +8,10 @@ from fpd.spatial.project_projection import ProjectProjection
 
 
 def test_geodesic_definition_precision_shared_update_and_copy(workspace):
+    first_row(workspace.project, "fixes")["longitude_deg"] = 117
     start = workspace.project.datasets.fixes[0]
-    start.position = Position(latitude_deg=0, longitude_deg=117, definition={'kind': 'coordinate'})
     end = Fix(id='end', label='终点', position=Position(latitude_deg=0, longitude_deg=118, definition={'kind': 'coordinate'}))
-    workspace.project.datasets.fixes.append(end)
+    add_record(workspace.project, end)
     original_data = workspace.project.datasets.model_dump()
     with TestClient(create_app(workspace.project, workspace.file_path)) as client:
         chart = client.post('/api/charts', json={'name': '几何算例'}).json()
@@ -46,8 +47,8 @@ def test_geodesic_definition_precision_shared_update_and_copy(workspace):
 
 
 def test_invalid_definition_preserves_previous_and_no_implicit_track(workspace):
-    workspace.project.datasets.fixes.append(Fix(id='same', label='同址点', position=workspace.project.datasets.fixes[0].position.model_copy(deep=True)))
-    workspace.project.datasets.fixes.append(Fix(id='short', label='近点', position=Position(latitude_deg=0, longitude_deg=117.346, definition={'kind': 'coordinate'})))
+    add_record(workspace.project, Fix(id='same', label='同址点', position=workspace.project.datasets.fixes[0].position.model_copy(deep=True)))
+    add_record(workspace.project, Fix(id='short', label='近点', position=Position(latitude_deg=0, longitude_deg=117.346, definition={'kind': 'coordinate'})))
     with TestClient(create_app(workspace.project)) as client:
         chart = client.post('/api/charts', json={'name': '边界算例'}).json()
         base = '/api/charts/' + chart['id']

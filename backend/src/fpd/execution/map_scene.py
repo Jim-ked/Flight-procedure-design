@@ -52,5 +52,6 @@ def map_scene(project: Project) -> MapScene:
             )
             for row in data.navaids
         ],
-        runways=[runway_outline(row, grid.runways[row.id]) for row in data.runways],
+        runways=[runway_outline(row, grid.runways[row.id]) for row in data.runways
+                 if len(row.directions) == 2 and all(d.physical_end_id is not None for d in row.directions)],
     )

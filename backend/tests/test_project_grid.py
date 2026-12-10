@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+from tests.table_fixtures import add_record
 
 from fpd.app import create_app
 from fpd.execution.chart_points import adopt_positions
@@ -16,8 +17,8 @@ from fpd.model.wind_spiral import SingleSpiralInput
 def test_chart_map_and_drawing_tools_share_prepared_xy(workspace, monkeypatch):
     project = workspace.project
     point = Position(latitude_deg=0.01, longitude_deg=117.36, definition={"kind": "coordinate"})
-    project.datasets.fixes.append(Fix(id="b", label="B", position=point))
-    project.datasets.navaids.append(Navaid(
+    add_record(project, Fix(id="b", label="B", position=point))
+    add_record(project, Navaid(
         id="vor", ident="VOR", name="台站", facility_type="VOR", facility_group="VOR",
         position=project.airport.arp,
     ))
@@ -54,18 +55,18 @@ def test_chart_map_and_drawing_tools_share_prepared_xy(workspace, monkeypatch):
     assert vor.result.reference_axis.start == scene.navaids[0].xy
     assert vor.result.reference_axis.end == row.xy
     assert map_scene(project).fixes == scene.fixes
-    assert project.model_dump()["datasets"] == before["datasets"]
+    assert project.model_dump()["tables"] == before["tables"]
 
 
 def test_loading_changed_data_rebuilds_grid_and_preserves_source(workspace):
     with TestClient(create_app(workspace.project)) as client:
         original = client.get("/api/map").json()
         data = client.get("/api/project").json()
-        source = data["datasets"]["fixes"][0]["position"]
+        source = data["tables"][0]["records"][0]["values"]
         source["longitude_deg"] += 0.01
         loaded = client.post("/api/project/load", json=data)
         assert loaded.status_code == 200
         current = client.get("/api/map").json()
         assert current["frame"] == original["frame"]
         assert current["fixes"][0]["xy"] != original["fixes"][0]["xy"]
-        assert client.get("/api/project/file").json()["datasets"] == data["datasets"]
+        assert client.get("/api/project/file").json()["tables"] == data["tables"]

@@ -14,6 +14,7 @@ import ProjectContents from './components/ProjectContents.vue'
 import LayerContents from './components/LayerContents.vue'
 import ToolCatalog from './components/ToolCatalog.vue'
 import DatasetView from './components/DatasetView.vue'
+import DataImport from './components/DataImport.vue'
 import PointSequence from './components/PointSequence.vue'
 import ChartPoints from './components/ChartPoints.vue'
 import LegTable from './components/LegTable.vue'
@@ -27,13 +28,16 @@ import SingleWindSpiral from './components/SingleWindSpiral.vue'
 import ProjectFiles from './components/ProjectFiles.vue'
 
 const project = ref(null), scene = ref(null)
+const businessData = ref(null)
+const drawingProject = computed(() => project.value && ({ ...project.value, datasets: businessData.value }))
+const importTarget = ref(null), importSession = ref(0), dataDrafts = reactive({})
 const projectFiles = ref(null)
 const legEditor = ref(null), legPicking = ref(false), legDraft = ref(false)
 const toolGroups = ref([])
 const busy = ref(false), dirty = ref(false), error = ref(''), savedState = ref('正在载入…')
 const activeId = ref('project'), openViews = ref(['project'])
 const viewTabs = ref(null)
-const leftOpen = ref(true), contentTab = ref('data'), rightOpen = ref(true)
+const leftOpen = ref(true), contentTab = ref('data'), rightOpen = ref(false)
 const tableOpen = ref(true), tableMaximized = ref(false), mapPanel = ref(null)
 const activeArea = ref('map')
 const rightMode = ref('tools')
@@ -96,11 +100,11 @@ const vorObjectId = ref(null), vorDraft = ref(false)
 const coordinateActions = computed(() => toolGroups.value.flatMap(g => g.tools).find(t => t.id === 'coordinates')?.actions || [])
 const drafts = reactive({ nominal: false, spiral: false })
 const tasks = reactive({ nominal: { id: 'new:project', procedureId: null }, spiral: { id: 'new:project', procedureId: null } })
-const tables = ref([{ id: 'data:fixes', kind: 'dataset', dataset: 'fixes', name: '定位点' }])
-const activeTable = ref('data:fixes'), selections = reactive({})
+const tables = ref([])
+const activeTable = ref(null), selections = reactive({})
 const mapSelection = ref(null), focusRequest = ref(null)
 const table = computed(() => tables.value.find(item => item.id === activeTable.value))
-const tableSize = computed(() => ['sequence', 'legs', 'chart-points'].includes(table.value?.kind) ? 60 : 32)
+const tableSize = computed(() => ['sequence', 'legs', 'chart-points', 'import', 'dataset'].includes(table.value?.kind) ? 60 : 32)
 const procedureId = computed(() => project.value?.procedures.some(item => item.id === activeId.value) ? activeId.value : null)
 const procedure = id => project.value.procedures.find(item => item.id === id)
 watch(currentChartId, async id => {
@@ -110,7 +114,7 @@ watch(currentChartId, async id => {
   try { const rows = await request(`/charts/${id}/points`); if (currentChartId.value === id) chartRows.value = rows }
   catch (failure) { error.value = failure.message }
 })
-const viewName = id => id === 'project' ? '工程总览' : (project.value.charts.find(item => item.id === id) ?? procedure(id)).name
+const viewName = id => id === 'project' ? '项目数据' : (project.value.charts.find(item => item.id === id) ?? procedure(id)).name
 const layers = computed(() => {
   if (!project.value || !scene.value) return []
   const items = workspaceLayers(project.value, scene.value, activeId.value === 'project' ? null : activeId.value)
@@ -165,7 +169,7 @@ const taskOwner = computed(() => {
   const id = tasks[windAction.value]?.procedureId
   return id ? procedure(id).name : '工程构造'
 })
-const unapplied = computed(() => drafts.nominal || drafts.spiral || legDraft.value || vorDraft.value)
+const unapplied = computed(() => drafts.nominal || drafts.spiral || legDraft.value || vorDraft.value || Object.values(dataDrafts).some(Boolean))
 const status = computed(() => (dirty.value ? '未保存' : savedState.value) + (unapplied.value ? ' · 参数未应用' : ''))
 const methods = {
   nominal: { collection: 'nominal_turns', geometry: 'nominal_tracks', response: 'map_track' },
@@ -205,18 +209,20 @@ async function load() {
     toolGroups.value = tools
     const saved = await projectFiles.value.initialize(data, location.path)
     if (!data) { savedState.value = '未打开项目'; return }
-    await activateProject({ project: data, scene: await request('/map'), unsaved: !saved })
+    await activateProject({ project: data, unsaved: !saved })
   } catch (failure) { error.value = failure.message; savedState.value = '载入失败' }
   finally { busy.value = false }
 }
-async function activateProject({ project: data, scene: geometry, unsaved = false }) {
+async function activateProject({ project: data, unsaved = false }) {
   cancelPick()
   vorObjectId.value = null; vorDraft.value = false; toleranceMethod.value = 'vor'
   scene.value = null
   await nextTick()
   activeId.value = 'project'; openViews.value = ['project']
-  activeTable.value = 'data:fixes'
-  tables.value = [{ id: 'data:fixes', kind: 'dataset', dataset: 'fixes', name: '定位点' }]
+  activeTable.value = null
+  tables.value = []
+  for (const key of Object.keys(dataDrafts)) delete dataDrafts[key]
+  businessData.value = await request('/project/business-data')
   for (const state of [selections]) for (const key of Object.keys(state)) delete state[key]
   mapSelection.value = null; focusRequest.value = null; tpPreview.value = null
   rightMode.value = 'tools'; panel.value = 'catalog'; windAction.value = 'spiral'; windParameter.value = null
@@ -225,10 +231,10 @@ async function activateProject({ project: data, scene: geometry, unsaved = false
   contentTab.value = 'data'; activeArea.value = 'map'; tableOpen.value = true; tableMaximized.value = false
   data.map_views.project ??= { layers: {}, camera: null }
   project.value = data
-  scene.value = geometry
   error.value = ''; dirty.value = unsaved; savedState.value = unsaved ? '未保存' : '已载入'
+  if (data.tables.length) openProjectTable(data.tables[0].id)
 }
-function openView(id) {
+async function openView(id) {
   if (activeId.value === id) return
   vorObjectId.value = null
   rememberCamera()
@@ -237,6 +243,11 @@ function openView(id) {
   openViews.value = [id]
   activeId.value = id
   mapSelection.value = null
+  scene.value = null
+  if (id !== 'project') {
+    try { const geometry = await request('/map'); if (activeId.value === id) scene.value = geometry }
+    catch (failure) { error.value = failure.message }
+  }
 }
 function closeView(id) {
   if (id === 'project') return
@@ -253,7 +264,55 @@ function openTable(item) {
 function openDataset(dataset, owner = procedureId.value, chartId = null) {
   if (dataset === 'leg_tracks') return openLegs(owner ? procedure(owner).chart_id : chartId ?? activeId.value, owner)
   if (dataset === 'chart_points') return openChartPoints()
-  if (datasetNames[dataset]) openTable({ id: 'data:' + dataset, kind: 'dataset', dataset, name: datasetNames[dataset] })
+  if (datasetNames[dataset]) { contentTab.value = 'data'; leftOpen.value = true }
+}
+function openProjectTable(id, fields = false) {
+  const source = project.value.tables.find(t => t.id === id)
+  const previous = tables.value.find(t => t.id === 'data:' + id)
+  if (previous) { previous.fields = fields; previous.name = source.name }
+  openTable({ id: 'data:' + id, kind: 'dataset', dataset: id, name: source.name, fields })
+  if (activeId.value === 'project') tableMaximized.value = true
+}
+function openImport(target = null) {
+  if (dataDrafts.import && !window.confirm('丢弃当前未导入的文件和字段设置？')) return
+  importTarget.value = target
+  importSession.value++
+  const previous = tables.value.find(t => t.id === 'import')
+  if (previous) tables.value.splice(tables.value.indexOf(previous), 1)
+  delete dataDrafts.import
+  openTable({ id: 'import', kind: 'import', name: '导入数据' })
+  tableMaximized.value = true
+  contentTab.value = 'data'
+}
+async function updateDataTable(source) {
+  const index = project.value.tables.findIndex(t => t.id === source.id)
+  if (index < 0) project.value.tables.push(source)
+  else project.value.tables[index] = source
+  const tab = tables.value.find(t => t.id === 'data:' + source.id)
+  if (tab) tab.name = source.name
+  markDirty()
+  try {
+    businessData.value = await request('/project/business-data')
+    if (activeId.value !== 'project') scene.value = await request('/map')
+    const chart = currentChartId.value
+    if (chart) { const rows = await request(`/charts/${chart}/points`); if (currentChartId.value === chart) chartRows.value = rows }
+  }
+  catch (failure) { error.value = failure.message }
+}
+async function imported(source) {
+  delete dataDrafts.import
+  closeTable('import')
+  await updateDataTable(source)
+  openProjectTable(source.id)
+}
+function cancelImport() { delete dataDrafts.import; closeTable('import') }
+async function removeDataTable(id) {
+  project.value.tables = project.value.tables.filter(t => t.id !== id)
+  delete dataDrafts['data:' + id]
+  closeTable('data:' + id)
+  markDirty()
+  try { businessData.value = await request('/project/business-data'); if (activeId.value !== 'project') scene.value = await request('/map') }
+  catch (failure) { error.value = failure.message }
 }
 function selectCatalog(id) {
   const owner = procedure(id)
@@ -302,7 +361,10 @@ function activateTable(item) {
   activeTable.value = item.id
 }
 function closeTable(id) {
+  if (dataDrafts[id] && !window.confirm('丢弃此表未应用的编辑？')) return
+  delete dataDrafts[id]
   const index = tables.value.findIndex(item => item.id === id)
+  if (index < 0) return
   tables.value.splice(index, 1)
   if (activeTable.value === id) activeTable.value = tables.value[Math.min(index, tables.value.length - 1)]?.id
   if (!tables.value.length) tableOpen.value = false
@@ -481,8 +543,8 @@ function command(id) {
   else if (id === 'table') { if (!table.value) currentChartId.value ? openChartPoints() : openDataset('fixes'); else tableOpen.value = !tableOpen.value }
   else if (id === 'clear') { mapSelection.value = null; for (const key of Object.keys(selections)) selections[key] = null }
   else if (id === 'locate') locate()
-  else if (id === 'fit') { tableMaximized.value = false; nextTick(() => mapPanel.value.fitAll()) }
-  else if (id === 'airport') { tableMaximized.value = false; nextTick(() => mapPanel.value.fitAirport()) }
+  else if (id === 'fit' && activeId.value !== 'project') { tableMaximized.value = false; nextTick(() => mapPanel.value.fitAll()) }
+  else if (id === 'airport' && activeId.value !== 'project') { tableMaximized.value = false; nextTick(() => mapPanel.value.fitAirport()) }
 }
 async function locateLayer(id) {
   tableMaximized.value = false
@@ -508,22 +570,22 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
       <button title="保存工程 (Ctrl+S)" aria-label="保存工程" :disabled="!project || busy" @click="save"><UiIcon name="save" /></button>
       <span class="save-status" role="status">{{ status }}</span>
     </header>
-    <WorkspaceToolbar v-if="project" :has-selection="!!mapSelection"
+    <WorkspaceToolbar v-if="project" :has-selection="!!mapSelection" :map-active="activeId !== 'project'"
       :left-open="leftOpen" :right-open="rightOpen && rightMode === 'tools'" :table-open="tableOpen" :table-active="false" :selected-count="0"
       @command="command" />
     <div v-if="error" class="app-error" role="alert">{{ error }}<button aria-label="关闭错误提示" @click="error = ''">×</button></div>
     <main v-if="!project && !busy" class="empty-project">
       <h1>尚未打开项目</h1><div><button @click="projectFiles.newProject()">新建项目</button><button @click="projectFiles.openProject()">打开项目</button></div>
     </main>
-    <WorkspaceLayout v-if="project && scene" :left-open="leftOpen" :right-open="rightOpen">
+    <WorkspaceLayout v-if="project && businessData" :left-open="leftOpen" :right-open="rightOpen">
       <template #contents>
         <aside class="contents-pane" aria-label="内容窗格">
           <header class="pane-heading"><strong>内容</strong><button aria-label="收起内容" @click="leftOpen = false"><UiIcon name="close" /></button></header>
           <nav class="content-tabs" aria-label="内容分类">
-            <button v-for="(name, key) in { data: '数据', procedure: '程序', layers: '图层' }" :key="key" :aria-pressed="contentTab === key" @click="contentTab = key">{{ name }}</button>
+            <button v-for="(name, key) in { data: '目录', procedure: '程序', layers: '图层' }" :key="key" :aria-pressed="contentTab === key" @click="contentTab = key">{{ name }}</button>
           </nav>
-          <ProjectContents v-show="contentTab !== 'layers'" :project="project" :active-id="activeId" :section="contentTab" :selection="mapSelection" :busy="busy"
-            @sequence="openSequence" @chart-points="openChartPoints" @dataset="openDataset" @view="selectCatalog" @object="openObject" @catalog-updated="applyCatalog" @busy="busy = $event" />
+          <ProjectContents v-show="contentTab !== 'layers'" :project="drawingProject" :active-id="activeId" :section="contentTab" :selection="mapSelection" :busy="busy"
+            @sequence="openSequence" @chart-points="openChartPoints" @dataset="openProjectTable" @import="openImport" @data-changed="updateDataTable" @data-removed="removeDataTable" @view="selectCatalog" @object="openObject" @catalog-updated="applyCatalog" @busy="busy = $event" />
           <template v-if="contentTab === 'layers'">
             <div class="layer-view-name">{{ viewName(activeId) }}</div>
             <LayerContents :key="activeId" :layers="layers" :settings="settings" :selection="mapSelection"
@@ -540,7 +602,8 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
           </nav>
           <Splitpanes horizontal class="map-table-panes" :maximize-panes="false">
             <Pane :size="tableMaximized ? 0 : tableOpen ? 100 - tableSize : 100" :min-size="tableMaximized ? 0 : 20">
-              <DesignMap ref="mapPanel" :scene="scene" :layers="layers" :settings="settings" :view-id="activeId"
+              <div v-if="activeId === 'project'" class="empty-project"><h2>项目数据</h2><button @click="openImport()">导入数据…</button></div>
+              <DesignMap v-else-if="scene" ref="mapPanel" :scene="scene" :layers="layers" :settings="settings" :view-id="activeId"
                 :preview="visibleTP" :drawing-preview="drawingPreview" :picking="picking" :drawing-point-pick="drawingPointPick" :drawing-positions="drawingPositions" :selection="mapSelection" :focus-request="focusRequest" @select="selectOnMap" @pointerdown="activeArea = 'map'" />
             </Pane>
             <Pane v-if="tableOpen && table" :size="tableMaximized ? 100 : tableSize" :min-size="20">
@@ -553,11 +616,12 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
                   <button class="table-maximize" :aria-label="tableMaximized ? '还原表格' : '最大化表格'" @click="tableMaximized = !tableMaximized"><UiIcon name="expand" /></button>
                 </nav>
                 <KeepAlive>
-                  <DatasetView v-if="table.kind === 'dataset'" :key="table.id" :kind="table.dataset" :records="project.datasets[table.dataset]" :scene="scene" :selected="selections[table.id]"
-                    @select="selectRecord(table.dataset, $event)" @locate="locate({ dataset: table.dataset, id: $event })" />
-                  <ChartPoints v-else-if="table.kind === 'chart-points' && currentChartId" :key="currentChartId" :project="project" :chart-id="currentChartId" :rows="chartRows" :busy="busy" @busy="busy = $event" @updated="refreshChartPoints" @edit-tp="editTP" @select="selectChartPoints" @locate="locate({ dataset: 'chart_points', ids: $event })" />
+                  <DataImport v-if="table.kind === 'import'" :key="project.id + ':import:' + importSession" :project="project" :target="importTarget" :busy="busy" @busy="busy = $event" @imported="imported" @draft-change="dataDrafts.import = $event" @cancel="cancelImport" />
+                  <DatasetView v-else-if="table.kind === 'dataset'" :key="table.id" :table="project.tables.find(t => t.id === table.dataset)" :show-fields="table.fields" :busy="busy"
+                    @updated="updateDataTable" @busy="busy = $event" @draft-change="dataDrafts[table.id] = $event" @append="openImport" />
+                  <ChartPoints v-else-if="table.kind === 'chart-points' && currentChartId" :key="currentChartId" :project="drawingProject" :chart-id="currentChartId" :rows="chartRows" :busy="busy" @busy="busy = $event" @updated="refreshChartPoints" @edit-tp="editTP" @select="selectChartPoints" @locate="locate({ dataset: 'chart_points', ids: $event })" />
                   <PointSequence v-else-if="table.kind === 'sequence'" :key="table.procedureId" :procedure-id="table.procedureId" :points="chartRows" :busy="busy" @busy="busy = $event" @updated="updateSequence" @locate="locate({ dataset: 'chart_points', id: $event })" />
-                  <LegTable ref="legEditor" v-else-if="table.kind === 'legs'" :key="'legs:' + (table.procedureId || table.chartId)" :project="project" :scene="scene" :chart-id="table.chartId" :procedure-id="table.procedureId" :selection="mapSelection" :busy="busy"
+                  <LegTable ref="legEditor" v-else-if="table.kind === 'legs'" :key="'legs:' + (table.procedureId || table.chartId)" :project="drawingProject" :scene="scene" :chart-id="table.chartId" :procedure-id="table.procedureId" :selection="mapSelection" :busy="busy"
                     @new-turn="openView(table.procedureId); newDesign('nominal')" @edit-turn="openObject('nominal', $event)"
                     @select-turn="openView(table.procedureId || table.chartId); mapSelection = { dataset: 'nominal_turns', id: $event }"
                     @locate-turn="locate({ dataset: 'nominal_turns', id: $event })"
@@ -573,11 +637,11 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
           <header class="pane-heading"><strong>{{ rightMode === 'properties' ? '属性' : panelTitles[panel] }}</strong>
             <button aria-label="收起工具窗格" @click="rightOpen = false; cancelPick()"><UiIcon name="close" /></button></header>
           <ToolCatalog v-show="rightMode === 'tools' && panel === 'catalog'" :groups="toolGroups" @open="openTool" />
-          <CoordinateTool v-if="panel === 'coordinates'" ref="coordinateEditor" v-show="rightMode === 'tools'" :key="activeId" :project="project" :chart-id="currentChartId" :actions="coordinateActions" :active="rightOpen && rightMode === 'tools'" :busy="busy" @back="panel = 'catalog'" />
-          <NavaidTolerance v-if="panel === 'navaid-tolerance'" ref="toleranceEditor" v-model:method="toleranceMethod" v-show="rightMode === 'tools'" :key="activeId + ':' + (vorObjectId || 'new')" :project="project" :chart-id="currentChartId" :active="rightOpen && rightMode === 'tools'" :busy="busy"
+          <CoordinateTool v-if="panel === 'coordinates'" ref="coordinateEditor" v-show="rightMode === 'tools'" :key="activeId" :project="drawingProject" :chart-id="currentChartId" :actions="coordinateActions" :active="rightOpen && rightMode === 'tools'" :busy="busy" @back="panel = 'catalog'" />
+          <NavaidTolerance v-if="panel === 'navaid-tolerance'" ref="toleranceEditor" v-model:method="toleranceMethod" v-show="rightMode === 'tools'" :key="activeId + ':' + (vorObjectId || 'new')" :project="drawingProject" :chart-id="currentChartId" :active="rightOpen && rightMode === 'tools'" :busy="busy"
             :object="project.vor_tolerances.find(item => item.id === vorObjectId)" :preview-result="drawingPreview?.kind === 'vor' ? drawingPreview.result : null" :pending="previewPending" :error="previewError"
             @preview="previewDrawing" @locate="locateDrawingPreview" @back="panel = 'catalog'" @new="vorObjectId = null" @busy="busy = $event" @applied="applyVor" @removed="removeVor" @draft-change="vorDraft = $event" />
-          <DepartureTP v-if="panel === 'departure-tp'" v-show="rightMode === 'tools'" :key="activeId + (tpEdit?.pointId || 'new')" :editing="tpEdit" :project="project" :chart-id="currentChartId" :adopt="adoptTP" :busy="busy"
+          <DepartureTP v-if="panel === 'departure-tp'" v-show="rightMode === 'tools'" :key="activeId + (tpEdit?.pointId || 'new')" :editing="tpEdit" :project="drawingProject" :chart-id="currentChartId" :adopt="adoptTP" :busy="busy"
             @busy="busy = $event" @preview="tpPreview = $event" @locate="locateTP" @back="panel = 'catalog'" />
           <section v-show="rightMode === 'tools' && panel === 'wind'" class="wind-workspace" aria-label="风螺旋工具">
             <div class="task-context"><button aria-label="返回工具目录" @click="panel = 'catalog'; cancelPick()"><UiIcon name="back" /></button><span>{{ taskOwner }}</span>
@@ -585,18 +649,18 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
             <div class="wind-body">
               <TurnPerformance :inputs="toolParameters" :drawing-busy="busy" @edit="editParameter" />
               <label class="drawing-action">绘制内容<select :value="windAction" :disabled="busy" @change="switchAction($event.target.value)"><option value="nominal">标称航迹</option><option value="spiral">风螺旋</option></select></label>
-            <NominalTurn v-show="windAction === 'nominal'" ref="turnEditor" :project="project" :scene="scene" :object-id="tasks.nominal.id" :procedure-id="tasks.nominal.procedureId" :busy="busy" :preview-result="drawingPreview?.kind === 'nominal' ? drawingPreview.result : null"
+            <NominalTurn v-show="windAction === 'nominal'" ref="turnEditor" :project="drawingProject" :scene="scene" :object-id="tasks.nominal.id" :procedure-id="tasks.nominal.procedureId" :busy="busy" :preview-result="drawingPreview?.kind === 'nominal' ? drawingPreview.result : null"
               @busy="busy = $event" @applied="applyDesign('nominal', $event)" @removed="removeDesign('nominal', $event)" @draft-change="drafts.nominal = $event" />
-            <SingleWindSpiral v-show="windAction === 'spiral'" ref="spiralEditor" :project="project" :scene="scene" :object-id="tasks.spiral.id" :procedure-id="tasks.spiral.procedureId" :busy="busy" :preview-result="drawingPreview?.kind === 'spiral' ? drawingPreview.result : null"
+            <SingleWindSpiral v-show="windAction === 'spiral'" ref="spiralEditor" :project="drawingProject" :scene="scene" :object-id="tasks.spiral.id" :procedure-id="tasks.spiral.procedureId" :busy="busy" :preview-result="drawingPreview?.kind === 'spiral' ? drawingPreview.result : null"
               @busy="busy = $event" @applied="applyDesign('spiral', $event)" @removed="removeDesign('spiral', $event)" @draft-change="drafts.spiral = $event" />
               <p v-if="previewError" class="error-message" role="alert">{{ previewError }}</p>
             </div>
             <footer class="nominal-actions drawing-actions">
               <button v-if="activeEditor?.object" class="danger-text" :disabled="busy" @click="activeEditor.remove()">删除</button>
-              <button :disabled="busy || previewPending" @click="previewDrawing">{{ previewPending ? '预览中…' : '预览' }}</button>
+              <button :disabled="busy || previewPending || !scene" :title="!scene ? '打开航图后绘制' : ''" @click="previewDrawing">{{ previewPending ? '预览中…' : '预览' }}</button>
               <button :disabled="!drawingPreview" @click="locateDrawingPreview">定位预览</button>
               <button :disabled="busy || !activeEditor?.changed" @click="activeEditor.reset()">还原</button>
-              <button class="primary" :disabled="busy || (activeEditor?.object && !activeEditor.changed)" @click="activeEditor.submit()">{{ busy ? '处理中…' : activeEditor?.object ? '更新' : '生成' }}</button>
+              <button class="primary" :disabled="busy || !scene || (activeEditor?.object && !activeEditor.changed)" :title="!scene ? '打开航图后绘制' : ''" @click="activeEditor.submit()">{{ busy ? '处理中…' : activeEditor?.object ? '更新' : '生成' }}</button>
             </footer>
           </section>
           <nav class="dock-tabs" aria-label="右侧窗格">
@@ -605,6 +669,6 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
         </aside>
       </template>
     </WorkspaceLayout>
-    <footer class="app-status"><span>{{ project?.airport.icao }}</span><span>{{ project ? viewName(activeId) : '项目' }}</span><span class="toolbar-end">米</span></footer>
+    <footer class="app-status"><span>{{ project?.airport.icao }}</span><span>{{ project ? viewName(activeId) : '项目' }}</span><span class="toolbar-end">{{ activeId === 'project' ? project?.geographic_datum : '米' }}</span></footer>
   </div>
 </template>

@@ -1,7 +1,8 @@
 import pytest
+from tests.table_fixtures import add_record
 
 from fpd.execution.workspace import Workspace
-from fpd.model.data import Airport, Datasets, Fix, Position
+from fpd.model.data import Airport, Fix, Position
 from fpd.model.procedure import Procedure
 from fpd.model.project import Project
 
@@ -18,12 +19,7 @@ def workspace(tmp_path):
         id="project",
         name="接口算例",
         airport=Airport(id="airport", icao="DEMO", name="示例", arp=position),
-        datasets=Datasets(
-            obstacles=[],
-            navaids=[],
-            runways=[],
-            fixes=[Fix(id="fix", label="示例点", position=position)],
-        ),
+        geographic_datum="CGCS2000",
         procedures=[
             Procedure(
                 id="procedure",
@@ -32,4 +28,5 @@ def workspace(tmp_path):
             )
         ],
     )
+    add_record(project, Fix(id="fix", label="示例点", position=position))
     return Workspace(project, tmp_path / "project.fpd.json")

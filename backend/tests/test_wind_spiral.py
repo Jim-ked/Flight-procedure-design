@@ -2,6 +2,7 @@ from math import atan2, cos, degrees, dist, hypot, pi, radians, sin, sqrt
 
 import pytest
 from fastapi.testclient import TestClient
+from tests.table_fixtures import add_record
 
 from fpd.app import create_app
 from fpd.methods.nominal import construct_turn
@@ -159,7 +160,7 @@ def test_curve_is_tangent_to_elapsed_time_wind_circles():
 
 
 def test_spiral_update_replaces_auxiliaries_and_save_reopens_parametric_result(workspace):
-    workspace.project.datasets.fixes.append(
+    add_record(workspace.project,
         Fix(
             id="direction",
             label="方向点",
@@ -168,7 +169,7 @@ def test_spiral_update_replaces_auxiliaries_and_save_reopens_parametric_result(w
             ),
         )
     )
-    before_data = workspace.project.datasets.model_dump()
+    before_data = workspace.project.model_dump()["tables"]
     with TestClient(create_app(workspace.project, workspace.file_path)) as client:
         url = "/api/wind-spirals"
         parameters = inputs(
@@ -212,4 +213,4 @@ def test_spiral_update_replaces_auxiliaries_and_save_reopens_parametric_result(w
         restored = client.post("/api/project/open", json={"path": str(workspace.file_path)}).json()
         assert restored == before
         assert client.get("/api/map").json() == scene
-        assert restored["datasets"] == before_data
+        assert restored["tables"] == before_data

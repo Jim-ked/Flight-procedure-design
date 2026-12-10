@@ -1,4 +1,4 @@
-from fpd.model.base import find_by_id
+from fpd.model.base import MissingObject, find_by_id
 from fpd.model.data import (
     AirportRef,
     ChartPointInput,
@@ -32,6 +32,8 @@ def resolve_drawing_xy(project: Project, reference: DrawingPosition) -> XY:
             "threshold": direction.threshold_id,
             "physical_end": direction.physical_end_id,
         }[reference.role]
+        if position_id is None:
+            raise MissingObject(f"跑道方向 {direction.designator} 尚未提供 {reference.role} 位置")
         return project.grid.runways[runway.id][position_id]
     # Keep missing-record errors consistent with data selection.
     resolve_position(project, reference)
@@ -86,3 +88,27 @@ def position_label(project: Project, reference: PositionRef | ChartPointInput) -
     if reference.kind == "airport":
         return f"{project.airport.icao} ARP"
     return find_by_id(project.datasets.obstacles, reference.id).ident
+
+
+def validate_project_references(project: Project) -> None:
+    """Check saved references without calculating a drawing frame or geometry."""
+    references = []
+    for chart in project.charts:
+        references.extend(point.position_ref for point in chart.points
+                          if not isinstance(point.position_ref, DepartureTPRef))
+        references.extend(tp.inputs.der for tp in chart.departure_tps)
+        for leg in chart.legs:
+            if leg.definition is not None:
+                references.extend([leg.definition.start, leg.definition.end])
+    references.extend(p.runway_ref for p in project.procedures if p.runway_ref is not None)
+    for turn in project.nominal_turns:
+        references.extend([turn.inputs.start, turn.inputs.turn_point])
+        if turn.inputs.end.kind == "exit_point":
+            references.append(turn.inputs.end.exit_point)
+    for spiral in project.wind_spirals:
+        references.extend([spiral.inputs.start, spiral.inputs.direction_point])
+    for tolerance in project.vor_tolerances:
+        references.extend([tolerance.inputs.station, tolerance.inputs.target])
+    for reference in references:
+        if not isinstance(reference, GridPoint):
+            resolve_position(project, reference)

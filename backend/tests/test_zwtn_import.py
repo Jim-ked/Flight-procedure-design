@@ -99,11 +99,19 @@ def test_import_keeps_catalog_points_separate_from_colocated_navaids(tmp_path):
             },
         },
     }
+    directions = data["runways"][0]["directions"]
+    for index, direction in enumerate(directions):
+        opposite = directions[1 - index]
+        direction["departure_end_ref"] = "THR:" + opposite["designator"]
+        direction["threshold_position"] = direction["physical_end_position"]
+        direction["departure_end_position"] = opposite["physical_end_position"]
+        direction["departure_end_elevation_m"] = opposite["threshold_elevation_m"]
     source_path = tmp_path / "source.json"
     source_path.write_text(json.dumps(data), encoding="utf-8")
-    project = import_zwtn(source_path)
-    assert [fix.id for fix in project.datasets.fixes] == ["SAME"]
-    assert [navaid.id for navaid in project.datasets.navaids] == ["SAME"]
+    project = import_zwtn(source_path, "WGS84")
+    assert project.tables[0].records[0].values["external_id"] == "SAME"
+    assert project.tables[2].records[0].values["external_id"] == "SAME"
+    assert project.datasets.fixes[0].id != project.datasets.navaids[0].id
     fix, navaid = project.datasets.fixes[0], project.datasets.navaids[0]
     assert fix.position == navaid.position
     assert fix.position is not navaid.position

@@ -9,15 +9,17 @@ from fpd.model.map_view import MapViewSettings
 from fpd.model.navaid_tolerance import VorAngularConstruction
 from fpd.model.nominal import NominalTurn
 from fpd.model.procedure import Chart, Procedure
+from fpd.model.table import Datum, ProjectTable
 from fpd.model.wind_spiral import SingleSpiral
 from fpd.spatial.project_grid import ProjectGrid
 
 
 class Project(Entity):
-    format_version: Literal[2] = 2
+    format_version: Literal[3] = 3
     name: str
     airport: Airport
-    datasets: Datasets
+    geographic_datum: Datum
+    tables: list[ProjectTable] = Field(default_factory=list)
     charts: list[Chart] = Field(default_factory=list)
     procedures: list[Procedure] = Field(default_factory=list)
     nominal_turns: list[NominalTurn] = Field(default_factory=list)
@@ -25,12 +27,23 @@ class Project(Entity):
     vor_tolerances: list[VorAngularConstruction] = Field(default_factory=list)
     map_views: dict[str, MapViewSettings] = Field(default_factory=dict)
 
+    @property
+    def datasets(self) -> Datasets:
+        from fpd.projects.table_data import business_data
+
+        return business_data(self.tables)
+
     @cached_property
     def grid(self) -> ProjectGrid:
         return ProjectGrid(self.airport, self.datasets)
 
     @model_validator(mode="after")
     def valid_leg_references(self) -> "Project":
+        if len({table.id for table in self.tables}) != len(self.tables):
+            raise ValueError("数据表 ID 不能重复")
+        record_ids = [record.id for table in self.tables for record in table.records]
+        if len(set(record_ids)) != len(record_ids):
+            raise ValueError("内部记录 ID 不能重复")
         charts = {chart.id: chart for chart in self.charts}
         for chart in self.charts:
             if len({leg.id for leg in chart.legs}) != len(chart.legs):

@@ -2,6 +2,7 @@ from math import atan2, degrees, dist
 
 import pytest
 from fastapi.testclient import TestClient
+from tests.table_fixtures import add_record, first_row
 
 from fpd.app import create_app
 from fpd.methods.navaid_tolerance import vor_angular_tolerance
@@ -29,7 +30,7 @@ def test_vor_boundaries_keep_radius_side_and_project_coordinate_offset(guidance,
 
 
 def add_station(workspace):
-    workspace.project.datasets.navaids.append(Navaid(
+    add_record(workspace.project, Navaid(
         id="vor", ident="VOR", name="算例台", facility_type="VOR/DME", facility_group="vor",
         position=Position(latitude_deg=0, longitude_deg=117, definition={"kind": "coordinate"}),
     ))
@@ -69,11 +70,11 @@ def test_preview_rejects_wrong_facility_point_identity_and_missing_direction(wor
         inputs = {"station": {"kind": "navaid", "id": "vor"},
                   "target": {"kind": "fix", "id": "fix"}, "provides_track_guidance": False}
         for facility_type in ["DME", "LOC", "NDB", "LMM"]:
-            workspace.project.datasets.navaids[0].facility_type = facility_type
+            first_row(workspace.project, "navaids")["facility_type"] = facility_type
             response = client.post(URL, json=inputs)
             assert response.status_code == 422
             assert "只接受 VOR" in response.json()["detail"]
-        workspace.project.datasets.navaids[0].facility_type = "VOR"
+        first_row(workspace.project, "navaids")["facility_type"] = "VOR"
         assert client.post(URL, json=inputs).json()["result"]["system_accuracy_deg"] == 4.5
         assert client.post(URL, json={**inputs, "target": inputs["station"]}).status_code == 422
         assert client.post(URL, json={**inputs, "station": {"kind": "fix", "id": "vor"}}).status_code == 422

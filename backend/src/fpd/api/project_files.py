@@ -6,8 +6,8 @@ from pydantic import Field, StringConstraints
 
 from fpd.execution.workspace import Workspace
 from fpd.model.base import Model
-from fpd.model.map import MapScene
 from fpd.model.project import Project
+from fpd.model.table import Datum
 from fpd.projects.creation import create_project
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -19,19 +19,19 @@ class NewProject(Model):
     icao: Name
     latitude_deg: float = Field(ge=-90, le=90)
     longitude_deg: float = Field(ge=-180, le=180)
+    geographic_datum: Datum
 
 
 class ProjectState(Model):
     project: Project
-    scene: MapScene
 
 
 def create_project_file_router(workspace: Workspace) -> APIRouter:
     router = APIRouter(prefix="/api/project")
 
     def activate(project: Project) -> ProjectState:
-        scene = workspace.replace_project(project)
-        return ProjectState(project=project, scene=scene)
+        workspace.replace_project(project)
+        return ProjectState(project=project)
 
     @router.get("/location")
     async def location() -> dict[str, Path | None]:

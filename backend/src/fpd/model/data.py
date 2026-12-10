@@ -59,11 +59,11 @@ class RunwayPosition(Entity):
 
 class RunwayDirection(Entity):
     designator: str
-    physical_end_id: str
-    threshold_id: str
-    departure_end_id: str
-    true_bearing_deg: float
-    magnetic_bearing_deg: float
+    physical_end_id: str | None
+    threshold_id: str | None
+    departure_end_id: str | None
+    true_bearing_deg: float | None
+    magnetic_bearing_deg: float | None
     published: dict[str, JsonValue] = Field(default_factory=dict)
 
 

@@ -13,6 +13,8 @@ def preview_departure_tp(project: Project, inputs: DepartureTPInput) -> Departur
     if der.elevation_m is None:
         raise KeyPositionInputError("所选 DER 缺少标高")
     bearing = direction.true_bearing_deg
+    if bearing is None:
+        raise KeyPositionInputError("跑道方向缺少真方位")
     if not 0 <= bearing < 360:
         raise KeyPositionInputError("跑道真方位须在 [0, 360) 度范围内")
     distance = departure_tp_distance(der.elevation_m, inputs.turn_altitude_m, inputs.pdg_percent)

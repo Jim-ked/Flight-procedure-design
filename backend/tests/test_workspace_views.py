@@ -1,5 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
+from tests.table_fixtures import add_record
 
 from fpd.app import create_app
 from fpd.model.data import Fix, Position
@@ -7,7 +8,7 @@ from fpd.model.data import Fix, Position
 
 @pytest.mark.parametrize("kind", ["nominal-turns", "wind-spirals"])
 def test_result_owner_survives_update_and_reload(workspace, kind):
-    workspace.project.datasets.fixes.append(
+    add_record(workspace.project,
         Fix(
             id="second",
             label="第二点",
@@ -60,7 +61,7 @@ def test_result_owner_survives_update_and_reload(workspace, kind):
 
 def test_view_settings_do_not_change_source_data(workspace):
     with TestClient(create_app(workspace.project, workspace.file_path)) as client:
-        before = client.get("/api/project").json()["datasets"]
+        before = client.get("/api/project").json()["tables"]
         views = {
             "project": {
                 "layers": {"fixes": {"visible": False, "labels": True, "color": "#112233"}},
@@ -79,4 +80,4 @@ def test_view_settings_do_not_change_source_data(workspace):
         client.post("/api/project/save", json={})
         restored = client.post("/api/project/open", json={"path": str(workspace.file_path)}).json()
         assert restored["map_views"] == views
-        assert restored["datasets"] == before
+        assert restored["tables"] == before
