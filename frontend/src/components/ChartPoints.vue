@@ -3,6 +3,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { AgGridVue } from 'ag-grid-vue3'
 import { AllCommunityModule, themeQuartz } from 'ag-grid-community'
 import { request } from '../api'
+import { pointChoiceColumn, pointChoices as choices } from '../pointColumns'
 const props = defineProps({ project: Object, chartId: String, rows: Array, busy: Boolean })
 const emit = defineEmits(['updated', 'busy', 'select', 'locate', 'edit-tp', 'data'])
 const grid = shallowRef(null), selected = ref([]), query = ref(''), error = ref('')
@@ -11,13 +12,12 @@ const relation = ref('')
 const relations = { at: '等于', at_or_above: '不低于', at_or_below: '不高于', unknown: '关系未定' }
 const selectedTP = computed(() => selected.value.length === 1 && props.rows.find(r => r.point.id === selected.value[0])?.point.position_ref.kind === 'departure_tp')
 const theme = themeQuartz.withParams({ fontFamily: '"Segoe UI", "Microsoft YaHei", sans-serif', fontSize: 13, rowHeight: 25, headerHeight: 28, spacing: 4, borderRadius: 0, wrapperBorderRadius: 0 })
-const choices = { passing: { '': '未指定', fly_by: '旁切', fly_over: '飞越' }, reporting: { '': '未指定', compulsory: '强制报告', on_request: '按要求报告' } }
 const columns = computed(() => [
   { field: 'label', headerName: '点名', pinned: 'left', width: 170 },
   { field: 'x', headerName: 'X / E (m)', width: 125, valueFormatter: p => p.value.toFixed(2) },
   { field: 'y', headerName: 'Y / N (m)', width: 135, valueFormatter: p => p.value.toFixed(2) },
   ...['role', 'passing', 'reporting', 'annotation'].map((key, index) => ({ field: key, headerName: ['角色', '通过方式', '报告要求', '注记'][index], width: index === 3 ? 160 : 105, editable: () => !props.busy,
-    ...(choices[key] ? { cellEditor: 'agSelectCellEditor', cellEditorParams: { values: Object.keys(choices[key]) }, valueFormatter: p => choices[key][p.value] } : {}) })),
+    ...(choices[key] ? pointChoiceColumn(key, key, ['角色', '通过方式', '报告要求', '注记'][index]) : {}) })),
   { field: 'altitude', headerName: '高度约束 (m)', width: 150, valueFormatter: p => p.value ? `${relations[p.value.relation]} ${p.value.value_m}` : '' },
   { field: 'max_ias_kt', headerName: '最大 IAS (kt)', width: 135, editable: () => !props.busy, cellDataType: 'number' },
 ])
@@ -50,7 +50,7 @@ function remove() {
 <template>
   <section class="workspace-view" aria-label="本图用点表">
     <div class="attribute-tools">
-      <template><button :disabled="busy" @click="$emit('data')">本图数据</button><button :disabled="!selected.length" @click="$emit('locate', selected)">定位</button><button v-if="selectedTP" :disabled="busy" @click="$emit('edit-tp', selected[0])">编辑 TP</button><button :disabled="busy || selected.length !== 1 || !selectedTP" @click="remove">移除用点</button></template>
+      <button :disabled="busy" @click="$emit('data')">本图数据</button><button :disabled="!selected.length" @click="$emit('locate', selected)">定位</button><button v-if="selectedTP" :disabled="busy" @click="$emit('edit-tp', selected[0])">编辑 TP</button><button :disabled="busy || selected.length !== 1 || !selectedTP" @click="remove">移除用点</button>
       <input v-model="query" type="search" aria-label="搜索本图用点" placeholder="查找" />
       <span>{{ data.length }} 条</span>
     </div>
@@ -65,7 +65,7 @@ function remove() {
     <p v-if="error" role="alert" class="error-message">{{ error }}</p>
     <AgGridVue class="attribute-grid" :modules="[AllCommunityModule]" :theme="theme" :column-defs="columns" :row-data="data" :get-row-id="p => p.data.id"
       :default-col-def="{ resizable: true, sortable: true }" :row-selection="{ mode: 'multiRow', enableClickSelection: false }" :selection-column-def="{ pinned: 'left', width: 34, minWidth: 34 }"
-      :quick-filter-text="query" :read-only-edit="true" :stop-editing-when-cells-lose-focus="true"
+      :quick-filter-text="query" :read-only-edit="true" :single-click-edit="true" :stop-editing-when-cells-lose-focus="true"
       @grid-ready="grid = $event.api" @selection-changed="selected = $event.api.getSelectedRows().map(r => r.id); $emit('select', selected)"
       @cell-double-clicked="editAltitude" @cell-edit-request="patch([$event.data.id], $event.colDef.field, $event.newValue)" />
   </section>

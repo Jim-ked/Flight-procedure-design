@@ -4,13 +4,27 @@ import { AgGridVue } from 'ag-grid-vue3'
 import { AllCommunityModule, themeQuartz } from 'ag-grid-community'
 import { request } from '../api'
 import { tableRows, runwayPositionFields } from '../tableRecords'
+import { pointChoiceColumn, pointChoices } from '../pointColumns'
 const props = defineProps({ project: Object, chartId: String, busy: Boolean })
 const emit = defineEmits(['updated', 'busy', 'source'])
 const references = ref([]), adding = ref(false), tableId = ref(''), scope = ref('all'), selected = ref([]), error = ref('')
 const theme = themeQuartz.withParams({ fontFamily: '"Segoe UI", "Microsoft YaHei", sans-serif', fontSize: 13, rowHeight: 25, headerHeight: 28, spacing: 4, borderRadius: 0 })
 const source = computed(() => adding.value ? props.project.tables.find(t => t.id === tableId.value) : references.value.find(t => t.table_id === tableId.value))
-const rows = computed(() => tableRows(source.value?.records || [], source.value?.category === 'runways').map(r => ({ ...r, __id: r.__record_id, __annotation: r.__point?.annotation })))
-const columns = computed(() => (source.value?.fields || []).filter(f => source.value?.category !== 'runways' || runwayPositionFields.includes(f.name)).map(f => ({ field: f.name, headerName: f.alias + (f.unit ? ` (${f.unit})` : ''), width: 140, editable: false })).concat(source.value?.category === 'runways' ? [{ field: '__uses', headerName: '方向与用途', width: 340 }] : []).concat(!adding.value && ['fixes', 'navaids'].includes(source.value?.category) ? [{ field: '__annotation', headerName: '本图注记', width: 180, editable: () => !props.busy }] : []))
+const rows = computed(() => tableRows(source.value?.records || [], source.value?.category === 'runways').map(r => ({ ...r, __id: r.__record_id,
+  ...Object.fromEntries(['role', 'passing', 'reporting', 'annotation'].map(key => ['__' + key, r.__point?.[key] ?? ''])) })))
+const columns = computed(() => {
+  const fields = (source.value?.fields || []).filter(f => source.value?.category !== 'runways' || runwayPositionFields.includes(f.name))
+    .map(f => ({ field: f.name, headerName: f.alias + (f.unit ? ` (${f.unit})` : ''), width: 140, editable: false }))
+  if (source.value?.category === 'runways') fields.push({ field: '__uses', headerName: '方向与用途', width: 340 })
+  if (!adding.value && ['fixes', 'navaids'].includes(source.value?.category)) {
+    const local = [pointChoiceColumn('__passing', 'passing', '通过方式'), pointChoiceColumn('__reporting', 'reporting', '报告要求'),
+      { field: '__role', headerName: '本图角色', width: 105 }, { field: '__annotation', headerName: '本图注记', width: 180 }]
+      .map(column => ({ ...column, editable: () => !props.busy }))
+    const nameIndex = fields.findIndex(f => f.field === 'name')
+    fields.splice(nameIndex + 1, 0, ...local)
+  }
+  return fields
+})
 async function load() { references.value = await request(`/charts/${props.chartId}/data`); if (!adding.value && !references.value.some(t => t.table_id === tableId.value)) tableId.value = references.value[0]?.table_id || '' }
 onActivated(async () => { try { await load() } catch (failure) { error.value = failure.message } })
 async function run(action) {
@@ -20,6 +34,11 @@ async function run(action) {
   finally { emit('busy', false) }
 }
 function add() { return run(() => request(`/charts/${props.chartId}/data`, 'POST', { table_id: tableId.value, record_ids: scope.value === 'all' ? null : rows.value.filter(r => selected.value.includes(r.__id)).flatMap(r => r.__ids) })) }
+function edit(event) {
+  const key = event.colDef.field.slice(2)
+  const value = pointChoices[key] ? event.newValue || null : event.newValue ?? ''
+  return run(() => request(`/charts/${props.chartId}/data/points/${event.data.__point.id}`, 'PATCH', { [key]: value }))
+}
 </script>
 <template>
   <section class="workspace-view" aria-label="航图数据引用">
@@ -31,7 +50,7 @@ function add() { return run(() => request(`/charts/${props.chartId}/data`, 'POST
       </template>
       <template v-else>
         <button :disabled="busy || !project.tables.length" @click="adding = true; tableId = ''; selected = []">从项目引用…</button>
-        <select v-model="tableId" aria-label="本图数据表"><option v-for="table in references" :key="table.table_id" :value="table.table_id">{{ table.name }}</option></select>
+        <select v-model="tableId" aria-label="本图数据表" @change="selected = []"><option v-for="table in references" :key="table.table_id" :value="table.table_id">{{ table.name }}</option></select>
         <button :disabled="busy || !source" @click="run(() => request(`/charts/${chartId}/data/${tableId}`, 'DELETE'))">移除引用</button>
         <button :disabled="busy || !selected.length" title="剩余数据改为指定记录引用" @click="run(() => request(`/charts/${chartId}/data/${tableId}/remove-records`, 'POST', rows.filter(r => selected.includes(r.__id)).flatMap(r => r.__ids)))">移除所选</button>
         <button :disabled="!source" @click="$emit('source', tableId)">打开项目表</button>
@@ -40,9 +59,9 @@ function add() { return run(() => request(`/charts/${props.chartId}/data`, 'POST
     </div>
     <p v-if="error" role="alert" class="error-message">{{ error }}</p>
     <AgGridVue v-if="source" :key="tableId + adding" class="attribute-grid" :modules="[AllCommunityModule]" :theme="theme" :column-defs="columns" :row-data="rows" :get-row-id="p => p.data.__id"
-      :default-col-def="{ resizable: true, sortable: true }" :row-selection="{ mode: 'multiRow' }" :read-only-edit="true"
+      :default-col-def="{ resizable: true, sortable: true }" :row-selection="{ mode: 'multiRow' }" :read-only-edit="true" :single-click-edit="true" :stop-editing-when-cells-lose-focus="true"
       @selection-changed="selected = $event.api.getSelectedRows().map(r => r.__id)"
-      @cell-edit-request="run(() => request(`/charts/${chartId}/data/points/${$event.data.__point.id}`, 'PATCH', { annotation: $event.newValue || '' }))" />
+      @cell-edit-request="edit" />
   </section>
 </template>
 <style scoped>
