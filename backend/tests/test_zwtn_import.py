@@ -110,7 +110,7 @@ def test_import_keeps_catalog_points_separate_from_colocated_navaids(tmp_path):
     source_path.write_text(json.dumps(data), encoding="utf-8")
     project = import_zwtn(source_path, "WGS84")
     assert project.tables[0].records[0].values["external_id"] == "SAME"
-    assert project.tables[2].records[0].values["external_id"] == "SAME"
+    assert next(t for t in project.tables if t.category == 'navaids').records[0].values["external_id"] == "SAME"
     assert project.datasets.fixes[0].id != project.datasets.navaids[0].id
     fix, navaid = project.datasets.fixes[0], project.datasets.navaids[0]
     assert fix.position == navaid.position
@@ -121,3 +121,13 @@ def test_import_keeps_catalog_points_separate_from_colocated_navaids(tmp_path):
     project_path = tmp_path / "project.fpd.json"
     save_project(project, project_path)
     assert load_project(project_path) == project
+
+    data['obstacles'] = [dict(ident='001', name='杆塔', position=position, published_elevation_m=1500,
+        ground_elevation_m=None, own_height_m=None, source_group=group)
+        for group in ['within_15km', '15_to_50km']]
+    source_path.write_text(json.dumps(data), encoding='utf-8')
+    grouped = import_zwtn(source_path, 'WGS84')
+    obstacles = [table for table in grouped.tables if table.category == 'obstacles']
+    assert [table.name for table in obstacles] == ['ZWTN 15 km 内障碍物', 'ZWTN 15–50 km 障碍物']
+    assert len({table.records[0].id for table in obstacles}) == 2
+    assert all(table.records[0].values['external_id'] == '001' for table in obstacles)

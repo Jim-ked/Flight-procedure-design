@@ -22,9 +22,12 @@ def zwtn_tables(data: dict) -> list[ProjectTable]:
 
     add('fixes', 'ZWTN 01W 定位点', [dict(external_id=row['id'], name=row['display_label'], **location(row['position']))
         for row in data['fixes'] if any(s['file'] == 'zwtn-01w.pdf' for s in row['sources'])])
-    add('obstacles', 'ZWTN 障碍物', [dict(external_id=row['ident'], name=row['name'],
-        top_elevation_m=row['published_elevation_m'], ground_elevation_m=row['ground_elevation_m'],
-        own_height_m=row['own_height_m'], **location(row['position'])) for row in data['obstacles']])
+    obstacle_groups = {'within_15km': 'ZWTN 15 km 内障碍物', '15_to_50km': 'ZWTN 15–50 km 障碍物'}
+    for group in dict.fromkeys(row['source_group'] for row in data['obstacles']):
+        add('obstacles', obstacle_groups[group], [dict(external_id=row['ident'], name=row['name'],
+            top_elevation_m=row['published_elevation_m'], ground_elevation_m=row['ground_elevation_m'],
+            own_height_m=row['own_height_m'], **location(row['position']))
+            for row in data['obstacles'] if row['source_group'] == group])
     add('navaids', 'ZWTN 导航台', [dict(external_id=row['id'], name=row['name'], ident=row['ident'],
         facility_type=row['type_as_published'], frequency=row['frequency_published']['value'] if row['frequency_published'] else None,
         frequency_unit=row['frequency_published']['unit'] if row['frequency_published'] else None,
