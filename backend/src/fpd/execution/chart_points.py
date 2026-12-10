@@ -8,8 +8,9 @@ from fpd.model.data import ChartSourceRef, DepartureTPRef
 from fpd.model.key_positions import DepartureTP, DepartureTPInput
 from fpd.model.procedure import Chart, ChartPoint, ChartPointProperties, ChartPointState
 from fpd.model.project import Project
-from fpd.projects.references import position_label, resolve_drawing_xy, resolve_position
+from fpd.projects.references import position_label, resolve_position
 from fpd.projects.tool_points import point_users
+from fpd.spatial.chart_projection import ChartProjection
 
 
 class ChartPointError(ValueError):
@@ -21,7 +22,6 @@ def point_state(project: Project, chart: Chart, point: ChartPoint) -> ChartPoint
     if isinstance(reference, DepartureTPRef):
         tp = find_by_id(chart.departure_tps, reference.object_id)
         position = tp.position
-        xy = tp.xy
         label = f"TP · {position_label(project, tp.inputs.der)} · {tp.inputs.turn_altitude_m:g} m"
     else:
         source = resolve_position(project, reference)
@@ -29,7 +29,7 @@ def point_state(project: Project, chart: Chart, point: ChartPoint) -> ChartPoint
             latitude_deg=source.latitude_deg, longitude_deg=source.longitude_deg,
         )
         label = position_label(project, reference)
-        xy = resolve_drawing_xy(project, reference)
+    xy = ChartProjection(project.geographic_datum, chart.coordinates.epsg).project(position.longitude_deg, position.latitude_deg) if chart.coordinates else None
     return ChartPointState(
         point=point, label=label, position=position,
         xy=xy,

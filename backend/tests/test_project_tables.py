@@ -124,4 +124,4 @@ def test_referenced_table_cannot_be_deleted_but_public_text_remains_editable():
     response = api.delete(url)
     assert response.status_code == 422 and '采用数据的航图' in response.text
     assert api.patch(url + '/records', json=[{'record_id': row_id, 'field': 'name', 'value': '新名称'}]).status_code == 200
-    assert api.patch(url + '/records', json=[{'record_id': row_id, 'field': 'longitude_deg', 'value': 80}]).status_code == 422
+    assert api.patch(url + '/records', json=[{'record_id': row_id, 'field': 'longitude_deg', 'value': 80}]).status_code == 200

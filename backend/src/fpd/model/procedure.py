@@ -36,7 +36,7 @@ class ChartPointState(Model):
     point: ChartPoint
     label: str
     position: GeographicPoint
-    xy: XY
+    xy: XY | None
 
 
 class PointOccurrence(Entity):
@@ -69,9 +69,14 @@ class ChartDataReference(Model):
     record_ids: list[str] | None = None
 
 
+class ChartCoordinates(Model):
+    epsg: int
+
+
 class Chart(Entity):
     name: str
     number: str = ""
+    coordinates: ChartCoordinates | None = None
     data_references: list[ChartDataReference] = Field(default_factory=list)
     legs: list[FlightLeg] = Field(default_factory=list)
     points: list[ChartPoint] = Field(default_factory=list)

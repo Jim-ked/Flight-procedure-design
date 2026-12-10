@@ -98,7 +98,7 @@ def create_table_router(workspace: Workspace) -> APIRouter:
                           "runway", "direction", "position_id", "role", "length_m", "width_m",
                           "true_bearing_deg", "magnetic_bearing_deg"}
         changed_ids = {edit.record_id for edit in edits if edit.field in spatial_fields}
-        users = table_users(workspace.project, source, changed_ids)
+        users = table_users(workspace.project, source, changed_ids, construction_only=True)
         if users:
             raise TableError("这些记录已用于构造，请先解除使用：" + "、".join(users))
         candidate = edit_cells(source, [edit.model_dump() for edit in edits])

@@ -29,8 +29,8 @@ const symbols = {
 <template>
   <section class="layer-contents" aria-label="图层目录">
     <div class="layer-toolbar">
-      <button :disabled="!hasTable" @click="emit('table', selected.dataset, selected.procedureId, selected.chartId)"><UiIcon name="table" />属性表</button>
-      <button :disabled="!selected?.items.length" @click="emit('locate', selected.id)"><UiIcon name="locate" />图层定位</button>
+      <button :disabled="!hasTable" @click="emit('table', selected.dataset, selected.procedureId, selected.chartId, selected.tableId)"><UiIcon name="table" />属性表</button>
+      <button :disabled="!selected?.items.some(item => item.xy)" @click="emit('locate', selected.id)"><UiIcon name="locate" />图层定位</button>
     </div>
     <div class="layer-list">
       <details v-for="group in groups" :key="group" open>

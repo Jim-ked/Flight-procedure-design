@@ -120,3 +120,5 @@ DME 斜距改正使用 `codex/dme-slant-correction`，依赖 `codex/dme-toleranc
 向台 VOR/DME 定位容差使用 `codex/vor-dme-homing-fix`，依赖 `codex/dme-slant-correction`；按明确场景条款接入三弧、径向边界和精确交点的局部后端几何。图面放置与前端后续接入，不扩展完整等待保护区。
 
 跑道位置显示与航图数据引用使用 `codex/chart-data-references`，依赖 `codex/project-data-tables`；修正按用途行展示位置的重复，接入整表/指定记录引用与同图用点属性复用。人工导入会话在更新开发服务前单独保存，测试使用独立端口。
+
+航图投影与引用图层使用 `codex/chart-projection-layers`，依赖 `codex/chart-data-references`；航图显式选择同基准投影，四类引用按表生成图层和只读 XY。旧工具的坐标接入按工具单独推进，当前不混用项目级绘图结果。

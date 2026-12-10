@@ -14,14 +14,14 @@ const selectedTP = computed(() => selected.value.length === 1 && props.rows.find
 const theme = themeQuartz.withParams({ fontFamily: '"Segoe UI", "Microsoft YaHei", sans-serif', fontSize: 13, rowHeight: 25, headerHeight: 28, spacing: 4, borderRadius: 0, wrapperBorderRadius: 0 })
 const columns = computed(() => [
   { field: 'label', headerName: '点名', pinned: 'left', width: 170 },
-  { field: 'x', headerName: 'X / E (m)', width: 125, valueFormatter: p => p.value.toFixed(2) },
-  { field: 'y', headerName: 'Y / N (m)', width: 135, valueFormatter: p => p.value.toFixed(2) },
+  { field: 'x', headerName: 'X / E (m)', width: 125, valueFormatter: p => p.value == null ? '' : p.value.toFixed(2) },
+  { field: 'y', headerName: 'Y / N (m)', width: 135, valueFormatter: p => p.value == null ? '' : p.value.toFixed(2) },
   ...['role', 'passing', 'reporting', 'annotation'].map((key, index) => ({ field: key, headerName: ['角色', '通过方式', '报告要求', '注记'][index], width: index === 3 ? 160 : 105, editable: () => !props.busy,
     ...(choices[key] ? pointChoiceColumn(key, key, ['角色', '通过方式', '报告要求', '注记'][index]) : {}) })),
   { field: 'altitude', headerName: '高度约束 (m)', width: 150, valueFormatter: p => p.value ? `${relations[p.value.relation]} ${p.value.value_m}` : '' },
   { field: 'max_ias_kt', headerName: '最大 IAS (kt)', width: 135, editable: () => !props.busy, cellDataType: 'number' },
 ])
-const data = computed(() => props.rows.map(row => ({ id: row.point.id, label: row.label, x: row.xy[0], y: row.xy[1], ...row.point.constraints, ...Object.fromEntries(['role', 'passing', 'reporting', 'annotation'].map(k => [k, row.point[k] ?? ''])) })))
+const data = computed(() => props.rows.map(row => ({ id: row.point.id, label: row.label, x: row.xy?.[0], y: row.xy?.[1], ...row.point.constraints, ...Object.fromEntries(['role', 'passing', 'reporting', 'annotation'].map(k => [k, row.point[k] ?? ''])) })))
 async function run(action) {
   emit('busy', true); error.value = ''
   try { await action(); emit('updated') }
