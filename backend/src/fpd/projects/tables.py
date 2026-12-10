@@ -130,7 +130,11 @@ def edit_fields(table: ProjectTable, fields: list[TableField], renames: dict[str
     return validate_table({**table.model_dump(), "fields": fields, "records": records})
 
 
-def table_users(project: Project, table: ProjectTable, record_ids: set[str] | None = None) -> list[str]:
+def table_users(project: Project, table: ProjectTable, record_ids: set[str] | None = None, *, construction_only=False) -> list[str]:
+    from fpd.execution.chart_scene import chart_constructions
+
+    if record_ids == set():
+        return []
     ids = {row.id for row in table.records} if record_ids is None else record_ids
     if table.category == "runways":
         ids |= {f"{table.id}/{r.values['runway']}" for r in table.records if r.id in ids}
@@ -143,10 +147,11 @@ def table_users(project: Project, table: ProjectTable, record_ids: set[str] | No
             return any(contains_reference(item) for item in value)
         return False
 
-    users = [chart.name for chart in project.charts if any(
+    users = [chart.name for chart in project.charts if not construction_only and any(
         ref.table_id == table.id and (record_ids is None or ref.record_ids is None or bool(set(ref.record_ids) & ids))
         for ref in chart.data_references)]
-    objects = [(item, item.name) for item in [*project.charts, *project.procedures]]
+    charts = [chart for chart in project.charts if not construction_only or chart_constructions(project, chart)]
+    objects = [(item, item.name) for item in [*charts, *project.procedures]]
     objects.extend((item, item.inputs.name) for item in [*project.nominal_turns, *project.wind_spirals])
     objects.extend((item, f"VOR 角容差 {item.id}") for item in project.vor_tolerances)
     for item, name in objects:

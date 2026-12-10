@@ -6,7 +6,7 @@ import './attributeWorkspace.css'
 import { request } from './api'
 import { useDrawingPreview } from './useDrawingPreview'
 import { datasetNames } from './display'
-import { workspaceLayers, initializeLayers } from './workspaceLayers'
+import { initializeLayers } from './workspaceLayers'
 import UiIcon from './components/UiIcon.vue'
 import WorkspaceToolbar from './components/WorkspaceToolbar.vue'
 import WorkspaceLayout from './components/WorkspaceLayout.vue'
@@ -21,7 +21,7 @@ import ChartPoints from './components/ChartPoints.vue'
 import LegTable from './components/LegTable.vue'
 import DesignMap from './components/DesignMap.vue'
 import DepartureTP from './components/DepartureTP.vue'
-import CoordinateTool from './components/CoordinateTool.vue'
+import ChartCoordinates from './components/ChartCoordinates.vue'
 import NavaidTolerance from './components/NavaidTolerance.vue'
 import TurnPerformance from './components/TurnPerformance.vue'
 import NominalTurn from './components/NominalTurn.vue'
@@ -57,6 +57,7 @@ async function refreshChartPoints() {
     project.value.charts = data.charts
     if (currentChartId.value === id) {
       chartRows.value = rows
+      await refreshChartScene()
       if (tpEdit.value && !rows.some(r => r.point.id === tpEdit.value.pointId)) { panel.value = 'catalog'; tpEdit.value = null }
     }
   } catch (failure) { error.value = failure.message }
@@ -70,7 +71,7 @@ async function adoptTP(inputs, pointId) {
   project.value.nominal_turns = data.nominal_turns
   project.value.wind_spirals = data.wind_spirals
   project.value.vor_tolerances = data.vor_tolerances
-  scene.value = await request('/map')
+  await refreshChartScene()
   if (currentChartId.value === id) {
     chartRows.value = await request(`/charts/${id}/points`)
     openChartPoints()
@@ -89,15 +90,37 @@ function selectChartPoints(ids) {
   mapSelection.value = { dataset: 'chart_points', ids }
   if (ids.length === 1) editor.value?.selectOnMap({ reference: { kind: 'chart_point', chart_id: currentChartId.value, point_id: ids[0] } })
 }
-function openChartData() {
+function openChartData(sourceTableId = null) {
   const chart = project.value.charts.find(c => c.id === currentChartId.value)
   openTable({ id: 'chart-data:' + chart.id, kind: 'chart-data', chartId: chart.id, name: chart.name + ' · 数据' })
+  const tab = tables.value.find(t => t.id === 'chart-data:' + chart.id)
+  tab.sourceTableId = typeof sourceTableId === 'string' ? sourceTableId : null
   tableMaximized.value = true
 }
 async function chartDataChanged() {
   project.value.charts = (await request('/project')).charts
   if (currentChartId.value) chartRows.value = await request(`/charts/${currentChartId.value}/points`)
+  await refreshChartScene()
   markDirty()
+}
+async function refreshChartScene() {
+  const id = currentChartId.value
+  if (!id) { scene.value = null; return }
+  const result = await request(`/charts/${id}/scene`)
+  if (currentChartId.value === id) scene.value = result
+}
+async function coordinatesApplied(id, result) {
+  project.value.charts = (await request('/project')).charts
+  markDirty()
+  if (currentChartId.value !== id) return
+  settings.value.camera = null
+  scene.value = result
+  chartRows.value = await request(`/charts/${currentChartId.value}/points`)
+  tableMaximized.value = false; markDirty()
+}
+async function openChartCoordinates(id) {
+  if (currentChartId.value !== id) await openView(id)
+  openTool('coordinates')
 }
 function openChartPoints() {
   openTable({ id: 'chart-points', kind: 'chart-points', name: '本图用点' })
@@ -126,13 +149,8 @@ watch(currentChartId, async id => {
   catch (failure) { error.value = failure.message }
 })
 const viewName = id => id === 'project' ? '项目数据' : (project.value.charts.find(item => item.id === id) ?? procedure(id)).name
-const layers = computed(() => {
-  if (!project.value || !scene.value) return []
-  const items = workspaceLayers(project.value, scene.value, activeId.value === 'project' ? null : activeId.value)
-  if (currentChartId.value) items.unshift({ id: 'chart_points', dataset: 'chart_points', name: '本图用点', group: '航图绘图', chartId: currentChartId.value, visible: true, color: '#146bc2', items: chartRows.value.map(r => ({ ...r.point, label: r.label, xy: r.xy, positionKind: r.point.position_ref.kind, reference: { kind: 'chart_point', chart_id: currentChartId.value, point_id: r.point.id } })) })
-  return items
-})
-const settings = computed(() => project.value?.map_views[activeId.value])
+const layers = computed(() => scene.value?.reference_layers || [])
+const settings = computed(() => project.value?.map_views[currentChartId.value || activeId.value])
 const activeEditor = computed(() => windAction.value === 'nominal' ? turnEditor.value : spiralEditor.value)
 const editor = computed(() => {
   if (!rightOpen.value || rightMode.value !== 'tools') return null
@@ -192,7 +210,7 @@ watch(activeId, async () => {
   viewTabs.value?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 })
 function markDirty() { dirty.value = true }
-function prepareView(id) { project.value.map_views[id] ??= { layers: {}, camera: null } }
+function prepareView(id) { const owner = procedure(id)?.chart_id || id; project.value.map_views[owner] ??= { layers: {}, camera: null } }
 function rememberCamera() { if (mapPanel.value) settings.value.camera = mapPanel.value.getCamera() }
 function cancelPick() {
   legEditor.value?.finish()
@@ -253,10 +271,11 @@ async function openView(id) {
   prepareView(id)
   openViews.value = [id]
   activeId.value = id
+  if (id !== 'project') tableMaximized.value = false
   mapSelection.value = null
   scene.value = null
   if (id !== 'project') {
-    try { const geometry = await request('/map'); if (activeId.value === id) scene.value = geometry }
+    try { await refreshChartScene() }
     catch (failure) { error.value = failure.message }
   }
 }
@@ -272,7 +291,8 @@ function openTable(item) {
   tableMaximized.value = false
   activeArea.value = 'table'
 }
-function openDataset(dataset, owner = procedureId.value, chartId = null) {
+function openDataset(dataset, owner = procedureId.value, chartId = null, tableId = null) {
+  if (tableId) return openChartData(tableId)
   if (dataset === 'leg_tracks') return openLegs(owner ? procedure(owner).chart_id : chartId ?? activeId.value, owner)
   if (dataset === 'chart_points') return openChartPoints()
   if (datasetNames[dataset]) { contentTab.value = 'data'; leftOpen.value = true }
@@ -304,7 +324,7 @@ async function updateDataTable(source) {
   markDirty()
   try {
     businessData.value = await request('/project/business-data')
-    if (activeId.value !== 'project') scene.value = await request('/map')
+    if (activeId.value !== 'project') await refreshChartScene()
     const chart = currentChartId.value
     if (chart) { const rows = await request(`/charts/${chart}/points`); if (currentChartId.value === chart) chartRows.value = rows }
   }
@@ -322,15 +342,10 @@ async function removeDataTable(id) {
   delete dataDrafts['data:' + id]
   closeTable('data:' + id)
   markDirty()
-  try { businessData.value = await request('/project/business-data'); if (activeId.value !== 'project') scene.value = await request('/map') }
+  try { businessData.value = await request('/project/business-data'); if (activeId.value !== 'project') await refreshChartScene() }
   catch (failure) { error.value = failure.message }
 }
-function selectCatalog(id) {
-  const owner = procedure(id)
-  const chart = project.value.charts.find(c => c.id === id)
-  if (chart || owner?.chart_id) openLegs(chart?.id ?? owner.chart_id, owner?.id)
-  else openView(id)
-}
+function selectCatalog(id) { openView(id) }
 function openLegs(chartId, owner = null) {
   const target = owner ? procedure(owner) : project.value.charts.find(c => c.id === chartId)
   openView(target.id)
@@ -369,6 +384,7 @@ function openSequence() {
 function updateSequence({ procedureId: owner, items }) { procedure(owner).point_sequence = items; markDirty() }
 function activateTable(item) {
   if (item.kind === 'sequence') openView(item.procedureId)
+  if (item.kind === 'chart-data') openView(item.chartId)
   activeTable.value = item.id
 }
 function closeTable(id) {
@@ -446,12 +462,8 @@ async function locateTP() {
   mapPanel.value.fitPreview()
 }
 function openTool(id = 'wind_spiral') {
-  if (id === 'navaid_tolerance') { cancelPick(); panel.value = 'navaid-tolerance'; rightMode.value = 'tools'; rightOpen.value = true; return }
-  if (id === 'coordinates') { cancelPick(); panel.value = 'coordinates'; rightMode.value = 'tools'; rightOpen.value = true; return }
-  if (id === 'key_positions') { tpEdit.value = null; cancelPick(); panel.value = 'departure-tp'; rightMode.value = 'tools'; rightOpen.value = true; return }
-  rightMode.value = 'tools'; rightOpen.value = true
-  if (tasks[windAction.value].id.startsWith('new:') && !drafts[windAction.value]) newDesign()
-  else panel.value = 'wind'
+  if (id !== 'coordinates') { error.value = '该工具尚未接入航图坐标，将按工具逐项接入。'; return }
+  cancelPick(); panel.value = 'coordinates'; rightMode.value = 'tools'; rightOpen.value = true
 }
 function openObject(kind, id) {
   if (kind === 'vor') {
@@ -507,7 +519,8 @@ function applyCatalog({ action, target, result }) {
     selectCatalog(result.id)
   } else if (action === 'addProcedure') {
     project.value.procedures.push(result)
-    openLegs(result.chart_id, result.id)
+    openView(result.id)
+    openSequence()
   } else if (action === 'rename' || action === 'move') {
     if (target.kind === 'project') project.value.name = result.name
     else {
@@ -554,8 +567,8 @@ function command(id) {
   else if (id === 'table') { if (!table.value) currentChartId.value ? openChartPoints() : openDataset('fixes'); else tableOpen.value = !tableOpen.value }
   else if (id === 'clear') { mapSelection.value = null; for (const key of Object.keys(selections)) selections[key] = null }
   else if (id === 'locate') locate()
-  else if (id === 'fit' && activeId.value !== 'project') { tableMaximized.value = false; nextTick(() => mapPanel.value.fitAll()) }
-  else if (id === 'airport' && activeId.value !== 'project') { tableMaximized.value = false; nextTick(() => mapPanel.value.fitAirport()) }
+  else if (id === 'fit' && activeId.value !== 'project') { tableMaximized.value = false; nextTick(() => mapPanel.value?.fitAll()) }
+  else if (id === 'airport' && activeId.value !== 'project') { tableMaximized.value = false; nextTick(() => mapPanel.value?.fitAirport()) }
 }
 async function locateLayer(id) {
   tableMaximized.value = false
@@ -614,7 +627,8 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
           <Splitpanes horizontal class="map-table-panes" :maximize-panes="false">
             <Pane :size="tableMaximized ? 0 : tableOpen ? 100 - tableSize : 100" :min-size="tableMaximized ? 0 : 20">
               <div v-if="activeId === 'project'" class="empty-project"><h2>项目数据</h2><button @click="openImport()">导入数据…</button></div>
-              <DesignMap v-else-if="scene" ref="mapPanel" :scene="scene" :layers="layers" :settings="settings" :view-id="activeId"
+              <div v-else-if="!scene?.frame" class="empty-project"><button @click="openTool('coordinates')">设置航图坐标</button></div>
+              <DesignMap v-else :key="currentChartId + scene.frame.id" ref="mapPanel" :scene="scene" :layers="layers" :settings="settings" :view-id="activeId"
                 :preview="visibleTP" :drawing-preview="drawingPreview" :picking="picking" :drawing-point-pick="drawingPointPick" :drawing-positions="drawingPositions" :selection="mapSelection" :focus-request="focusRequest" @select="selectOnMap" @pointerdown="activeArea = 'map'" />
             </Pane>
             <Pane v-if="tableOpen && table" :size="tableMaximized ? 100 : tableSize" :min-size="20">
@@ -628,7 +642,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
                 </nav>
                 <KeepAlive>
                   <DataImport v-if="table.kind === 'import'" :key="project.id + ':import:' + importSession" :project="project" :target="importTarget" :busy="busy" @busy="busy = $event" @imported="imported" @draft-change="dataDrafts.import = $event" @cancel="cancelImport" />
-                  <ChartData v-else-if="table.kind === 'chart-data'" :key="table.id" :project="project" :chart-id="table.chartId" :busy="busy" @busy="busy = $event" @updated="chartDataChanged" @source="openProjectTable" />
+                  <ChartData v-else-if="table.kind === 'chart-data'" :key="table.id" :project="project" :chart-id="table.chartId" :scene="scene" :source-table-id="table.sourceTableId" @table-selected="table.sourceTableId = $event" :busy="busy" @coordinates="openChartCoordinates(table.chartId)" @busy="busy = $event" @updated="chartDataChanged" @source="openProjectTable" />
                   <DatasetView v-else-if="table.kind === 'dataset'" :key="table.id" :table="project.tables.find(t => t.id === table.dataset)" :show-fields="table.fields" :busy="busy"
                     @updated="updateDataTable" @busy="busy = $event" @draft-change="dataDrafts[table.id] = $event" @append="openImport" />
                   <ChartPoints v-else-if="table.kind === 'chart-points' && currentChartId" :key="currentChartId" :project="drawingProject" :chart-id="currentChartId" :rows="chartRows" :busy="busy" @busy="busy = $event" @updated="refreshChartPoints" @data="openChartData" @edit-tp="editTP" @select="selectChartPoints" @locate="locate({ dataset: 'chart_points', ids: $event })" />
@@ -649,7 +663,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
           <header class="pane-heading"><strong>{{ rightMode === 'properties' ? '属性' : panelTitles[panel] }}</strong>
             <button aria-label="收起工具窗格" @click="rightOpen = false; cancelPick()"><UiIcon name="close" /></button></header>
           <ToolCatalog v-show="rightMode === 'tools' && panel === 'catalog'" :groups="toolGroups" @open="openTool" />
-          <CoordinateTool v-if="panel === 'coordinates'" ref="coordinateEditor" v-show="rightMode === 'tools'" :key="activeId" :project="drawingProject" :chart-id="currentChartId" :actions="coordinateActions" :active="rightOpen && rightMode === 'tools'" :busy="busy" @back="panel = 'catalog'" />
+          <ChartCoordinates v-if="panel === 'coordinates'" v-show="rightMode === 'tools'" :key="currentChartId" :project="project" :chart-id="currentChartId" :busy="busy" @busy="busy = $event" @applied="coordinatesApplied" @back="panel = 'catalog'" />
           <NavaidTolerance v-if="panel === 'navaid-tolerance'" ref="toleranceEditor" v-model:method="toleranceMethod" v-show="rightMode === 'tools'" :key="activeId + ':' + (vorObjectId || 'new')" :project="drawingProject" :chart-id="currentChartId" :active="rightOpen && rightMode === 'tools'" :busy="busy"
             :object="project.vor_tolerances.find(item => item.id === vorObjectId)" :preview-result="drawingPreview?.kind === 'vor' ? drawingPreview.result : null" :pending="previewPending" :error="previewError"
             @preview="previewDrawing" @locate="locateDrawingPreview" @back="panel = 'catalog'" @new="vorObjectId = null" @busy="busy = $event" @applied="applyVor" @removed="removeVor" @draft-change="vorDraft = $event" />

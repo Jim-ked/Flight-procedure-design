@@ -78,9 +78,9 @@ function rebuild() {
   highlight.getSource().clear()
   for (const layer of drawingLayers) map.removeLayer(layer)
   drawingLayers = props.layers.slice().reverse().map(definition => {
-    const features = definition.items.map(item => {
+    const features = [...definition.items, ...(definition.outlines || [])].map(item => {
       let geometry, mainGeometry, auxGeometry
-      if (definition.dataset === 'runways') geometry = new Polygon([item.ring])
+      if (definition.dataset === 'runways' && item.ring) geometry = new Polygon([item.ring])
       else if (['nominal_turns', 'leg_tracks'].includes(definition.dataset)) geometry = new LineString(item.coordinates)
       else if (definition.dataset === 'vor_tolerances') {
         mainGeometry = new MultiLineString(item.boundaries)
@@ -230,7 +230,7 @@ defineExpose({ fitAll, fitAirport, fitLayer, fitPreview, fitDrawingPreview, getC
       <div ref="previewMarker" class="tp-preview-marker" aria-label="TP 图面预览"><span>TP（预览）</span></div>
       <div class="north-arrow" aria-label="格网北">GN<span>↑</span></div>
     </div>
-    <footer class="map-footer"><span>CGCS2000 · CM{{ scene.frame.central_meridian_deg }}E · m</span><span v-if="drawingPreview" role="status">{{ { nominal: '标称航迹预览', spiral: '风螺旋预览', vor: 'VOR 角容差预览' }[drawingPreview.kind] }}</span><span>{{ cursor }}</span></footer>
+    <footer class="map-footer"><span>{{ scene.frame.name }} · {{ scene.frame.id }} · m</span><span v-if="drawingPreview" role="status">{{ { nominal: '标称航迹预览', spiral: '风螺旋预览', vor: 'VOR 角容差预览' }[drawingPreview.kind] }}</span><span>{{ cursor }}</span></footer>
   </section>
 </template>
 

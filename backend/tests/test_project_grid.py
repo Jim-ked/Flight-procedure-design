@@ -14,7 +14,7 @@ from fpd.model.procedure import Chart
 from fpd.model.wind_spiral import SingleSpiralInput
 
 
-def test_chart_map_and_drawing_tools_share_prepared_xy(workspace, monkeypatch):
+def test_existing_tools_share_project_grid_and_unset_chart_has_no_xy(workspace, monkeypatch):
     project = workspace.project
     point = Position(latitude_deg=0.01, longitude_deg=117.36, definition={"kind": "coordinate"})
     add_record(project, Fix(id="b", label="B", position=point))
@@ -32,7 +32,7 @@ def test_chart_map_and_drawing_tools_share_prepared_xy(workspace, monkeypatch):
 
     monkeypatch.setattr(project.grid.projection, "project", no_individual_projection)
     row = adopt_positions(project, chart, [ChartRecordRef(kind="fix", id="b")])[0]
-    assert row.xy == scene.fixes[1].xy
+    assert row.xy is None
     parameters = dict(
         name="构造", ias_kt=100, altitude_m=1000, isa_deviation_c=0,
         bank_deg=25, turn_direction="left",
@@ -43,7 +43,7 @@ def test_chart_map_and_drawing_tools_share_prepared_xy(workspace, monkeypatch):
         **parameters, start=start, turn_point=target, end={"kind": "turn_angle", "angle_deg": 90},
     ))
     assert nominal.result.geometry.inbound.start == scene.arp.xy
-    assert nominal.result.geometry.inbound.end == row.xy
+    assert nominal.result.geometry.inbound.end == scene.fixes[1].xy
     spiral = calculate_spiral(project, "spiral", SingleSpiralInput(
         **parameters, start=target, direction_point=start, direction_mode="inbound",
         wind_kt=20, offset_m=0, start_angle_deg=0, end_angle_deg=180,
@@ -53,7 +53,7 @@ def test_chart_map_and_drawing_tools_share_prepared_xy(workspace, monkeypatch):
         station={"kind": "navaid", "id": "vor"}, target=target, provides_track_guidance=True,
     ))
     assert vor.result.reference_axis.start == scene.navaids[0].xy
-    assert vor.result.reference_axis.end == row.xy
+    assert vor.result.reference_axis.end == scene.fixes[1].xy
     assert map_scene(project).fixes == scene.fixes
     assert project.model_dump()["tables"] == before["tables"]
 

@@ -176,10 +176,12 @@ def test_chart_adopts_and_updates_tp_without_copying_to_base_points(tp_workspace
         adopted = response.json()
         point = adopted["point"]
         assert point["role"] == "TP" and point["position_ref"]["kind"] == "departure_tp"
-        assert adopted["position"] == preview["position"] and adopted["xy"] == preview["xy"]
+        assert adopted["position"] == preview["position"] and adopted["xy"] is None
+        assert client.put(url + '/coordinates', json={'epsg': 4548}).status_code == 422
+        assert client.get('/api/project').json()['charts'][0]['coordinates'] is None
         reference = {"kind": "chart_point", "chart_id": chart["id"], "point_id": point["id"]}
         local = client.post("/api/coordinates/projection-forward", json={"position": reference}).json()
-        assert local["position"] == adopted["position"] and local["xy"] == adopted["xy"]
+        assert local["position"] == adopted["position"] and local["xy"] == preview["xy"]
         inverse = client.post("/api/coordinates/geodesic-inverse", json={
             "start": INPUT["der"] | {"role": "der"}, "end": reference,
         }).json()
