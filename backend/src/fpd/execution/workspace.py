@@ -2,17 +2,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from fpd.execution.map_scene import map_scene
 from fpd.execution.navaid_tolerance import calculate_vor_construction, map_vor_construction
 from fpd.execution.nominal import calculate_nominal
 from fpd.execution.wind_spiral import calculate_spiral
 from fpd.model.base import find_by_id, new_id
-from fpd.model.map import MapScene
 from fpd.model.navaid_tolerance import VorAngularInput, VorAngularState
 from fpd.model.nominal import NominalInput, NominalPreview, NominalState
 from fpd.model.procedure import Chart, Procedure
 from fpd.model.project import Project
 from fpd.model.wind_spiral import SingleSpiralInput, SpiralPreview, SpiralState
+from fpd.projects.references import validate_project_references
 from fpd.projects.storage import load_project, save_project
 from fpd.projects.tool_points import input_points, valid_owner
 from fpd.spatial.nominal_display import display_track
@@ -43,11 +42,10 @@ class Workspace:
         self.replace_project(project, file_path)
         return project
 
-    def replace_project(self, project: Project, file_path: Path | None = None) -> MapScene:
-        scene = map_scene(project)
+    def replace_project(self, project: Project, file_path: Path | None = None) -> None:
+        validate_project_references(project)
         self.current_project = project
         self.file_path = file_path
-        return scene
 
     def save(self, file_path: Path | None = None) -> Path:
         target = self.file_path if file_path is None else file_path

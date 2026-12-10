@@ -2,6 +2,7 @@ from math import degrees
 
 import pytest
 from fastapi.testclient import TestClient
+from tests.table_fixtures import add_record
 
 from fpd.app import create_app
 from fpd.model.data import Fix, Position
@@ -108,7 +109,7 @@ def test_geodesic_uses_true_bearing_metres_and_explicit_zero_distance(workspace)
 
 @pytest.mark.parametrize("kind", ["nominal", "spiral"])
 def test_preview_does_not_replace_objects_or_save_and_matches_apply(workspace, kind):
-    workspace.project.datasets.fixes.append(
+    add_record(workspace.project,
         Fix(
             id="direction",
             label="方向点",

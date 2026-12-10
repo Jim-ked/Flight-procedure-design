@@ -1,7 +1,7 @@
 <script setup>
 import { ref, watch } from 'vue'
 import UiIcon from './UiIcon.vue'
-const props = defineProps({ hasSelection: Boolean, leftOpen: Boolean, rightOpen: Boolean, tableOpen: Boolean, tableActive: Boolean, selectedCount: Number })
+const props = defineProps({ hasSelection: Boolean, leftOpen: Boolean, rightOpen: Boolean, tableOpen: Boolean, tableActive: Boolean, selectedCount: Number, mapActive: Boolean })
 defineEmits(['command', 'table-command'])
 const tab = ref('view')
 watch(() => props.tableActive, active => { tab.value = active ? 'table' : 'view' }, { immediate: true })
@@ -37,7 +37,7 @@ watch(() => props.tableActive, active => { tab.value = active ? 'table' : 'view'
       <div v-else-if="tab === 'tools'" class="ribbon-group"><div class="ribbon-commands">
         <button @click="$emit('command', 'open-wind')"><UiIcon name="curve" />风螺旋</button>
       </div><span class="ribbon-caption">工程构造</span></div>
-      <div v-else class="ribbon-group"><div class="ribbon-commands">
+      <div v-else-if="mapActive" class="ribbon-group"><div class="ribbon-commands">
         <button @click="$emit('command', 'fit')"><UiIcon name="fit" />全部可见数据</button>
         <button @click="$emit('command', 'airport')"><UiIcon name="locate" />机场范围</button>
         <button :disabled="!hasSelection" @click="$emit('command', 'locate')"><UiIcon name="locate" />定位所选</button>

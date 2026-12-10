@@ -3,6 +3,7 @@ from math import dist
 
 import pytest
 from fastapi.testclient import TestClient
+from tests.table_fixtures import add_record
 
 from fpd.app import create_app
 from fpd.methods.nominal import NominalInputError, construct_turn
@@ -40,7 +41,7 @@ def test_exit_tangent_points_forward_and_inside_circle_is_rejected():
 
 
 def test_create_update_failure_save_reopen_and_delete_keep_identity_and_source(workspace):
-    workspace.project.datasets.fixes.append(
+    add_record(workspace.project,
         Fix(
             id="turn",
             label="转弯点",

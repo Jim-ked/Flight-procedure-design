@@ -2,6 +2,7 @@ from math import atan2, degrees, dist
 
 import pytest
 from fastapi.testclient import TestClient
+from tests.table_fixtures import add_record, first_row
 
 from fpd.app import create_app
 from fpd.methods.navaid_tolerance import NavaidToleranceInputError, vor_dme_homing_fix
@@ -39,7 +40,7 @@ def test_homing_fix_resolves_station_and_keeps_project_scene_and_file_unchanged(
     station = Navaid(id="vor-dme", ident="TEST", name="算例台", facility_type="VOR/DME",
                     facility_group="test", dme_antenna_elevation_m=1000,
                     position=Position(latitude_deg=37, longitude_deg=117, definition={"kind": "coordinate"}))
-    workspace.project.datasets.navaids.append(station)
+    add_record(workspace.project, station)
     inputs = {"station": {"kind": "navaid", "id": "vor-dme"},
               "slant_range_m": 5000, "aircraft_altitude_m": 4000}
     with TestClient(create_app(workspace.project, workspace.file_path)) as client:
@@ -56,12 +57,12 @@ def test_homing_fix_resolves_station_and_keeps_project_scene_and_file_unchanged(
         assert client.get("/api/map").json() == scene
         assert not workspace.file_path.exists()
         for facility_type in ["DME", "VOR", "NDB", "LOC"]:
-            station.facility_type = facility_type
+            first_row(workspace.project, "navaids")["facility_type"] = facility_type
             assert client.post(URL, json=inputs).status_code == 422
-        station.facility_type = "VOR/DME"
-        station.dme_antenna_elevation_m = None
+        first_row(workspace.project, "navaids")["facility_type"] = "VOR/DME"
+        first_row(workspace.project, "navaids")["antenna_elevation_m"] = None
         assert client.post(URL, json=inputs).status_code == 422
-        station.dme_antenna_elevation_m = 1000
+        first_row(workspace.project, "navaids")["antenna_elevation_m"] = 1000
         for altitude in [6000, 6001]:
             assert client.post(URL, json=inputs | {"aircraft_altitude_m": altitude}).status_code == 422
         assert client.post(URL, json=inputs | {"slant_range_m": 100, "aircraft_altitude_m": 1000}).status_code == 422

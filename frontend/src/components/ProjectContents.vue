@@ -1,12 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { datasetNames } from '../display'
+import ProjectDataCatalog from './ProjectDataCatalog.vue'
 import UiIcon from './UiIcon.vue'
 import ConstructionList from './ConstructionList.vue'
 import CatalogEditor from './CatalogEditor.vue'
 
 const props = defineProps({ project: Object, activeId: String, section: String, selection: Object, busy: Boolean })
-defineEmits(['sequence', 'chart-points', 'dataset', 'view', 'path', 'object', 'catalog-updated', 'busy'])
+defineEmits(['sequence', 'chart-points', 'dataset', 'view', 'path', 'object', 'catalog-updated', 'busy', 'import', 'data-changed', 'data-removed'])
 const editor = ref(null)
 const projectTarget = computed(() => ({ kind: 'project', id: props.project.id, name: props.project.name }))
 const groups = computed(() => [
@@ -26,10 +26,8 @@ const target = procedure => ({ ...procedure, kind: 'procedure' })
       <button class="node-menu" aria-label="项目操作" :disabled="busy" @click="editor.openMenu($event, projectTarget)">…</button>
     </div>
     <template v-if="section === 'data'">
-      <details class="project-datasets" open><summary>基础数据</summary>
-        <button v-for="(name, key) in datasetNames" :key="key" class="tree-row" @click="$emit('dataset', key)"><UiIcon name="table" />{{ name }}<span class="count">{{ project.datasets[key].length }}</span></button>
-      </details>
-      <ConstructionList :project="project" :owner="null" :selection="selection" :busy="busy" @open="(kind, id) => $emit('object', kind, id)" />
+      <ProjectDataCatalog :tables="project.tables" :busy="busy" @open="(id, fields) => $emit('dataset', id, fields)" @import="$emit('import', $event)"
+        @changed="$emit('data-changed', $event)" @removed="$emit('data-removed', $event)" @busy="$emit('busy', $event)" />
     </template>
     <template v-if="section === 'procedure'">
       <div class="catalog-toolbar" aria-label="当前对象操作">

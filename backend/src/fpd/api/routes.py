@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from fpd.api.requests import OpenProject, SaveProject
 from fpd.execution.map_scene import map_scene
 from fpd.execution.workspace import Workspace
+from fpd.model.data import Datasets
 from fpd.model.map import MapScene
 from fpd.model.map_view import MapViewSettings
 from fpd.model.project import Project
@@ -14,6 +15,10 @@ def create_router(workspace: Workspace) -> APIRouter:
     @router.get("/project")
     async def get_project() -> Project | None:
         return workspace.current_project
+
+    @router.get("/project/business-data")
+    async def get_business_data() -> Datasets:
+        return workspace.project.datasets
 
     @router.get("/map")
     async def get_map() -> MapScene:

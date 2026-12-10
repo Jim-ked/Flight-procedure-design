@@ -8,7 +8,7 @@ const emit = defineEmits(['busy', 'activated', 'saved', 'error'])
 const menu = ref(null), dialog = ref(null), mode = ref(null), pending = ref(null)
 const fileName = ref(''), failure = ref('')
 let fileHandle = null, backendPath = null
-const draft = reactive({ name: '', airport_name: '', icao: '', latitude_deg: '', longitude_deg: '' })
+const draft = reactive({ name: '', airport_name: '', icao: '', latitude_deg: '', longitude_deg: '', geographic_datum: '' })
 
 async function initialize(project, path) {
   backendPath = path
@@ -35,7 +35,7 @@ function cancel() {
 }
 function newProject() {
   if (props.busy) return
-  Object.assign(draft, { name: '', airport_name: '', icao: '', latitude_deg: '', longitude_deg: '' })
+  Object.assign(draft, { name: '', airport_name: '', icao: '', latitude_deg: '', longitude_deg: '', geographic_datum: '' })
   showDialog('new')
 }
 async function openProject() {
@@ -123,6 +123,7 @@ defineExpose({ initialize, save, newProject, openProject })
           <label>项目名称<input v-model="draft.name" required autofocus :disabled="busy" /></label>
           <label>机场名称<input v-model="draft.airport_name" required :disabled="busy" /></label>
           <label>ICAO<input v-model="draft.icao" required :disabled="busy" /></label>
+          <label>项目地理基准<select v-model="draft.geographic_datum" required :disabled="busy"><option disabled value="">请选择</option><option>WGS84</option><option>CGCS2000</option><option>Beijing1954</option></select></label>
           <div class="arp-fields">
             <label>ARP 纬度 (°)<input v-model="draft.latitude_deg" type="number" min="-90" max="90" step="any" required :disabled="busy" /></label>
             <label>ARP 经度 (°)<input v-model="draft.longitude_deg" type="number" min="-180" max="180" step="any" required :disabled="busy" /></label>

@@ -6,11 +6,15 @@ from fpd.app import create_app
 
 NEW_PROJECT = {
     'name': '用户项目名称', 'airport_name': '用户机场名称', 'icao': 'TEST',
-    'latitude_deg': 37.123456789, 'longitude_deg': 79.987654321,
+    'geographic_datum': 'CGCS2000', 'latitude_deg': 37.123456789, 'longitude_deg': 79.987654321,
 }
 
 
-def test_empty_start_and_new_project_use_only_supplied_airport_values():
+def test_empty_start_and_new_project_use_only_supplied_airport_values(monkeypatch):
+    def no_implicit_projection(*args):
+        raise AssertionError('项目数据操作不得生成绘图坐标')
+
+    monkeypatch.setattr('fpd.spatial.project_grid.ProjectGrid.__init__', no_implicit_projection)
     with TestClient(create_app()) as client:
         assert client.get('/api/project').json() is None
         assert client.get('/api/map').status_code == 409
@@ -26,10 +30,9 @@ def test_empty_start_and_new_project_use_only_supplied_airport_values():
         assert project['airport']['icao'] == 'TEST'
         assert project['airport']['arp']['latitude_deg'] == NEW_PROJECT['latitude_deg']
         assert project['airport']['arp']['longitude_deg'] == NEW_PROJECT['longitude_deg']
-        assert all(not rows for rows in project['datasets'].values())
+        assert project['tables'] == []
         assert project['charts'] == project['procedures'] == project['nominal_turns'] == []
-        assert state['scene']['arp']['xy'][0] > 0
-        assert state['scene']['frame']['epsg'] == 4536
+        assert 'scene' not in state
         assert client.post('/api/project/save', json={}).status_code == 409
 
 

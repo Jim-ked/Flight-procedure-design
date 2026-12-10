@@ -1,11 +1,12 @@
 from fastapi.testclient import TestClient
+from tests.table_fixtures import add_record
 
 from fpd.app import create_app
 from fpd.model.data import Fix, Position
 
 
 def test_create_in_program_and_edit_are_atomic(workspace):
-    workspace.project.datasets.fixes.append(Fix(id='end', label='终点', position=Position(latitude_deg=0, longitude_deg=117.4, definition={'kind': 'coordinate'})))
+    add_record(workspace.project, Fix(id='end', label='终点', position=Position(latitude_deg=0, longitude_deg=117.4, definition={'kind': 'coordinate'})))
     with TestClient(create_app(workspace.project)) as client:
         chart = client.post('/api/charts', json={'name': '原子操作'}).json()
         procedure = client.post('/api/charts/' + chart['id'] + '/procedures', json={'name': '甲', 'kind': 'departure'}).json()
@@ -34,7 +35,7 @@ def test_create_in_program_and_edit_are_atomic(workspace):
         assert len(client.get('/api/project').json()['charts'][0]['legs']) == 1
 
 def test_unnamed_drawing_and_copy_need_no_management_name(workspace):
-    workspace.project.datasets.fixes.append(Fix(id='end', label='终点', position=Position(latitude_deg=0, longitude_deg=117.4, definition={'kind': 'coordinate'})))
+    add_record(workspace.project, Fix(id='end', label='终点', position=Position(latitude_deg=0, longitude_deg=117.4, definition={'kind': 'coordinate'})))
     with TestClient(create_app(workspace.project)) as client:
         chart = client.post('/api/charts', json={'name': '航图'}).json()
         procedure = client.post('/api/charts/' + chart['id'] + '/procedures', json={'name': '程序', 'kind': 'departure'}).json()

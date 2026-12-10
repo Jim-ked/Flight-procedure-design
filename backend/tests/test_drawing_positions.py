@@ -47,7 +47,7 @@ def test_drawing_positions_keep_grid_precision_and_do_not_register_points(worksp
         updated = client.put(f"{url}/{obj['id']}", json=inputs)
         assert updated.status_code == 200, updated.text
         saved = client.get("/api/project").json()
-        assert saved["datasets"] == before["datasets"]
+        assert saved["tables"] == before["tables"]
         assert saved["charts"] == before["charts"]
         assert client.post("/api/project/save", json={}).status_code == 200
         assert client.delete(f"{url}/{obj['id']}").status_code == 204

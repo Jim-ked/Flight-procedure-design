@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+from tests.table_fixtures import add_record
 
 from fpd.app import create_app
 from fpd.model.data import Fix, Position
@@ -35,12 +36,12 @@ def test_human_names_chart_assignment_and_save_reload(workspace):
         assert restored['charts'][0] == renamed
         assert restored['procedures'][1]['name'] == '手工程序代号'
         assert restored['procedures'][1]['chart_id'] == second['id']
-        assert restored['datasets'] == original['datasets']
+        assert restored['tables'] == original['tables']
         assert restored['airport'] == original['airport']
 
 
 def test_delete_chart_removes_only_owned_programs_and_results(workspace):
-    workspace.project.datasets.fixes.append(Fix(
+    add_record(workspace.project, Fix(
         id='second', label='第二点',
         position=Position(latitude_deg=0, longitude_deg=117.4, definition={'kind': 'coordinate'}),
     ))
@@ -67,4 +68,4 @@ def test_delete_chart_removes_only_owned_programs_and_results(workspace):
         assert after['charts'] == [] and after['map_views'] == {}
         assert after['procedures'] == original['procedures']
         assert after['nominal_turns'] == [kept]
-        assert after['datasets'] == original['datasets']
+        assert after['tables'] == original['tables']

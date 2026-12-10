@@ -2,6 +2,7 @@ from math import degrees
 
 import pytest
 from fastapi.testclient import TestClient
+from tests.table_fixtures import add_record
 
 from fpd.app import create_app
 from fpd.model.data import Navaid, Runway
@@ -15,7 +16,7 @@ def tp_workspace(workspace):
             "definition": {"kind": "coordinate"},
         }}
 
-    workspace.project.datasets.runways.append(Runway.model_validate({
+    add_record(workspace.project, Runway.model_validate({
         "id": "runway", "name": "09/27", "length_m": 2226.39, "width_m": 45,
         "positions": [position("west", 0, 900), position("east", 0.02, 950),
                       position("der-east", 0.025, 1000)],
@@ -33,12 +34,12 @@ def tp_workspace(workspace):
 
 EQUATOR_TP_LONGITUDE = degrees(3484.848484848485 / 6378137.0)
 URL = "/api/key-positions/departure-tp/preview"
-INPUT = {"der": {"kind": "runway", "id": "runway", "direction_id": "09"},
+INPUT = {"der": {"kind": "runway", "id": "test-runways-runway/runway", "direction_id": "09"},
          "turn_altitude_m": 1120}
 
 
 def test_chart_point_tool_inputs_recompute_together_and_reject_failed_update(tp_workspace):
-    tp_workspace.project.datasets.navaids.append(Navaid(
+    add_record(tp_workspace.project, Navaid(
         id='vor', ident='VOR', name='参考台', facility_type='VOR', facility_group='VOR',
         position=tp_workspace.project.airport.arp,
     ))
@@ -77,7 +78,7 @@ def test_chart_point_tool_inputs_recompute_together_and_reject_failed_update(tp_
             else:
                 assert updated['procedure_id'] == 'procedure'
             assert updated['result'] != old['result']
-        assert after['datasets'] == before['datasets']
+        assert after['tables'] == before['tables']
         assert client.delete(chart_url + '/points/' + point['id']).status_code == 409
         other = client.post('/api/charts', json={'name': '另图'}).json()
         assert client.put('/api/procedures/procedure/chart', json={'chart_id': other['id']}).status_code == 409
@@ -147,11 +148,16 @@ def test_invalid_conditions_do_not_substitute_or_mutate_data(tp_workspace):
         missing = INPUT | {"der": INPUT["der"] | {"direction_id": "missing"}}
         assert client.post(URL, json=missing).status_code == 404
         assert client.get("/api/project").json() == before
-        direction = tp_workspace.project.datasets.runways[0].directions[0]
-        direction.true_bearing_deg = 360
+        rows = next(t for t in tp_workspace.project.tables if t.category == "runways").records
+        for row in rows:
+            if row.values["direction"] == "09":
+                row.values["true_bearing_deg"] = 360
         assert client.post(URL, json=INPUT).status_code == 422
-        direction.true_bearing_deg = 90
-        tp_workspace.project.datasets.runways[0].positions[2].elevation_m = None
+        for row in rows:
+            if row.values["direction"] == "09":
+                row.values["true_bearing_deg"] = 90
+            if row.values["position_id"] == "der-east":
+                row.values["elevation_m"] = None
         before = client.get("/api/project").json()
         response = client.post(URL, json=INPUT)
         assert response.status_code == 422
@@ -188,7 +194,7 @@ def test_chart_adopts_and_updates_tp_without_copying_to_base_points(tp_workspace
         assert changed["point"]["passing"] == "fly_over"
         assert changed["position"]["longitude_deg"] < adopted["position"]["longitude_deg"]
         state = client.get("/api/project").json()
-        assert state["datasets"] == before["datasets"]
+        assert state["tables"] == before["tables"]
         assert state["procedures"] == before["procedures"]
         saved = state["charts"][0]["departure_tps"]
         assert len(saved) == 1 and saved[0]["distance_m"] == pytest.approx(2300)

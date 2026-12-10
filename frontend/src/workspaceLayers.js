@@ -1,6 +1,7 @@
 
 export function workspaceLayers(project, scene, viewId) {
   const layers = []
+  if (!viewId) return layers
   const chart = project.charts.find(item => item.id === viewId)
   const procedures = chart ? project.procedures.filter(item => item.chart_id === chart.id) : project.procedures.filter(item => item.id === viewId)
   function add(id, name, group, dataset, items, color, visible = true, procedureId = null, chartId = null) {
@@ -24,29 +25,14 @@ export function workspaceLayers(project, scene, viewId) {
   } else if (procedures.length && procedures[0].chart_id) {
     const used = new Set(procedures[0].leg_uses.map(use => use.leg_id))
     add('leg_tracks', '航段大地线', '程序绘图', 'leg_tracks', legTracks.filter(item => item.chart_id === procedures[0].chart_id && used.has(item.id)), '#007acc', true, procedures[0].id, procedures[0].chart_id)
-  } else if (!viewId) {
-    for (const owner of project.charts) {
-      const tracks = legTracks.filter(item => item.chart_id === owner.id)
-      if (tracks.length) add(owner.id + ':leg_tracks', '航段大地线', owner.name, 'leg_tracks', tracks, '#007acc', false, null, owner.id)
-    }
   }
   for (const procedure of procedures) {
     const prefix = chart ? procedure.id + ':' : ''
     const group = chart ? procedure.name : '程序绘图'
     results(procedure.id, group, prefix)
   }
-  if (!viewId) {
-    tolerances(null, '工程构造')
-    for (const owner of project.charts) tolerances(owner.id, owner.name, owner.id + ':', false)
-    results(null, '工程构造')
-    for (const procedure of project.procedures) results(procedure.id, '程序结果 · ' + procedure.name, procedure.id + ':', false)
-  }
-  const group = viewId ? '工程参考' : '基础数据'
-  add('navaids', '导航台', group, 'navaids', scene.navaids, '#3655b6')
-  add('fixes', '定位点', group, 'fixes', scene.fixes, '#2777a8', !viewId)
-  add('obstacles', '障碍物', group, 'obstacles', scene.obstacles, '#89867f')
-  add('airport', 'ARP', group, 'airport', [scene.arp], '#8c6b8f')
-  add('runways', '跑道', group, 'runways', scene.runways, '#555e68')
+  // Source tables do not become chart layers merely by being imported.
+  // Chart reference layers are supplied by the chart workspace.
   return layers
 }
 
