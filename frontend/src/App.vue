@@ -15,6 +15,7 @@ import LayerContents from './components/LayerContents.vue'
 import ToolCatalog from './components/ToolCatalog.vue'
 import DatasetView from './components/DatasetView.vue'
 import DataImport from './components/DataImport.vue'
+import ChartData from './components/ChartData.vue'
 import PointSequence from './components/PointSequence.vue'
 import ChartPoints from './components/ChartPoints.vue'
 import LegTable from './components/LegTable.vue'
@@ -87,6 +88,16 @@ function editTP(pointId) {
 function selectChartPoints(ids) {
   mapSelection.value = { dataset: 'chart_points', ids }
   if (ids.length === 1) editor.value?.selectOnMap({ reference: { kind: 'chart_point', chart_id: currentChartId.value, point_id: ids[0] } })
+}
+function openChartData() {
+  const chart = project.value.charts.find(c => c.id === currentChartId.value)
+  openTable({ id: 'chart-data:' + chart.id, kind: 'chart-data', chartId: chart.id, name: chart.name + ' · 数据' })
+  tableMaximized.value = true
+}
+async function chartDataChanged() {
+  project.value.charts = (await request('/project')).charts
+  if (currentChartId.value) chartRows.value = await request(`/charts/${currentChartId.value}/points`)
+  markDirty()
 }
 function openChartPoints() {
   openTable({ id: 'chart-points', kind: 'chart-points', name: '本图用点' })
@@ -585,7 +596,7 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
             <button v-for="(name, key) in { data: '目录', procedure: '程序', layers: '图层' }" :key="key" :aria-pressed="contentTab === key" @click="contentTab = key">{{ name }}</button>
           </nav>
           <ProjectContents v-show="contentTab !== 'layers'" :project="drawingProject" :active-id="activeId" :section="contentTab" :selection="mapSelection" :busy="busy"
-            @sequence="openSequence" @chart-points="openChartPoints" @dataset="openProjectTable" @import="openImport" @data-changed="updateDataTable" @data-removed="removeDataTable" @view="selectCatalog" @object="openObject" @catalog-updated="applyCatalog" @busy="busy = $event" />
+            @sequence="openSequence" @chart-data="openChartData" @chart-points="openChartPoints" @dataset="openProjectTable" @import="openImport" @data-changed="updateDataTable" @data-removed="removeDataTable" @view="selectCatalog" @object="openObject" @catalog-updated="applyCatalog" @busy="busy = $event" />
           <template v-if="contentTab === 'layers'">
             <div class="layer-view-name">{{ viewName(activeId) }}</div>
             <LayerContents :key="activeId" :layers="layers" :settings="settings" :selection="mapSelection"
@@ -617,9 +628,10 @@ onUnmounted(() => { window.removeEventListener('keydown', keyboard); window.remo
                 </nav>
                 <KeepAlive>
                   <DataImport v-if="table.kind === 'import'" :key="project.id + ':import:' + importSession" :project="project" :target="importTarget" :busy="busy" @busy="busy = $event" @imported="imported" @draft-change="dataDrafts.import = $event" @cancel="cancelImport" />
+                  <ChartData v-else-if="table.kind === 'chart-data'" :key="table.id" :project="project" :chart-id="table.chartId" :busy="busy" @busy="busy = $event" @updated="chartDataChanged" @source="openProjectTable" />
                   <DatasetView v-else-if="table.kind === 'dataset'" :key="table.id" :table="project.tables.find(t => t.id === table.dataset)" :show-fields="table.fields" :busy="busy"
                     @updated="updateDataTable" @busy="busy = $event" @draft-change="dataDrafts[table.id] = $event" @append="openImport" />
-                  <ChartPoints v-else-if="table.kind === 'chart-points' && currentChartId" :key="currentChartId" :project="drawingProject" :chart-id="currentChartId" :rows="chartRows" :busy="busy" @busy="busy = $event" @updated="refreshChartPoints" @edit-tp="editTP" @select="selectChartPoints" @locate="locate({ dataset: 'chart_points', ids: $event })" />
+                  <ChartPoints v-else-if="table.kind === 'chart-points' && currentChartId" :key="currentChartId" :project="drawingProject" :chart-id="currentChartId" :rows="chartRows" :busy="busy" @busy="busy = $event" @updated="refreshChartPoints" @data="openChartData" @edit-tp="editTP" @select="selectChartPoints" @locate="locate({ dataset: 'chart_points', ids: $event })" />
                   <PointSequence v-else-if="table.kind === 'sequence'" :key="table.procedureId" :procedure-id="table.procedureId" :points="chartRows" :busy="busy" @busy="busy = $event" @updated="updateSequence" @locate="locate({ dataset: 'chart_points', id: $event })" />
                   <LegTable ref="legEditor" v-else-if="table.kind === 'legs'" :key="'legs:' + (table.procedureId || table.chartId)" :project="drawingProject" :scene="scene" :chart-id="table.chartId" :procedure-id="table.procedureId" :selection="mapSelection" :busy="busy"
                     @new-turn="openView(table.procedureId); newDesign('nominal')" @edit-turn="openObject('nominal', $event)"

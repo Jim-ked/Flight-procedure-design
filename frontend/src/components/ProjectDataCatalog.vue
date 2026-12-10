@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { datasetNames } from '../display'
 import { request } from '../api'
 import UiIcon from './UiIcon.vue'
+import { tableRows } from '../tableRecords'
 const props = defineProps({ tables: Array, busy: Boolean })
 const emit = defineEmits(['open', 'import', 'changed', 'removed', 'busy'])
 const menu = ref(null), renaming = ref(null), name = ref(''), error = ref('')
@@ -32,7 +33,7 @@ async function remove(table) {
       <div v-for="table in tables.filter(t => t.category === category)" :key="table.id" class="catalog-table">
         <form v-if="renaming === table.id" @submit.prevent="saveName(table)"><input v-model="name" aria-label="数据表名称" required /><button :disabled="busy">保存</button><button type="button" @click="renaming = null">取消</button></form>
         <div v-else class="table-row" @contextmenu="showMenu($event, table)">
-          <button class="table-label" :title="table.name" @click="$emit('open', table.id)" @keydown.f2.prevent="rename(table)"><UiIcon name="table" /><span>{{ table.name }}</span><small>{{ table.records.length }}</small></button>
+          <button class="table-label" :title="table.name" @click="$emit('open', table.id)" @keydown.f2.prevent="rename(table)"><UiIcon name="table" /><span>{{ table.name }}</span><small>{{ table.category === 'runways' ? tableRows(table.records, true).length + ' 位置' : table.records.length }}</small></button>
           <button :aria-label="table.name + ' 操作'" @click="menu = menu?.id === table.id ? null : table">…</button>
         </div>
         <div v-if="menu?.id === table.id" role="menu" :aria-label="table.name + ' 菜单'">

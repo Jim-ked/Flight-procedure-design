@@ -1,0 +1,47 @@
+import { test, expect } from '@playwright/test'
+
+test('跑道位置归并与航图引用、注记、移除', async ({ page, request }) => {
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await request.post('/api/project/new', { data: { name: '引用检查', airport_name: '测试', icao: 'TEST', latitude_deg: 37, longitude_deg: 80, geographic_datum: 'WGS84' } })
+  const runwayFields = await (await request.get('/api/project/tables/schema/runways')).json()
+  const definitions = [
+    ['11', 'A', 'threshold', 80], ['11', 'A', 'physical_end', 80], ['11', 'B', 'der', 80.03],
+    ['29', 'B', 'threshold', 80.03], ['29', 'B', 'physical_end', 80.03], ['29', 'A', 'der', 80],
+  ]
+  const data = definitions.map(([direction, position_id, role, longitude_deg], i) => ({ external_id: String(i), runway: '11/29', direction, position_id, role, longitude_deg, latitude_deg: 37, elevation_m: 1400, length_m: 3000, width_m: 45 }))
+  const content = runwayFields.map(f => f.name).join(',') + '\n' + data.map(row => runwayFields.map(f => row[f.name] ?? '').join(',')).join('\n')
+  const imported = await request.post('/api/project/tables/import', { data: { category: 'runways', name: '跑道', datum: 'WGS84', fields: runwayFields, content } })
+  expect(imported.status()).toBe(201)
+  const fields = await (await request.get('/api/project/tables/schema/fixes')).json()
+  const fix = await (await request.post('/api/project/tables/import', { data: { category: 'fixes', name: '基础点', datum: 'WGS84', fields, content: 'external_id,name,longitude_deg,latitude_deg\n001,A,80,37\n002,B,80.03,37\n' } })).json()
+  const chart = await (await request.post('/api/charts', { data: { name: '引用航图' } })).json()
+  await page.goto('/')
+  const base = page.getByRole('region', { name: '项目属性表' })
+  await expect(base).toContainText('2 个位置 · 6 项用途')
+  await expect(base.locator('.ag-row [col-id="runway"]')).toHaveCount(2)
+  await base.getByRole('button', { name: '位置用途', exact: true }).click()
+  await expect(base.locator('.ag-row [col-id="runway"]')).toHaveCount(6)
+  await page.getByRole('navigation', { name: '内容分类' }).getByRole('button', { name: '程序', exact: true }).click()
+  await page.getByRole('button', { name: '引用航图', exact: true }).click()
+  await page.getByRole('button', { name: '本图数据', exact: true }).click()
+  const view = page.getByRole('region', { name: '航图数据引用' })
+  await view.getByRole('button', { name: '从项目引用…' }).click()
+  await view.getByLabel('项目数据表').selectOption(fix.id)
+  await view.getByLabel('引用范围').selectOption('all')
+  await view.getByRole('button', { name: '加入本图' }).click()
+  await expect(view).toContainText('整表引用 · 2 条')
+  const note = view.locator('.ag-row[row-index="0"] [col-id="__annotation"]')
+  await note.dblclick()
+  await note.locator('input').fill('仅本图')
+  await note.locator('input').press('Enter')
+  await expect(note).toHaveText('仅本图')
+  const project = await (await request.get('/api/project')).json()
+  expect(project.tables.find(t => t.id === fix.id).records[0].values.annotation).toBeUndefined()
+  expect(project.charts[0].points[0].annotation).toBe('仅本图')
+  await view.getByRole('button', { name: '移除引用', exact: true }).click()
+  await expect(view.getByRole('grid')).toHaveCount(0)
+  expect((await (await request.get(`/api/charts/${chart.id}/data`)).json())).toEqual([])
+  expect((await (await request.get('/api/project')).json()).tables.find(t => t.id === fix.id).records).toHaveLength(2)
+  expect(errors).toEqual([])
+})

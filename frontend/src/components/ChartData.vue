@@ -1,0 +1,50 @@
+<script setup>
+import { computed, onActivated, ref } from 'vue'
+import { AgGridVue } from 'ag-grid-vue3'
+import { AllCommunityModule, themeQuartz } from 'ag-grid-community'
+import { request } from '../api'
+import { tableRows, runwayPositionFields } from '../tableRecords'
+const props = defineProps({ project: Object, chartId: String, busy: Boolean })
+const emit = defineEmits(['updated', 'busy', 'source'])
+const references = ref([]), adding = ref(false), tableId = ref(''), scope = ref('all'), selected = ref([]), error = ref('')
+const theme = themeQuartz.withParams({ fontFamily: '"Segoe UI", "Microsoft YaHei", sans-serif', fontSize: 13, rowHeight: 25, headerHeight: 28, spacing: 4, borderRadius: 0 })
+const source = computed(() => adding.value ? props.project.tables.find(t => t.id === tableId.value) : references.value.find(t => t.table_id === tableId.value))
+const rows = computed(() => tableRows(source.value?.records || [], source.value?.category === 'runways').map(r => ({ ...r, __id: r.__record_id, __annotation: r.__point?.annotation })))
+const columns = computed(() => (source.value?.fields || []).filter(f => source.value?.category !== 'runways' || runwayPositionFields.includes(f.name)).map(f => ({ field: f.name, headerName: f.alias + (f.unit ? ` (${f.unit})` : ''), width: 140, editable: false })).concat(source.value?.category === 'runways' ? [{ field: '__uses', headerName: '方向与用途', width: 340 }] : []).concat(!adding.value && ['fixes', 'navaids'].includes(source.value?.category) ? [{ field: '__annotation', headerName: '本图注记', width: 180, editable: () => !props.busy }] : []))
+async function load() { references.value = await request(`/charts/${props.chartId}/data`); if (!adding.value && !references.value.some(t => t.table_id === tableId.value)) tableId.value = references.value[0]?.table_id || '' }
+onActivated(async () => { try { await load() } catch (failure) { error.value = failure.message } })
+async function run(action) {
+  emit('busy', true); error.value = ''
+  try { references.value = await action(); adding.value = false; if (!references.value.some(t => t.table_id === tableId.value)) tableId.value = references.value[0]?.table_id || ''; selected.value = []; emit('updated') }
+  catch (failure) { error.value = failure.message }
+  finally { emit('busy', false) }
+}
+function add() { return run(() => request(`/charts/${props.chartId}/data`, 'POST', { table_id: tableId.value, record_ids: scope.value === 'all' ? null : rows.value.filter(r => selected.value.includes(r.__id)).flatMap(r => r.__ids) })) }
+</script>
+<template>
+  <section class="workspace-view" aria-label="航图数据引用">
+    <div class="attribute-tools">
+      <template v-if="adding">
+        <select v-model="tableId" aria-label="项目数据表" @change="selected = []"><option value="" disabled>选择项目表</option><option v-for="table in project.tables" :key="table.id" :value="table.id">{{ table.name }}</option></select>
+        <select v-model="scope" aria-label="引用范围"><option value="all">整表引用</option><option value="selected">仅所选记录</option></select>
+        <button :disabled="busy || !source || (scope === 'selected' && !selected.length)" @click="add">加入本图</button><button @click="adding = false; tableId = references[0]?.table_id || ''">取消</button>
+      </template>
+      <template v-else>
+        <button :disabled="busy || !project.tables.length" @click="adding = true; tableId = ''; selected = []">从项目引用…</button>
+        <select v-model="tableId" aria-label="本图数据表"><option v-for="table in references" :key="table.table_id" :value="table.table_id">{{ table.name }}</option></select>
+        <button :disabled="busy || !source" @click="run(() => request(`/charts/${chartId}/data/${tableId}`, 'DELETE'))">移除引用</button>
+        <button :disabled="busy || !selected.length" title="剩余数据改为指定记录引用" @click="run(() => request(`/charts/${chartId}/data/${tableId}/remove-records`, 'POST', rows.filter(r => selected.includes(r.__id)).flatMap(r => r.__ids)))">移除所选</button>
+        <button :disabled="!source" @click="$emit('source', tableId)">打开项目表</button>
+        <span v-if="source">{{ source.mode === 'all' ? '整表引用' : '指定记录' }} · {{ rows.length }} 条</span>
+      </template>
+    </div>
+    <p v-if="error" role="alert" class="error-message">{{ error }}</p>
+    <AgGridVue v-if="source" :key="tableId + adding" class="attribute-grid" :modules="[AllCommunityModule]" :theme="theme" :column-defs="columns" :row-data="rows" :get-row-id="p => p.data.__id"
+      :default-col-def="{ resizable: true, sortable: true }" :row-selection="{ mode: 'multiRow' }" :read-only-edit="true"
+      @selection-changed="selected = $event.api.getSelectedRows().map(r => r.__id)"
+      @cell-edit-request="run(() => request(`/charts/${chartId}/data/points/${$event.data.__point.id}`, 'PATCH', { annotation: $event.newValue || '' }))" />
+  </section>
+</template>
+<style scoped>
+.attribute-tools { flex-wrap:wrap; } select { max-width:240px; min-width:90px; } .error-message { padding:4px 8px; margin:0; }
+</style>

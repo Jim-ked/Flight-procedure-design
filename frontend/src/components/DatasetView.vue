@@ -4,16 +4,20 @@ import { AgGridVue } from 'ag-grid-vue3'
 import { AllCommunityModule, themeQuartz } from 'ag-grid-community'
 import { request } from '../api'
 import TableFields from './TableFields.vue'
+import { tableRows, runwayPositionFields as positionFields } from '../tableRecords'
 const props = defineProps({ table: Object, busy: Boolean, showFields: Boolean })
 const emit = defineEmits(['updated', 'busy', 'draft-change', 'append'])
 const grid = shallowRef(null), mode = ref('records'), query = ref(''), selected = ref([]), error = ref('')
 const protectedNames = ref([]), batchField = ref(''), batchValue = ref(''), draft = ref(null), fieldsDirty = ref(false)
 const theme = themeQuartz.withParams({ fontFamily: '"Segoe UI", "Microsoft YaHei", sans-serif', fontSize: 13, rowHeight: 25, headerHeight: 28, spacing: 4, borderRadius: 0, wrapperBorderRadius: 0 })
-const columns = computed(() => props.table.fields.map(field => ({ field: field.name, headerName: field.alias + (field.unit ? ` (${field.unit})` : ''), width: field.type === 'text' ? 140 : 132,
+const runwayPositions = ref(true)
+const groupedRunways = computed(() => props.table.category === 'runways' && runwayPositions.value)
+
+const columns = computed(() => props.table.fields.filter(f => !groupedRunways.value || positionFields.includes(f.name)).map(field => ({ field: field.name, headerName: field.alias + (field.unit ? ` (${field.unit})` : ''), width: field.type === 'text' ? 140 : 132,
   cellDataType: false, cellEditor: 'agTextCellEditor', editable: () => !props.busy,
   valueFormatter: p => p.value == null ? '' : typeof p.value === 'number' && field.decimals != null ? p.value.toFixed(field.decimals) : String(p.value),
-})))
-const rows = computed(() => props.table.records.map(row => ({ __record_id: row.id, ...row.values })))
+})).concat(groupedRunways.value ? [{ field: '__uses', headerName: '方向与用途', width: 340, editable: false }] : []))
+const rows = computed(() => tableRows(props.table.records, groupedRunways.value))
 watch(() => props.showFields, value => { if (value) mode.value = 'fields' }, { immediate: true })
 watch([draft, fieldsDirty], () => emit('draft-change', Boolean(draft.value || fieldsDirty.value)))
 onMounted(async () => { try { protectedNames.value = (await request(`/project/tables/schema/${props.table.category}`)).map(f => f.name) } catch (failure) { error.value = failure.message } })
@@ -34,7 +38,8 @@ async function saveFields({ fields, renames, deleted }) {
 }
 async function removeRows() {
   if (!window.confirm(`删除所选 ${selected.value.length} 条项目记录？`)) return
-  if (await apply(() => request(`/project/tables/${props.table.id}/remove-records`, 'POST', selected.value))) selected.value = []
+  const ids = groupedRunways.value ? rows.value.filter(r => selected.value.includes(r.__record_id)).flatMap(r => r.__ids) : selected.value
+  if (await apply(() => request(`/project/tables/${props.table.id}/remove-records`, 'POST', ids))) selected.value = []
 }
 function newRow() { draft.value = Object.fromEntries(props.table.fields.map(f => [f.name, ''])) }
 async function saveRow() {
@@ -64,18 +69,19 @@ function paste(event) {
   <section class="workspace-view" aria-label="项目属性表" @paste.capture="paste">
     <div class="attribute-tools">
       <button :aria-pressed="mode === 'records'" :disabled="fieldsDirty" @click="mode = 'records'">属性表</button>
+      <button v-if="table.category === 'runways'" @click="runwayPositions = !runwayPositions; selected = []; grid?.deselectAll()">{{ runwayPositions ? '位置用途' : '按位置显示' }}</button>
       <button :aria-pressed="mode === 'fields'" :disabled="!!draft" @click="mode = 'fields'">字段</button>
       <template v-if="mode === 'records'">
         <button :disabled="busy || !!draft" @click="newRow">新增记录</button><button :disabled="busy || !selected.length" @click="removeRows">删除记录</button>
         <button :disabled="busy || !!draft" @click="$emit('append', table)">追加…</button>
-        <input v-model="query" type="search" aria-label="搜索当前表" placeholder="查找" /><span>{{ table.records.length }} 条 · 已选 {{ selected.length }}</span>
+        <input v-model="query" type="search" aria-label="搜索当前表" placeholder="查找" /><span>{{ groupedRunways ? rows.length + ' 个位置 · ' + table.records.length + ' 项用途' : table.records.length + ' 条' }} · 已选 {{ selected.length }}</span>
       </template>
     </div>
     <p v-if="error" role="alert" class="error-message table-error">{{ error }}</p>
     <TableFields v-if="mode === 'fields'" :fields="table.fields" :protected-names="protectedNames" :busy="busy" @change="fieldsDirty = true" @cancel="fieldsDirty = false; mode = 'records'" @save="saveFields" />
     <template v-else>
       <form v-if="selected.length && !draft" class="attribute-tools" @submit.prevent="assign">
-        <select v-model="batchField" required aria-label="批量字段"><option disabled value="">选择字段</option><option v-for="field in table.fields" :key="field.name" :value="field.name">{{ field.alias }}</option></select>
+        <select v-model="batchField" required aria-label="批量字段"><option disabled value="">选择字段</option><option v-for="field in table.fields.filter(f => !groupedRunways || positionFields.includes(f.name))" :key="field.name" :value="field.name">{{ field.alias }}</option></select>
         <input v-model="batchValue" aria-label="批量值" /><button :disabled="busy || !batchField">应用到所选 {{ selected.length }} 条</button>
       </form>
       <form v-if="draft" class="new-row" @submit.prevent="saveRow">

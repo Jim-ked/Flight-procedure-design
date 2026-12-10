@@ -92,8 +92,12 @@ def position_label(project: Project, reference: PositionRef | ChartPointInput) -
 
 def validate_project_references(project: Project) -> None:
     """Check saved references without calculating a drawing frame or geometry."""
+    from fpd.projects.chart_data import reference_records
+
     references = []
     for chart in project.charts:
+        for reference in chart.data_references:
+            reference_records(project, reference)
         references.extend(point.position_ref for point in chart.points
                           if not isinstance(point.position_ref, DepartureTPRef))
         references.extend(tp.inputs.der for tp in chart.departure_tps)
